@@ -230,10 +230,10 @@ func compute_slot_transform(board_data: Dictionary, slot_index: int, receipt_siz
 	var slot_count: int = total_slots if total_slots > 0 else get_total_slot_count()
 	slot_count = maxi(slot_count, slot_index + 1)
 
-	var edge_pad_x: float = board_w * 0.04
-	var edge_pad_y: float = board_h * 0.05
-	var inner_gap_x: float = board_w * 0.025
-	var inner_gap_y: float = board_h * 0.03
+	var edge_pad_x: float = board_w * 0.016
+	var edge_pad_y: float = board_h * 0.020
+	var inner_gap_x: float = board_w * 0.012
+	var inner_gap_y: float = board_h * 0.015
 
 	var cols: int = slot_count
 	var rows: int = 1
@@ -265,8 +265,15 @@ func compute_slot_transform(board_data: Dictionary, slot_index: int, receipt_siz
 	var r_w: float = base_w * receipt_scale
 	var r_h: float = base_h * receipt_scale
 
-	var gap_x: float = (board_w - float(cols) * r_w) / float(cols + 1)
-	var gap_y: float = (board_h - float(rows) * r_h) / float(rows + 1)
+	var total_inner_w: float = float(maxi(cols - 1, 0)) * inner_gap_x
+	var slack_x: float = maxf(0.0, board_w - float(cols) * r_w - total_inner_w - edge_pad_x * 2.0)
+	var used_gap_x: float = inner_gap_x + (slack_x / float(cols + 1) if cols > 1 else 0.0)
+	var used_margin_x: float = (board_w - float(cols) * r_w - float(maxi(cols - 1, 0)) * used_gap_x) * 0.5
+
+	var total_inner_h: float = float(maxi(rows - 1, 0)) * inner_gap_y
+	var slack_y: float = maxf(0.0, board_h - float(rows) * r_h - total_inner_h - edge_pad_y * 2.0)
+	var used_gap_y: float = inner_gap_y + (slack_y / float(rows + 1) if rows > 1 else 0.0)
+	var used_margin_y: float = (board_h - float(rows) * r_h - float(maxi(rows - 1, 0)) * used_gap_y) * 0.5
 
 	var capacity: int = cols * rows
 	var layer: int = slot_index / capacity
@@ -274,8 +281,8 @@ func compute_slot_transform(board_data: Dictionary, slot_index: int, receipt_siz
 	var row: int = wrapped_index / cols
 	var col: int = wrapped_index % cols
 
-	var offset_x: float = board_w * 0.5 if gap_x < 0.0 else (gap_x + r_w * 0.5 + float(col) * (r_w + gap_x))
-	var offset_y: float = board_h * 0.5 if gap_y < 0.0 else (gap_y + r_h * 0.5 + float(row) * (r_h + gap_y))
+	var offset_x: float = used_margin_x + r_w * 0.5 + float(col) * (r_w + used_gap_x)
+	var offset_y: float = used_margin_y + r_h * 0.5 + float(row) * (r_h + used_gap_y)
 
 	var board_right: Vector3 = board_data["right"]
 	var board_up: Vector3 = board_data["up"]

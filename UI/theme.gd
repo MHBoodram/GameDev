@@ -141,9 +141,19 @@ static func _register_boil_variant(
 	_textures[key] = frames[0]
 
 
+static func _register_receipt_hover_boil(key: String, hover_color: Color, base_seed: int) -> void:
+	var frames: Array[Texture2D] = []
+	for f in BOIL_FRAMES:
+		frames.append(_generate_receipt_texture(true, base_seed + f * 997, hover_color))
+	_texture_frames[key] = frames
+	_textures[key] = frames[0]
+
+
 static func _build_all_textures() -> void:
 	_textures["cream_std"] = _generate_box_texture(PAPER_CREAM, INK_DARK, 128, 14, 8.0, 1.45, 0.85, 101, false, true, false)
 	_textures["cream_cmp"] = _generate_box_texture(PAPER_CREAM, INK_DARK, 64, 8, 5.0, 1.15, 0.55, 102, false, false, false)
+	_textures["receipt_paper_std"] = _generate_receipt_texture(false, 105)
+	_register_receipt_hover_boil("receipt_hover_std", Color("#FFE670"), 711)
 
 	_textures["paper_std"] = _generate_box_texture(PAPER_LIGHT, INK_DARK, 128, 14, 8.0, 1.40, 0.85, 201, false, true, false)
 	_textures["paper_cmp"] = _generate_box_texture(PAPER_LIGHT, INK_DARK, 64, 8, 5.0, 1.12, 0.55, 202, false, false, false)
@@ -270,15 +280,20 @@ static func make_box_style(variant: String = "paper", compact: bool = false, con
 			key = "paper" + suffix
 
 	var tex := _textures[key] as Texture2D
-	var margin := 8.0 if compact else 14.0
+	var is_full_rect := clean == "receipt_paper" or clean == "receipt_hover"
+	var margin := 0.0 if is_full_rect else (8.0 if compact else 14.0)
 	var sb := StyleBoxTexture.new()
 	sb.texture = tex
 	sb.texture_margin_left = margin
 	sb.texture_margin_top = margin
 	sb.texture_margin_right = margin
 	sb.texture_margin_bottom = margin
-	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
-	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	if is_full_rect:
+		sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+		sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	else:
+		sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+		sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
 	sb.draw_center = true
 
 	if content_pad.x >= 0.0:
@@ -1049,6 +1064,179 @@ static func _build_edge_wobble(span: int, edge_seed: int, amp: float, thick_amp:
 			offs2[i] = raw_off2 * env * (amp * 1.15)
 
 	return {"off": offs, "thk": thks, "off2": offs2}
+
+
+static func _generate_receipt_texture(is_hover: bool, seed_val: int, hover_color: Color = Color("#FFE670")) -> ImageTexture:
+	var w := 500
+	var h := 700
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+
+	var left_base := 14.0
+	var right_base := float(w) - 14.0
+	var top_peak := 17.0
+	var bot_peak := float(h) - 17.0
+	var tooth_depth := 16.0
+	var teeth_count := 14.0
+	var half_stroke_base := 4.8
+	var hover_extra := 5.2
+
+	var left_w := _build_edge_wobble(h, 116, 1.35, 0.55, is_hover)
+	var right_w := _build_edge_wobble(h, 128, 1.35, 0.55, is_hover)
+	var top_w := _build_edge_wobble(w, 142, 0.90, 0.48, is_hover)
+	var bot_w := _build_edge_wobble(w, 158, 0.90, 0.48, is_hover)
+
+	var left_off: PackedFloat32Array = left_w["off"]
+	var left_thk: PackedFloat32Array = left_w["thk"]
+	var right_off: PackedFloat32Array = right_w["off"]
+	var right_thk: PackedFloat32Array = right_w["thk"]
+	var top_off: PackedFloat32Array = top_w["off"]
+	var top_thk: PackedFloat32Array = top_w["thk"]
+	var bot_off: PackedFloat32Array = bot_w["off"]
+	var bot_thk: PackedFloat32Array = bot_w["thk"]
+
+	var boil_w := {}
+	var boil_l := PackedFloat32Array()
+	var boil_r := PackedFloat32Array()
+	var boil_t := PackedFloat32Array()
+	var boil_b := PackedFloat32Array()
+	if is_hover:
+		boil_w = {
+			"l": _build_edge_wobble(h, seed_val + 11, 0.70, 0.0, false)["off"],
+			"r": _build_edge_wobble(h, seed_val + 23, 0.70, 0.0, false)["off"],
+			"t": _build_edge_wobble(w, seed_val + 37, 0.65, 0.0, false)["off"],
+			"b": _build_edge_wobble(w, seed_val + 53, 0.65, 0.0, false)["off"],
+		}
+		boil_l = boil_w["l"]
+		boil_r = boil_w["r"]
+		boil_t = boil_w["t"]
+		boil_b = boil_w["b"]
+
+	var left_xs := PackedFloat32Array()
+	var right_xs := PackedFloat32Array()
+	left_xs.resize(h)
+	right_xs.resize(h)
+	for y in h:
+		left_xs[y] = left_base + left_off[y]
+		right_xs[y] = right_base + right_off[y]
+
+	var top_ys := PackedFloat32Array()
+	var bot_ys := PackedFloat32Array()
+	top_ys.resize(w)
+	bot_ys.resize(w)
+	var span_w := right_base - left_base
+	for x in w:
+		var px := float(x) + 0.5
+		var u_norm := clampf((px - left_base) / span_w, 0.0, 1.0)
+		var tri := absf(fposmod(u_norm * teeth_count, 1.0) * 2.0 - 1.0)
+		top_ys[x] = top_peak + (1.0 - tri) * tooth_depth + top_off[x]
+		bot_ys[x] = bot_peak - (1.0 - tri) * tooth_depth + bot_off[x]
+
+	var safe_x0 := 34
+	var safe_x1 := w - 34
+	var safe_y0 := 60
+	var safe_y1 := h - 60
+
+	for y in h:
+		var py := float(y) + 0.5
+		var lx := left_xs[y]
+		var rx := right_xs[y]
+		var thk_l := left_thk[y]
+		var thk_r := right_thk[y]
+
+		for x in w:
+			if x >= safe_x0 and x < safe_x1 and y >= safe_y0 and y < safe_y1:
+				if is_hover:
+					img.set_pixel(x, y, hover_color)
+				else:
+					var g_in := _hash_float(x, y, seed_val) - 0.5
+					var tone_in := 1.0 + g_in * 0.022
+					var col_in := Color(
+						clampf(PAPER_CREAM.r * tone_in, 0.0, 1.0),
+						clampf(PAPER_CREAM.g * tone_in, 0.0, 1.0),
+						clampf(PAPER_CREAM.b * tone_in, 0.0, 1.0),
+						1.0
+					)
+					var line_dy_in := absf(fposmod(py, 26.0) - 13.0)
+					var rule_a_in := (1.0 - _smoothstep(0.0, 1.2, line_dy_in)) * 0.05
+					if rule_a_in > 0.001:
+						col_in = col_in.lerp(KRAFT_CARD.darkened(0.08), rule_a_in)
+					img.set_pixel(x, y, col_in)
+				continue
+
+			var px := float(x) + 0.5
+			var d_left := lx - px
+			var d_right := px - rx
+			var d_top := (top_ys[x] - py) * 0.725
+			var d_bot := (py - bot_ys[x]) * 0.725
+
+			var sdf := d_left
+			var edge_thk := thk_l
+			var boil_off := boil_l[y] if is_hover else 0.0
+			if d_right > sdf:
+				sdf = d_right
+				edge_thk = thk_r
+				if is_hover:
+					boil_off = boil_r[y]
+			if d_top > sdf:
+				sdf = d_top
+				edge_thk = top_thk[x]
+				if is_hover:
+					boil_off = boil_t[x]
+			if d_bot > sdf:
+				sdf = d_bot
+				edge_thk = bot_thk[x]
+				if is_hover:
+					boil_off = boil_b[x]
+
+			var grain := _hash_float(x, y, seed_val) - 0.5
+			var eff_sdf := sdf + grain * 0.28
+			var eff_half_stroke := half_stroke_base + edge_thk + grain * 0.16
+
+			if is_hover:
+				var hover_limit := eff_half_stroke + hover_extra + boil_off
+				var hover_a := 1.0 - _smoothstep(hover_limit - 0.80, hover_limit + 0.80, eff_sdf)
+				if hover_a <= 0.002:
+					img.set_pixel(x, y, Color(0.0, 0.0, 0.0, 0.0))
+				else:
+					img.set_pixel(x, y, Color(hover_color.r, hover_color.g, hover_color.b, hover_a))
+				continue
+
+			var fill_a := 1.0 - _smoothstep(-0.65, 0.65, eff_sdf)
+			var stroke_a := 1.0 - _smoothstep(eff_half_stroke - 0.72, eff_half_stroke + 0.72, absf(eff_sdf))
+			var out_a := stroke_a + fill_a * (1.0 - stroke_a)
+			if out_a <= 0.002:
+				img.set_pixel(x, y, Color(0.0, 0.0, 0.0, 0.0))
+				continue
+
+			var edge_shade := clampf(1.0 - (-sdf) / 22.0, 0.0, 1.0)
+			var col := PAPER_CREAM.lerp(KRAFT_CARD, edge_shade * edge_shade * 0.35)
+			var tone := 1.0 + grain * 0.022
+			var p_r := clampf(col.r * tone, 0.0, 1.0)
+			var p_g := clampf(col.g * tone, 0.0, 1.0)
+			var p_b := clampf(col.b * tone, 0.0, 1.0)
+
+			if px >= 24.0 and px <= float(w) - 24.0 and py >= 42.0 and py <= float(h) - 42.0:
+				var line_dy := absf(fposmod(py, 26.0) - 13.0)
+				var rule_a := (1.0 - _smoothstep(0.0, 1.2, line_dy)) * 0.05
+				if rule_a > 0.001:
+					var rule_col := KRAFT_CARD.darkened(0.08)
+					p_r = lerpf(p_r, rule_col.r, rule_a)
+					p_g = lerpf(p_g, rule_col.g, rule_a)
+					p_b = lerpf(p_b, rule_col.b, rule_a)
+
+			if py > float(h) * 0.5 and eff_sdf < 0.0 and eff_sdf > -6.0:
+				var sh := (1.0 - (-eff_sdf / 6.0)) * 0.05
+				p_r = maxf(0.0, p_r - sh)
+				p_g = maxf(0.0, p_g - sh)
+				p_b = maxf(0.0, p_b - sh)
+
+			var inv_s := 1.0 - stroke_a
+			var out_r := (INK_DARK.r * stroke_a + p_r * fill_a * inv_s) / out_a
+			var out_g := (INK_DARK.g * stroke_a + p_g * fill_a * inv_s) / out_a
+			var out_b := (INK_DARK.b * stroke_a + p_b * fill_a * inv_s) / out_a
+			img.set_pixel(x, y, Color(out_r, out_g, out_b, out_a))
+
+	return ImageTexture.create_from_image(img)
 
 
 static func _generate_box_texture(

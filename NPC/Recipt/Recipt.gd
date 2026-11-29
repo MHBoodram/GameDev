@@ -11,6 +11,7 @@ var board_slot_position: Vector3 = Vector3.ZERO
 var board_slot_quaternion: Quaternion = Quaternion.IDENTITY
 var board_slot_scale: Vector3 = Vector3.ONE
 var _move_tween: Tween = null
+var _is_highlighted: bool = false
 
 func _init() -> void:
 	hold_lift = 0.3
@@ -19,8 +20,29 @@ func _init() -> void:
 
 func ready() -> void:
 	base_y_position = 1.6
+	_apply_paper_material()
 	if recipt_2d:
 		recipt_2d._set_seat_number(seat_num)
+
+func can_highlight_on_hover() -> bool:
+	return ordered
+
+func set_highlight(enabled: bool) -> void:
+	var next_state := enabled and ordered
+	if _is_highlighted == next_state:
+		return
+	_is_highlighted = next_state
+	if is_instance_valid(recipt_2d) and recipt_2d.has_method("set_hovered"):
+		recipt_2d.set_hovered(_is_highlighted)
+
+func _apply_paper_material() -> void:
+	var paper_mesh := get_node_or_null("PaperMesh") as MeshInstance3D
+	if is_instance_valid(paper_mesh):
+		paper_mesh.visible = false
+	var base_vp := get_node_or_null("Base_viewport") as Sprite3D
+	if is_instance_valid(base_vp):
+		base_vp.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+		base_vp.modulate = Color.WHITE
 
 func _is_drag_blocked() -> bool:
 	return not ordered
@@ -66,7 +88,7 @@ func get_viewport_aspect_compensation() -> float:
 		var sy := absf(base_vp.scale.y)
 		if sx > 0.0001 and sy > 0.0001:
 			return sy / sx
-	return 1.4715
+	return 1.0
 
 func _moving_to_board(target_pos: Vector3, target_basis: Basis, duration: float = 0.5, target_scale: Vector3 = Vector3.ONE) -> void:
 	has_board_slot = true
@@ -86,6 +108,7 @@ func _moving_to_board(target_pos: Vector3, target_basis: Basis, duration: float 
 func clear_board_slot() -> void:
 	has_board_slot = false
 	ordered = false
+	set_highlight(false)
 	board_slot_scale = Vector3.ONE
 	if _move_tween and _move_tween.is_valid():
 		_move_tween.kill()
