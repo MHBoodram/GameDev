@@ -12,7 +12,7 @@ var _showing_live_status: bool = false
 
 func _ready() -> void:
 	panel.hide()
-	_apply_ink_paper_theme()
+	_apply_ink_theme()
 	toggle_button.pressed.connect(_toggle_panel)
 	close_button.pressed.connect(_close_panel)
 	easy_button.pressed.connect(_on_easy_pressed)
@@ -34,7 +34,7 @@ func _ready() -> void:
 		"show_countdown": true,
 	})
 
-func _apply_ink_paper_theme() -> void:
+func _apply_ink_theme() -> void:
 	theme = InkTheme.get_theme()
 	InkTheme.apply_panel_variant(panel, "cream", false, Vector4(12.0, 10.0, 12.0, 10.0))
 	InkTheme.apply_button_variant(toggle_button, "paper", false, 24)

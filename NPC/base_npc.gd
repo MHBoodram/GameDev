@@ -296,7 +296,7 @@ func _on_dialogue_ended(_dialogue_resource: DialogueResource) -> void:
 		_dialouge_paused_patience = -1.0
 
 func can_accept_drink() -> bool:
-	var base_ok := not is_leaving and drink_list.size() > 0 and has_receipt_spawned and not GameState.is_dialogue_open
+	var base_ok: bool = not is_leaving and drink_list.size() > 0 and has_receipt_spawned and not GameState.is_dialogue_open
 	if not base_ok:
 		return false
 	if species_def and not species_def.can_accept_drink(self):

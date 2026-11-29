@@ -10,7 +10,7 @@ func _ready() -> void:
 	#$CenterContainer/VBox/Button.grab_focus()
 	MusicPlayer.play_menu() # new menu song should be labeled "Piano Solo 1"
 	get_tree().paused = false #in case we come here from the pause menu
-	_apply_ink_paper_theme()
+	_apply_ink_theme()
 	UIAudio.hook_buttons(self)
 	#SFXAudio.hook(self)
 	#SFXAudio.play_entranto()
@@ -20,7 +20,7 @@ func _ready() -> void:
 	if OS.has_feature("web"): #this is lowk only if this is on the web, shoudln't be much of an issue with us
 		quit_button.hide()
 
-func _apply_ink_paper_theme() -> void:
+func _apply_ink_theme() -> void:
 	theme = InkTheme.get_theme()
 	InkTheme.apply_panel_variant($Paper, "cream", false, Vector4(12.0, 12.0, 12.0, 12.0))
 	InkTheme.apply_button_variant(play_button, "primary", false, 40)

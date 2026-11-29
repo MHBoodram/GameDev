@@ -16,9 +16,9 @@ var _fill_style: StyleBoxFlat = null
 var _last_tier: int = -1
 
 func _ready() -> void:
-	_apply_ink_paper_theme()
+	_apply_ink_theme()
 
-func _apply_ink_paper_theme() -> void:
+func _apply_ink_theme() -> void:
 	if is_instance_valid(status_card):
 		InkTheme.apply_panel_variant(status_card, "cream", true, Vector4(9.0, 6.0, 9.0, 6.0))
 	if is_instance_valid(receipt_badge):

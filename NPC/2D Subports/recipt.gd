@@ -1,13 +1,14 @@
 extends Control
 
-const LOGOS_SHEET := preload("res://Assets/NPC/UI/Logos-Sheet.png")
-
-@onready var seat_label: Label = get_node_or_null("VBoxContainer/Header/SeatLabel")
+@onready var seat_badge: PanelContainer = get_node_or_null("VBoxContainer/Header/SeatBadge")
+@onready var seat_label: Label = get_node_or_null("VBoxContainer/Header/SeatBadge/SeatLabel")
 @onready var customer_icon: TextureRect = get_node_or_null("VBoxContainer/Header/CustomerIconFrame/CustomerIcon")
 @onready var placeholder_label: Label = get_node_or_null("VBoxContainer/Header/CustomerIconFrame/PlaceholderLabel")
-@onready var drink_name_label: Label = $VBoxContainer/DrinkNameLabel
-@onready var drink_preview: Control = get_node_or_null("VBoxContainer/DrinkPreview")
-@onready var order_label: Label = $VBoxContainer/Label
+@onready var drink_name_label: Label = get_node_or_null("VBoxContainer/Header/DrinkNameLabel")
+@onready var divider: Control = get_node_or_null("VBoxContainer/Divider")
+@onready var preview_card: PanelContainer = get_node_or_null("VBoxContainer/PreviewCard")
+@onready var drink_preview: Control = get_node_or_null("VBoxContainer/PreviewCard/DrinkPreview")
+@onready var order_label: Label = get_node_or_null("VBoxContainer/Label")
 
 var _has_order_render: bool = false
 var _seat_num: int = 1
@@ -18,15 +19,31 @@ var _current_modifier: ModifierBase = null
 var _current_aspect_comp: float = 1.4715
 
 func _ready() -> void:
-	if customer_icon and customer_icon.texture == null:
-		var default_sp := SpeciesRegistry.get_species_or_default("HUMAN")
-		_set_placeholder_frame(default_sp.logo_frame if default_sp else 10)
+	_apply_ink_theme()
 	if order_label:
 		order_label.visible = false
 	_update_header_text()
 	if SettingState and SettingState.has_signal("shaken_receipt_mode_changed"):
 		if not SettingState.shaken_receipt_mode_changed.is_connected(_on_shaken_receipt_mode_changed):
 			SettingState.shaken_receipt_mode_changed.connect(_on_shaken_receipt_mode_changed)
+
+func _apply_ink_theme() -> void:
+	theme = InkTheme.get_theme()
+	var ink_font := InkTheme.get_font()
+
+	if is_instance_valid(seat_badge):
+		InkTheme.apply_panel_variant(seat_badge, "gold", false, Vector4(12.0, 4.0, 12.0, 4.0))
+	if is_instance_valid(divider):
+		InkTheme.style_divider(divider, false)
+	if is_instance_valid(preview_card):
+		InkTheme.apply_panel_variant(preview_card, "kraft", false, Vector4(10.0, 10.0, 10.0, 10.0))
+
+	for lbl in [seat_label, drink_name_label, placeholder_label, order_label]:
+		if is_instance_valid(lbl):
+			lbl.add_theme_font_override("font", ink_font)
+			lbl.add_theme_color_override("font_color", InkTheme.INK_DARK)
+			lbl.add_theme_color_override("font_outline_color", InkTheme.INK_DARK)
+			lbl.add_theme_constant_override("outline_size", 3 if lbl == seat_label else 4)
 
 func _exit_tree() -> void:
 	if SettingState and SettingState.has_signal("shaken_receipt_mode_changed"):
@@ -40,22 +57,25 @@ func _update_header_text() -> void:
 	if seat_label:
 		seat_label.text = "#" + str(_seat_num)
 	if drink_name_label:
-		var header_text := "#" + str(_seat_num)
-		if _drink_name != "":
-			header_text += ": " + _drink_name
+		var header_text := _drink_name if _drink_name != "" else "Order"
+		if not is_instance_valid(seat_label):
+			header_text = "#" + str(_seat_num) + ((": " + _drink_name) if _drink_name != "" else "")
 		drink_name_label.visible = true
 		TextIcons.set_text(drink_name_label, header_text)
 
 func _label_change(change: String) -> void:
 	if _has_order_render:
 		return
-	if drink_name_label:
-		drink_name_label.visible = false
+	if preview_card:
+		preview_card.visible = false
 	if drink_preview:
 		drink_preview.visible = false
+	if drink_name_label:
+		TextIcons.set_text(drink_name_label, "Order")
 	if order_label:
 		order_label.visible = true
-		order_label.text = "#" + str(_seat_num) + ": " + change
+		var text_val := change if is_instance_valid(seat_label) else ("#" + str(_seat_num) + ": " + change)
+		TextIcons.set_text(order_label, text_val)
 
 func _set_drink_order(
 	order: DrinkOrder,
@@ -93,6 +113,8 @@ func _apply_preview_texture(tex: Texture2D) -> void:
 	if not is_instance_valid(drink_preview):
 		push_warning("Recipt2D: DrinkPreview node missing!")
 		return
+	if is_instance_valid(preview_card):
+		preview_card.visible = (tex != null)
 	drink_preview.visible = true
 	if drink_preview is TextureRect:
 		(drink_preview as TextureRect).texture = tex
@@ -123,6 +145,7 @@ func clear_drink_order() -> void:
 	_current_modifier = null
 	_update_header_text()
 	_apply_preview_texture(null)
+	_set_customer_icon_modulate(Color.WHITE)
 	if order_label:
 		order_label.visible = false
 		order_label.text = ""
@@ -131,38 +154,15 @@ func _set_seat_number(seat_num: int) -> void:
 	_seat_num = seat_num
 	_update_header_text()
 
-func _set_customer_race(race: String) -> void:
-	if not customer_icon:
-		return
-	var sp := SpeciesRegistry.get_species_or_default(race)
-	var frame_idx: int = sp.logo_frame if sp else 10
-	_set_placeholder_frame(frame_idx)
+func _set_customer_race(_race: String) -> void:
+	pass
 
 func _set_customer_icon(icon_texture: Texture2D) -> void:
-	if not customer_icon:
-		return
-	customer_icon.texture = icon_texture
+	if customer_icon:
+		customer_icon.texture = icon_texture
 	if placeholder_label:
 		placeholder_label.visible = (icon_texture == null)
 
 func _set_customer_icon_modulate(color: Color) -> void:
 	if customer_icon:
 		customer_icon.modulate = color
-
-func _set_placeholder_frame(frame_idx: int) -> void:
-	if not customer_icon:
-		return
-	if LOGOS_SHEET == null:
-		customer_icon.texture = null
-		if placeholder_label:
-			placeholder_label.visible = true
-		return
-	var atlas := AtlasTexture.new()
-	atlas.atlas = LOGOS_SHEET
-	var hframes: int = 12
-	var frame_w: float = float(LOGOS_SHEET.get_width()) / float(hframes)
-	var frame_h: float = float(LOGOS_SHEET.get_height())
-	atlas.region = Rect2(float(frame_idx) * frame_w, 0.0, frame_w, frame_h)
-	customer_icon.texture = atlas
-	if placeholder_label:
-		placeholder_label.visible = false

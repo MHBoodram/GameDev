@@ -38,7 +38,7 @@ var _cursor_over_debug: bool = false
 
 func _ready() -> void:
 	camera = get_viewport().get_camera_3d()
-	_apply_ink_paper_theme()
+	_apply_ink_theme()
 	_disable_focus_recursive(box_root)
 	_populate_night_dropdown()
 	_populate_species_dropdown()
@@ -69,7 +69,7 @@ func _ready() -> void:
 
 	visibility_changed.connect(_on_visibility_changed)
 
-func _apply_ink_paper_theme() -> void:
+func _apply_ink_theme() -> void:
 	InkTheme.ensure_color_rect_paper(box_root, "cream", true)
 	box_root.theme = InkTheme.get_compact_theme()
 	for node in box_root.find_children("*", "Control", true, false):

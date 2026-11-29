@@ -11,7 +11,7 @@ var which_menu = "Resume"
 func _ready() -> void:
 	#DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	# The rest of ht egame stops when the tree is paused; this menu must keep running.
-	_apply_ink_paper_theme()
+	_apply_ink_theme()
 	_load_settings()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	hide()
@@ -23,7 +23,7 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		quit_button.hide()
 
-func _apply_ink_paper_theme() -> void:
+func _apply_ink_theme() -> void:
 	var ink_theme := InkTheme.get_theme()
 	$Border/Dim/CenterContainer.theme = ink_theme
 	$Inside_paper.theme = ink_theme

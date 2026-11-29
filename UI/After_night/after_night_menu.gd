@@ -46,7 +46,7 @@ const MANDATORY_INGREDIENT_COST: float = 50.0
 const MANDATORY_MARKETING_COST: float = 50.0
 
 func _ready() -> void:
-	_apply_ink_paper_theme()
+	_apply_ink_theme()
 	pay_quota_button.pressed.connect(_on_pay_quota_pressed)
 	buy_ingredient_button.pressed.connect(_on_buy_ingredient_pressed)
 	buy_marketing_button.pressed.connect(_on_buy_marketing_pressed)
@@ -54,7 +54,7 @@ func _ready() -> void:
 	next_night_button.pressed.connect(_on_next_night_pressed)
 	_refresh_display()
 
-func _apply_ink_paper_theme() -> void:
+func _apply_ink_theme() -> void:
 	theme = InkTheme.get_theme()
 	InkTheme.ensure_color_rect_paper($TextureRect, "cream", false)
 	InkTheme.ensure_color_rect_paper($Recipt/Recipt, "cream", false)

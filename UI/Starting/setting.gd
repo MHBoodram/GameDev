@@ -3,9 +3,9 @@ extends CanvasLayer
 
 func _ready() -> void:
 	$AnimationPlayer.speed_scale = 0.4
-	_apply_ink_paper_theme()
+	_apply_ink_theme()
 
-func _apply_ink_paper_theme() -> void:
+func _apply_ink_theme() -> void:
 	var center := $CenterContainer as Control
 	var panel := $CenterContainer/MenuFrame/PanelContainer as PanelContainer
 	var left_col := $CenterContainer/MenuFrame/PanelContainer/MarginContainer/VBoxContainer/Columns/LeftColumn
