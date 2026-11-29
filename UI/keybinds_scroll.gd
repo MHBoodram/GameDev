@@ -72,6 +72,7 @@ func ensure_rows_built() -> void:
 	for def in SettingState.CONTROL_KEYBIND_DEFS:
 		var action_name := str(def["action"])
 		var label_text := str(def["label"])
+		var default_key := str(SettingState.DEFAULT_SETTING.get("Control", {}).get(action_name, "")).strip_edges()
 
 		var row := HBoxContainer.new()
 		row.name = action_name + "Row"
@@ -113,25 +114,26 @@ func ensure_rows_built() -> void:
 		var reset_btn := Button.new()
 		reset_btn.name = action_name + "_Reset"
 		reset_btn.custom_minimum_size = icon_button_size
-		reset_btn.tooltip_text = "Reset keybind"
 		reset_btn.focus_mode = Control.FOCUS_NONE
 		reset_btn.icon = reset_icon
 		reset_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		reset_btn.expand_icon = true
 		reset_btn.add_theme_constant_override("icon_max_width", 18)
 		_apply_button_theme(reset_btn, eff_font, button_font_size, icon_normal_sb, icon_hover_sb, icon_pressed_sb, focus_sb)
+		var reset_body := "Reset to default (%s)." % default_key if default_key != "" else "Reset to default."
+		TooltipManager.set_tooltip(reset_btn, reset_body, "Reset Keybind")
 		row.add_child(reset_btn)
 
 		var delete_btn := Button.new()
 		delete_btn.name = action_name + "_Delete"
 		delete_btn.custom_minimum_size = icon_button_size
-		delete_btn.tooltip_text = "Delete keybind"
 		delete_btn.focus_mode = Control.FOCUS_NONE
 		delete_btn.icon = delete_icon
 		delete_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		delete_btn.expand_icon = true
 		delete_btn.add_theme_constant_override("icon_max_width", 18)
 		_apply_button_theme(delete_btn, eff_font, button_font_size, icon_normal_sb, del_hover_sb, del_pressed_sb, focus_sb)
+		TooltipManager.set_tooltip(delete_btn, "Remove this keybind.", "Clear Keybind")
 		row.add_child(delete_btn)
 
 		keybinds_list.add_child(row)

@@ -48,6 +48,8 @@ const EXCLUDED_ANCESTORS: Array[String] = [
 	"ShakeMinigame",
 	"ChoiceButton",
 	"Keys",
+	"TooltipLayer",
+	"TooltipCard",
 ]
 
 static var _initialized: bool = false
@@ -1729,6 +1731,8 @@ class InkPaperRuntime extends Node:
 			return
 		if _is_excluded(node):
 			return
+		if node is Control and "tooltip_text" in node and (node as Control).tooltip_text != "":
+			TooltipManager.adopt_native_tooltip(node as Control)
 
 		if _is_dialogue_balloon_root(node):
 			InkTheme.style_dialogue_balloon(node)

@@ -40,6 +40,7 @@ func setup(text: String, type_: String,own: Control,yes_3: bool):
 				$AspectRatioContainer/TextureRect.texture = texture
 			else:
 				$AspectRatioContainer/TextureRect.texture = null
+	TooltipManager.set_tooltip_data(self, TooltipManager.get_shop_item_tooltip_data(id, type, 0, PlayerStats))
 
 func _ready() -> void:
 	#$SelectionRect.hide()

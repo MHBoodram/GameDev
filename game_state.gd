@@ -53,6 +53,7 @@ func _ready() -> void:
 	TextIcons.install(self)
 	FastForward.install(self)
 	CooldownManager.install(self)
+	TooltipManager.install(self)
 	_setup_global_menus()
 
 func _setup_global_menus() -> void:
@@ -137,6 +138,7 @@ func reset_game() -> void:
 	ShakerMinigame.active = false
 	FastForward.reset_all()
 	CooldownManager.clear_all()
+	TooltipManager.hide_all()
 	Ingredients.reset_interaction_state()
 	PlayerStats.reset_for_new_game()
 

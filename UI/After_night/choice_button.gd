@@ -17,6 +17,9 @@ func _ready() -> void:
 		$CollisionShape3D.disabled = not is_interactable
 	_refresh_visual_hitbox()
 
+func _exit_tree() -> void:
+	TooltipManager.hide_target_tooltip(self)
+
 func setup(parent : Node3D,_id: String,_type: String,_Cost: int = 0) -> void:
 	print("ID: ",_id)
 	print("Type: ",_type)
@@ -49,6 +52,9 @@ func setup(parent : Node3D,_id: String,_type: String,_Cost: int = 0) -> void:
 		TextIcons.set_text($Label3D, str(id))
 	if is_node_ready():
 		_refresh_visual_hitbox()
+
+func get_tooltip_data() -> Dictionary:
+	return TooltipManager.get_shop_item_tooltip_data(id, type, cost, PlayerStats)
 
 func _refresh_visual_hitbox() -> void:
 	if not is_instance_valid(sprite):
@@ -153,6 +159,7 @@ func _enable():
 
 func _disable():
 	is_interactable = false
+	TooltipManager.hide_target_tooltip(self)
 	if has_node("CollisionShape3D"):
 		$CollisionShape3D.disabled = true
 	if has_node("OmniLight3D"):
@@ -164,6 +171,8 @@ func _on_mouse_entered() -> void:
 	if is_instance_valid(parent_node) and "_is_advancing_shop" in parent_node and parent_node._is_advancing_shop:
 		return
 	$OmniLight3D.light_energy = 0.25
+	TooltipManager.show_target_tooltip(self, get_tooltip_data())
 
 func _on_mouse_exited() -> void:
 	$OmniLight3D.light_energy = 0
+	TooltipManager.hide_target_tooltip(self)

@@ -225,6 +225,7 @@ func bind_settings_panel(config: Dictionary) -> void:
 	_populate_shaken_receipt_option(shaken_receipt_option)
 	_populate_dialogue_position_option(dialogue_position_option)
 	apply_settings_to_ui(master_slider, ui_slider, music_slider, fullscreen_btn, world_env_btn, control_buttons, invert_pour_btn, shaken_receipt_btn, shaken_receipt_option, dialogue_position_option)
+	_bind_video_tooltips(fullscreen_btn, world_env_btn, shaken_receipt_btn, shaken_receipt_option, dialogue_position_option)
 
 	if is_instance_valid(master_slider) and not master_slider.get_meta("_setting_state_bound", false):
 		master_slider.set_meta("_setting_state_bound", true)
@@ -351,6 +352,34 @@ func bind_settings_panel(config: Dictionary) -> void:
 				get_node("/root/UIAudio").call("play_click")
 			reset_controls_to_ui(control_buttons, invert_pour_btn)
 		)
+
+func _bind_video_tooltips(
+	fullscreen_btn: BaseButton,
+	world_env_btn: BaseButton,
+	shaken_receipt_btn: BaseButton,
+	shaken_receipt_option: OptionButton,
+	dialogue_position_option: OptionButton
+) -> void:
+	if is_instance_valid(fullscreen_btn):
+		TooltipManager.set_tooltip(fullscreen_btn, "Toggle fullscreen mode.", "Full Screen")
+	if is_instance_valid(world_env_btn):
+		TooltipManager.set_tooltip(world_env_btn, "Toggle sky and lighting effects.", "World Environment")
+
+	var shaken_body := "Choose how shaken drinks look on receipts."
+	if is_instance_valid(shaken_receipt_btn):
+		TooltipManager.set_tooltip(shaken_receipt_btn, shaken_body, "Shaken Receipt")
+	if is_instance_valid(shaken_receipt_option):
+		TooltipManager.set_tooltip(shaken_receipt_option, shaken_body, "Shaken Receipt")
+		var shaken_row := shaken_receipt_option.get_parent() as Control
+		if is_instance_valid(shaken_row) and shaken_row is HBoxContainer:
+			TooltipManager.set_tooltip(shaken_row, shaken_body, "Shaken Receipt")
+
+	var dialogue_body := "Show dialogue at the top or bottom."
+	if is_instance_valid(dialogue_position_option):
+		TooltipManager.set_tooltip(dialogue_position_option, dialogue_body, "Dialogue Position")
+		var dialogue_row := dialogue_position_option.get_parent() as Control
+		if is_instance_valid(dialogue_row) and dialogue_row is HBoxContainer:
+			TooltipManager.set_tooltip(dialogue_row, dialogue_body, "Dialogue Position")
 
 func _saving_setting():
 	var file = FileAccess.open(SAVE_PATH,FileAccess.WRITE)

@@ -28,7 +28,7 @@ static func _register_defaults() -> void:
 	register_upgrade(UpgradeDef.from_dict({
 		"id": "Reroll",
 		"display_name": "Reroll",
-		"description": "Reroll shop upgrades and ingredients",
+		"description": "Refresh available shop items.",
 		# "icon_path": "res://Assets/Upgrades/Reroll.png",
 		"sort_order": 0,
 		"repeatable": true,
@@ -42,14 +42,14 @@ static func _register_defaults() -> void:
 	}))
 	register_upgrade(UpgradeDef.from_dict({
 		"id": "Jukebox",
-		"description": "Decrease patience for a huge bonus",
+		"description": "Trade patience for a big payout bonus.",
 		"sort_order": 1,
 		"base_cost": 60,
 		"cost_per_night_mult": 1.25,
 	}))
 	register_upgrade(UpgradeDef.from_dict({
 		"id": "Instant Refill",
-		"description": "Pay to instantly refill ingrdients",
+		"description": "Pay {coin} mid-shift to refill ingredients.",
 		"sort_order": 2,
 		"base_cost": 50,
 		"cost_per_night_mult": 1.25,
@@ -58,7 +58,7 @@ static func _register_defaults() -> void:
 	}))
 	register_upgrade(UpgradeDef.from_dict({
 		"id": "Drinks Size Increase",
-		"description": "Increases ingredient capacity",
+		"description": "Increase bottle and garnish capacity.",
 		"sort_order": 3,
 		"repeatable": true,
 		"max_level": 5,
@@ -73,7 +73,7 @@ static func _register_defaults() -> void:
 	}))
 	register_upgrade(UpgradeDef.from_dict({
 		"id": "Drinks Auto Increase",
-		"description": "Speed up ingredient refills",
+		"description": "Speed up automatic ingredient refills.",
 		"sort_order": 4,
 		"repeatable": true,
 		"max_level": 6,
@@ -89,7 +89,7 @@ static func _register_defaults() -> void:
 	register_upgrade(UpgradeDef.from_dict({
 		"id": "Shelf Slots Increase",
 		"display_name": "Shelf Slots Increase",
-		"description": "Increase shop shelf slots by 2",
+		"description": "Add 2 more shop shelf slots.",
 		"icon_path": "res://Assets/UI/Green_Arrow.png",
 		"sort_order": 5,
 		"repeatable": true,
@@ -103,7 +103,7 @@ static func _register_defaults() -> void:
 	}))
 	register_upgrade(UpgradeDef.from_dict({
 		"id": "Combo Extension Increase",
-		"description": "Extend serve combo grace period",
+		"description": "Extend serve combo grace period.",
 		"sort_order": 6,
 		"repeatable": true,
 		"max_level": 5,
@@ -115,7 +115,7 @@ static func _register_defaults() -> void:
 	}))
 	register_upgrade(UpgradeDef.from_dict({
 		"id": "Human Banner",
-		"description": "Increases Human patron spawn weight (+100% per level)",
+		"description": "Increase Human customer spawn rate.",
 		"sort_order": 10,
 		"repeatable": true,
 		"max_level": 5,
@@ -128,7 +128,7 @@ static func _register_defaults() -> void:
 	}))
 	register_upgrade(UpgradeDef.from_dict({
 		"id": "Vampire Banner",
-		"description": "Increases Vampire patron spawn weight (+100% per level)",
+		"description": "Increase Vampire customer spawn rate.",
 		"sort_order": 11,
 		"repeatable": true,
 		"max_level": 5,
@@ -141,7 +141,7 @@ static func _register_defaults() -> void:
 	}))
 	register_upgrade(UpgradeDef.from_dict({
 		"id": "Slime Banner",
-		"description": "Increases Slime patron spawn weight (+100% per level)",
+		"description": "Increase Slime customer spawn rate.",
 		"sort_order": 12,
 		"repeatable": true,
 		"max_level": 5,
@@ -154,7 +154,7 @@ static func _register_defaults() -> void:
 	}))
 	register_upgrade(UpgradeDef.from_dict({
 		"id": "Tiny Banner",
-		"description": "Increases Tiny patron spawn weight (+100% per level)",
+		"description": "Increase Tiny customer spawn rate.",
 		"sort_order": 13,
 		"repeatable": true,
 		"max_level": 5,
