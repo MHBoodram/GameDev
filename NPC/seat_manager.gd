@@ -10,12 +10,24 @@ const RECEIPT_SCENE := preload("res://NPC/Recipt/recipt_scene.tscn")
 const SERVE_COMBO_GRACE_PERIOD := 8.0
 const SERVE_COMBO_PER_ORDER := 0.20
 
+@export_group("Customer Ramp")
+@export var enable_customer_ramp: bool = true
+@export var initial_spawn_delay: float = 0.0
+@export var start_spawn_interval: float = 15.0
+@export var end_spawn_interval: float = 2.0
+@export var min_spawn_interval: float = 2.0
+@export_range(0.0, 50.0, 0.5) var log_curve_strength: float = 9.0 # 0 = linear, higher = log curve
+@export var empty_bar_max_wait: float = 5.0 # Max wait when 0 seats are occupied (<= 0 disables)
+@export var per_night_ramp_bonus: float = 0.0
+
 var seats: Array[Base_NPC] = [null, null, null]
 var receipt_board: ReceiptBoard = ReceiptBoard.new()
 var main_root: Node3D
 
 var is_spawning_allowed: bool = false
 var spawn_timer_acc: float = 0.0
+var _initial_spawn_done: bool = false
+var _initial_spawn_elapsed: float = 0.0
 var serve_combo_streak: int = 0
 var serve_combo_grace_left: float = 0.0
 
@@ -45,11 +57,37 @@ func _sync_seat_capacity(host: Node3D) -> void:
 
 func start_spawning() -> void:
 	is_spawning_allowed = true
-	spawn_timer_acc = 16.0
+	spawn_timer_acc = 0.0
+	_initial_spawn_done = false
+	_initial_spawn_elapsed = 0.0
 	reset_serve_combo(true)
 
 func stop_spawning() -> void:
 	is_spawning_allowed = false
+
+func get_night_progress() -> float:
+	if not GameState or not is_instance_valid(GameState.night_manager):
+		return 0.0
+	var nm := GameState.night_manager
+	if not nm.is_shift_active or not nm.night_timer or nm.night_timer.wait_time <= 0.0:
+		return 0.0
+	var elapsed: float = maxf(0.0, nm.night_timer.wait_time - nm.night_timer.time_left)
+	return clampf(elapsed / nm.night_timer.wait_time, 0.0, 1.0)
+
+func get_log_ramp_factor(progress: float) -> float:
+	var p: float = clampf(progress, 0.0, 1.0)
+	if log_curve_strength <= 0.001:
+		return p
+	return log(1.0 + log_curve_strength * p) / log(1.0 + log_curve_strength)
+
+func get_current_spawn_interval() -> float:
+	var base_interval: float = start_spawn_interval
+	if enable_customer_ramp:
+		var curved_progress: float = get_log_ramp_factor(get_night_progress())
+		base_interval = lerpf(start_spawn_interval, end_spawn_interval, curved_progress)
+	var night_mult: float = 1.0 + maxf(0.0, float(maxi(1, GameState.night) - 1) * per_night_ramp_bonus)
+	var effective_rate: float = maxf(PlayerStats.get_spawn_rate() * night_mult, 0.01)
+	return maxf(min_spawn_interval, base_interval / effective_rate)
 
 func _process(delta: float) -> void:
 	_update_serve_combo_timer(delta)
@@ -58,7 +96,18 @@ func _process(delta: float) -> void:
 	if get_empty_seat_count() <= 0:
 		return
 
-	var spawn_interval := maxf(4.0, 16.0 / PlayerStats.get_spawn_rate())
+	if not _initial_spawn_done:
+		_initial_spawn_elapsed += delta
+		if _initial_spawn_elapsed >= maxf(0.0, initial_spawn_delay):
+			_initial_spawn_done = true
+			spawn_timer_acc = 0.0
+			spawn_random_customer()
+		return
+
+	var spawn_interval := get_current_spawn_interval()
+	if not has_any_customers() and empty_bar_max_wait > 0.0:
+		spawn_interval = minf(spawn_interval, empty_bar_max_wait)
+
 	spawn_timer_acc += delta
 	if spawn_timer_acc >= spawn_interval:
 		spawn_timer_acc = 0.0
