@@ -17,6 +17,12 @@ const FONT_PATH := "res://Assets/Font/Merchant Copy.ttf"
 @export var fill_color_mid: Color = Color(1.0, 0.82, 0.20, 1.0)
 @export var fill_color_low: Color = Color(0.95, 0.25, 0.25, 1.0)
 
+@export_group("Night Scaling")
+@export var use_night_scaling: bool = false
+@export var easiest_duration: float = 15.0
+@export var hardest_duration: float = 10.0
+@export_range(0.05, 5.0, 0.05) var progression_factor: float = 1.0 # 1.0 = linear, < 1.0 = harder sooner, > 1.0 = harder later
+
 var _time_left: float = 0.0
 var _running: bool = false
 var _paused: bool = false
@@ -28,12 +34,40 @@ var _fill: ColorRect
 var _title_label: Label
 var _time_label: Label
 
+static func get_night_progress() -> float:
+	var current_night: int = 1
+	var total_nights: int = 7
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree and tree.root:
+		var gs := tree.root.get_node_or_null("GameState")
+		if is_instance_valid(gs):
+			if "night" in gs:
+				current_night = int(gs.get("night"))
+			if "max_nights" in gs:
+				total_nights = int(gs.get("max_nights"))
+	if total_nights <= 1:
+		return 0.0
+	return clampf(float(current_night - 1) / float(total_nights - 1), 0.0, 1.0)
+
+static func get_scaled_value(easiest: float, hardest: float, factor: float = 1.0) -> float:
+	var progress: float = get_night_progress()
+	var curved_progress: float = pow(progress, maxf(factor, 0.01))
+	return lerpf(easiest, hardest, curved_progress)
+
+static func get_scaled_int(easiest: int, hardest: int, factor: float = 1.0) -> int:
+	return roundi(get_scaled_value(float(easiest), float(hardest), factor))
+
+static func get_scaled_duration(easiest: float, hardest: float, factor: float = 1.0) -> float:
+	if easiest <= 0.0 and hardest <= 0.0:
+		return 0.0
+	return maxf(0.0, get_scaled_value(easiest, hardest, factor))
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_ui()
-	if autostart and duration > 0.0:
-		start(duration)
+	if autostart and (use_night_scaling or duration > 0.0):
+		start()
 	else:
 		visible = false
 
@@ -104,9 +138,18 @@ func _layout_ui() -> void:
 
 	_refresh_visuals()
 
+func start_scaled(easiest: float, hardest: float, factor: float = 1.0) -> void:
+	use_night_scaling = true
+	easiest_duration = easiest
+	hardest_duration = hardest
+	progression_factor = factor
+	start(get_scaled_duration(easiest, hardest, factor))
+
 func start(p_duration: float = -1.0) -> void:
 	if p_duration >= 0.0:
 		duration = p_duration
+	elif use_night_scaling:
+		duration = get_scaled_duration(easiest_duration, hardest_duration, progression_factor)
 	if duration <= 0.0:
 		_time_left = 0.0
 		_running = false

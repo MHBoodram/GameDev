@@ -2,6 +2,28 @@ extends CanvasLayer
 
 const BLOOD_TIME_LIMIT: float = 12.0
 
+@export_group("Night Difficulty Scaling")
+@export var easiest_time_limit: float = BLOOD_TIME_LIMIT
+@export var hardest_time_limit: float = 8.0
+@export_range(0.05, 5.0, 0.05) var timer_difficulty_factor: float = 1.0
+@export var easiest_approach_duration: float = 2.0
+@export var hardest_approach_duration: float = 1.2
+@export_range(0.05, 5.0, 0.05) var approach_difficulty_factor: float = 1.0
+@export var easiest_timing_tolerance: float = 2.5 # Scale distance from 0.8 before blood drops to 0
+@export var hardest_timing_tolerance: float = 1.25
+@export_range(0.05, 5.0, 0.05) var timing_tolerance_difficulty_factor: float = 1.0
+@export var easiest_spawn_interval_min: float = 0.40
+@export var hardest_spawn_interval_min: float = 0.22
+@export var easiest_spawn_interval_max: float = 0.75
+@export var hardest_spawn_interval_max: float = 0.42
+@export_range(0.05, 5.0, 0.05) var spawn_interval_difficulty_factor: float = 1.0
+@export var easiest_cell_scale: float = 2.0
+@export var hardest_cell_scale: float = 1.45
+@export_range(0.05, 5.0, 0.05) var cell_scale_difficulty_factor: float = 1.0
+@export var easiest_cell_count: int = 10
+@export var hardest_cell_count: int = 10
+@export_range(0.05, 5.0, 0.05) var cell_count_difficulty_factor: float = 1.0
+
 @onready var blood_cells_scene := load("res://Player/Drink/Minigame/Blood/blood_cells.tscn")
 var blood_cells_obtain: float = 0.0
 var previous_cells: float = 0.0
@@ -10,13 +32,29 @@ var phase: float = 0.0
 var _is_finishing: bool = false
 var _spawning_stopped: bool = false
 var _minigame_timer: MinigameTimer = null
+var _active_approach_duration: float = 2.0
+var _active_timing_tolerance: float = 2.5
+var _active_spawn_interval_min: float = 0.40
+var _active_spawn_interval_max: float = 0.75
+var _active_cell_scale: float = 2.0
+var _active_cell_count: int = 10
 #@onready var inside_glass = $Inside
 #@onready var outside_glass = $Inside/Outside
 
 @export var min_distance := 150.0
 const MAX_ATTEMPTS := 50
 
+func _apply_night_difficulty() -> void:
+	_active_approach_duration = maxf(0.25, MinigameTimer.get_scaled_value(easiest_approach_duration, hardest_approach_duration, approach_difficulty_factor))
+	_active_timing_tolerance = maxf(0.1, MinigameTimer.get_scaled_value(easiest_timing_tolerance, hardest_timing_tolerance, timing_tolerance_difficulty_factor))
+	_active_spawn_interval_min = maxf(0.05, MinigameTimer.get_scaled_value(easiest_spawn_interval_min, hardest_spawn_interval_min, spawn_interval_difficulty_factor))
+	_active_spawn_interval_max = maxf(_active_spawn_interval_min, MinigameTimer.get_scaled_value(easiest_spawn_interval_max, hardest_spawn_interval_max, spawn_interval_difficulty_factor))
+	_active_cell_scale = maxf(0.5, MinigameTimer.get_scaled_value(easiest_cell_scale, hardest_cell_scale, cell_scale_difficulty_factor))
+	_active_cell_count = maxi(1, MinigameTimer.get_scaled_int(easiest_cell_count, hardest_cell_count, cell_count_difficulty_factor))
+	blood_cells_total = _active_cell_count
+
 func _ready() -> void:
+	_apply_night_difficulty()
 	if GameState.minigame_host:
 		var bottle = GameState.minigame_host.get_blood_bottle(GameState.main_node)
 		previous_cells = bottle.current_liquid if bottle and "current_liquid" in bottle else 0.0
@@ -32,13 +70,13 @@ func _ready() -> void:
 	if not is_inside_tree() or _is_finishing:
 		return
 
-	_minigame_timer.start(BLOOD_TIME_LIMIT)
+	_minigame_timer.start_scaled(easiest_time_limit, hardest_time_limit, timer_difficulty_factor)
 
-	for i in 10:
+	for i in _active_cell_count:
 		if not is_inside_tree() or _spawning_stopped or _is_finishing:
 			return
 		_spawn_blood_drops()
-		await get_tree().create_timer(randf_range(0.4, 0.75)).timeout
+		await get_tree().create_timer(randf_range(_active_spawn_interval_min, _active_spawn_interval_max)).timeout
 	#_finish_game()
 
 func _input(event: InputEvent) -> void:
@@ -219,6 +257,8 @@ func _spawn_blood_drops() -> void:
 	if not found:
 		return
 	var inst: Node = blood_cells_scene.instantiate()
+	if inst.has_method("setup"):
+		inst.setup(_active_approach_duration, _active_timing_tolerance, _active_cell_scale)
 	add_child(inst)
 	inst.position = pos
 	inst.add_to_group("blood_buttons")

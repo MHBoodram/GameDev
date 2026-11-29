@@ -9,13 +9,25 @@ const GUIDE_EXTRA_MARGIN: float = 72.0
 const SLASH_SWEEP_DURATION: float = 0.09
 
 @export var garnish_id: String = "lemon_whole"
-@export var whole_time_limit: float = 10.0
-@export var half_time_limit: float = 16.0
-@export var tolerance_half_width: float = DottedLine2D.DEFAULT_TOLERANCE_HALF_WIDTH
 @export var lemon_display_size: Vector2 = Vector2(260.0, 260.0)
+
+@export_group("Night Difficulty Scaling")
+@export var whole_easiest_time_limit: float = 10.0
+@export var whole_hardest_time_limit: float = 6.5
+@export_range(0.05, 5.0, 0.05) var whole_timer_difficulty_factor: float = 1.0
+@export var half_easiest_time_limit: float = 16.0
+@export var half_hardest_time_limit: float = 10.5
+@export_range(0.05, 5.0, 0.05) var half_timer_difficulty_factor: float = 1.0
+@export var easiest_tolerance_half_width: float = DottedLine2D.DEFAULT_TOLERANCE_HALF_WIDTH
+@export var hardest_tolerance_half_width: float = 13.0
+@export_range(0.05, 5.0, 0.05) var tolerance_difficulty_factor: float = 1.0
+@export var half_easiest_required_cuts: int = 4
+@export var half_hardest_required_cuts: int = 6
+@export_range(0.05, 5.0, 0.05) var half_cuts_difficulty_factor: float = 1.0
 
 var _is_half_stage: bool = false
 var _required_cuts: int = 1
+var _active_tolerance_half_width: float = DottedLine2D.DEFAULT_TOLERANCE_HALF_WIDTH
 var _cuts_completed: int = 0
 var _cuts_attempted: int = 0
 var _wasted_cuts: int = 0
@@ -52,8 +64,13 @@ var _feedback_tween: Tween
 func setup(p_garnish_id: String) -> void:
 	garnish_id = GarnishDefinitions.normalize_id(p_garnish_id)
 	_is_half_stage = (garnish_id == "lemon_half")
-	_required_cuts = 4 if _is_half_stage else 1
-	_time_limit = half_time_limit if _is_half_stage else whole_time_limit
+	_active_tolerance_half_width = maxf(4.0, MinigameTimer.get_scaled_value(easiest_tolerance_half_width, hardest_tolerance_half_width, tolerance_difficulty_factor))
+	if _is_half_stage:
+		_required_cuts = maxi(1, MinigameTimer.get_scaled_int(half_easiest_required_cuts, half_hardest_required_cuts, half_cuts_difficulty_factor))
+		_time_limit = MinigameTimer.get_scaled_duration(half_easiest_time_limit, half_hardest_time_limit, half_timer_difficulty_factor)
+	else:
+		_required_cuts = 1
+		_time_limit = MinigameTimer.get_scaled_duration(whole_easiest_time_limit, whole_hardest_time_limit, whole_timer_difficulty_factor)
 
 func _ready() -> void:
 	layer = 5
@@ -242,7 +259,7 @@ func _spawn_cut_guides() -> void:
 		guide.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		guide.set_dash_metrics(14.0, 9.0, 4.0, 2.0)
 		guide.set_colors(Color(1.0, 0.98, 0.88, 0.95), Color(0.06, 0.05, 0.08, 0.85))
-		guide.set_tolerance_zone(true, tolerance_half_width, zone_col, border_col)
+		guide.set_tolerance_zone(true, _active_tolerance_half_width, zone_col, border_col)
 		guide.set_from_center(_guide_center, angle, _guide_length)
 		_guides_layer.add_child(guide)
 		_active_guides.append(guide)

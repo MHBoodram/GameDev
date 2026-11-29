@@ -10,19 +10,35 @@ const ICE_GREEN_FILL_COLOR: Color = Color(0.18, 0.92, 0.34, 0.42)
 const ICE_GUIDE_GREEN_TINT: Color = Color(0.20, 0.90, 0.35, 0.06)
 const ICE_GUIDE_GREEN_BORDER: Color = Color(0.28, 1.0, 0.42, 0.85)
 
-@export var ice_time_limit: float = 25.0
 @export var ice_display_size: Vector2 = Vector2(280.0, 280.0)
 @export var circle_radius_ratio: float = 0.255
-@export var green_margin_width: float = 25.0
-@export var red_cut_grace: float = 1.0
-@export var trim_win_padding: float = 2.5
-@export var win_excess_area_threshold: float = 25.0
+
+@export_group("Ice Night Difficulty Scaling")
+@export var ice_easiest_time_limit: float = 25.0
+@export var ice_hardest_time_limit: float = 16.0
+@export_range(0.05, 5.0, 0.05) var ice_timer_difficulty_factor: float = 1.0
+@export var easiest_green_margin_width: float = 25.0
+@export var hardest_green_margin_width: float = 14.0
+@export_range(0.05, 5.0, 0.05) var green_margin_difficulty_factor: float = 1.0
+@export var easiest_red_cut_grace: float = 1.0
+@export var hardest_red_cut_grace: float = 0.0
+@export_range(0.05, 5.0, 0.05) var red_grace_difficulty_factor: float = 1.0
+@export var easiest_trim_win_padding: float = 2.5
+@export var hardest_trim_win_padding: float = 1.0
+@export_range(0.05, 5.0, 0.05) var trim_padding_difficulty_factor: float = 1.0
+@export var easiest_win_excess_area: float = 25.0
+@export var hardest_win_excess_area: float = 10.0
+@export_range(0.05, 5.0, 0.05) var win_excess_area_difficulty_factor: float = 1.0
 
 var _ice_texture: Texture2D = null
 var _ice_rect: Rect2 = Rect2()
 var _circle_center: Vector2 = Vector2.ZERO
 var _circle_radius: float = 71.0
 var _circle_outer_radius: float = 96.0
+var _active_green_margin_width: float = 25.0
+var _active_red_cut_grace: float = 1.0
+var _active_trim_win_padding: float = 2.5
+var _active_win_excess_area: float = 25.0
 
 var _ice_poly: PackedVector2Array = PackedVector2Array()
 var _green_circle_poly: PackedVector2Array = PackedVector2Array()
@@ -103,7 +119,11 @@ func setup(p_garnish_id: String) -> void:
 		garnish_id = "ice"
 	_is_half_stage = false
 	_required_cuts = 1
-	_time_limit = ice_time_limit
+	_time_limit = MinigameTimer.get_scaled_duration(ice_easiest_time_limit, ice_hardest_time_limit, ice_timer_difficulty_factor)
+	_active_green_margin_width = maxf(4.0, MinigameTimer.get_scaled_value(easiest_green_margin_width, hardest_green_margin_width, green_margin_difficulty_factor))
+	_active_red_cut_grace = MinigameTimer.get_scaled_value(easiest_red_cut_grace, hardest_red_cut_grace, red_grace_difficulty_factor)
+	_active_trim_win_padding = maxf(0.0, MinigameTimer.get_scaled_value(easiest_trim_win_padding, hardest_trim_win_padding, trim_padding_difficulty_factor))
+	_active_win_excess_area = maxf(1.0, MinigameTimer.get_scaled_value(easiest_win_excess_area, hardest_win_excess_area, win_excess_area_difficulty_factor))
 	lemon_display_size = ice_display_size
 
 func _get_title_text() -> String:
@@ -181,7 +201,7 @@ func _compute_target_geometry() -> void:
 	var min_dim := minf(_ice_rect.size.x, _ice_rect.size.y)
 	_circle_radius = maxf(24.0, roundf(min_dim * circle_radius_ratio))
 	var max_green_margin := maxf(10.0, min_dim * 0.5 - _circle_radius - 12.0)
-	var eff_green_margin := minf(green_margin_width, max_green_margin)
+	var eff_green_margin := minf(_active_green_margin_width, max_green_margin)
 	_circle_outer_radius = _circle_radius + eff_green_margin
 
 	_ice_poly = PackedVector2Array([
@@ -262,7 +282,7 @@ func _evaluate_drag_cut(p0: Vector2, p1: Vector2) -> void:
 
 	# Check whether the cut passes inside the red circle
 	var closest_red := Geometry2D.get_closest_point_to_segment(_circle_center, p0, p1)
-	if closest_red.distance_to(_circle_center) < _circle_radius - red_cut_grace:
+	if closest_red.distance_to(_circle_center) < _circle_radius - _active_red_cut_grace:
 		_cuts_attempted += 1
 		_update_hint_label()
 		_spawn_animated_slash(p0, p1, Color(1.0, 0.25, 0.25, 0.95), 0.65, false)
@@ -391,9 +411,9 @@ func _spawn_cut_shard(cut_poly: PackedVector2Array, cut_a: Vector2, cut_b: Vecto
 func _is_all_trimmed() -> bool:
 	if _ice_poly.size() < 3:
 		return false
-	if _compute_excess_area(_ice_poly) <= win_excess_area_threshold:
+	if _compute_excess_area(_ice_poly) <= _active_win_excess_area:
 		return true
-	var max_allowed := _circle_outer_radius + trim_win_padding
+	var max_allowed := _circle_outer_radius + _active_trim_win_padding
 	var max_allowed_sq := max_allowed * max_allowed
 	for v in _ice_poly:
 		if v.distance_squared_to(_circle_center) > max_allowed_sq:
@@ -417,8 +437,8 @@ func _compute_trimmed_ratio() -> float:
 		return 0.0
 	if _is_all_trimmed():
 		return 1.0
-	var denom := maxf(_initial_excess_area - win_excess_area_threshold, 1.0)
-	var rem_excess := maxf(0.0, _compute_excess_area(_ice_poly) - win_excess_area_threshold)
+	var denom := maxf(_initial_excess_area - _active_win_excess_area, 1.0)
+	var rem_excess := maxf(0.0, _compute_excess_area(_ice_poly) - _active_win_excess_area)
 	return clampf(1.0 - (rem_excess / denom), 0.0, 0.99)
 
 static func _polygon_area(poly: PackedVector2Array) -> float:
