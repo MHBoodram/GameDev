@@ -121,7 +121,7 @@ func _apply_species_scale() -> void:
 	if patience_sprite and base_scale.x > 0.01:
 		var inv_factor := minf(10.0, 0.5 / base_scale.x)
 		patience_sprite.scale = Vector3.ONE * (inv_factor * p_scale)
-		var base_patience_y := 1.7339805
+		var base_patience_y := 1.48
 		var p_offset := species_def.get_patience_offset() if species_def and species_def.has_method("get_patience_offset") else Vector3.ZERO
 		patience_sprite.position = Vector3(p_offset.x, base_patience_y + p_offset.y, p_offset.z)
 	_sync_hitbox_to_standard(species_def.get_seat_offset() if species_def else Vector3.ZERO)

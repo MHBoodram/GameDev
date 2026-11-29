@@ -97,12 +97,15 @@ shape = SubResource("BoxShape3D_yqpab")
 autostart = true
 
 [node name="Sprite3D" type="Sprite3D" parent="." unique_id=1251642218]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7339805, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.48, 0)
+pixel_size = 0.011
+texture_filter = 0
 render_priority = 1
 texture = SubResource("ViewportTexture_lmq4y")
 
 [node name="SubViewport" type="SubViewport" parent="Sprite3D" unique_id=1333856061]
 transparent_bg = true
+size = Vector2i(360, 96)
 
 [node name="Patience" parent="Sprite3D/SubViewport" unique_id=43226661 instance=ExtResource("4_3bvdc")]
 
