@@ -55,6 +55,7 @@ func _apply_ink_paper_theme() -> void:
 	InkTheme.apply_check_button($Inside_paper/Right_Color/Right_Page/Controls/Invert_Pour, 24)
 
 	InkTheme.apply_button_variant($Inside_paper/Left_color/Left_Page/Video/Shaken_Receipt/Shaken_Receipt_Option, "paper", false, 22)
+	InkTheme.apply_button_variant($Inside_paper/Left_color/Left_Page/Video/Dialogue_Position/Dialogue_Position_Option, "paper", false, 22)
 	InkTheme.apply_button_variant($Inside_paper/Left_color/Left_Page/Audio_Container/Audio_reset, "paper", false, 24)
 	InkTheme.apply_button_variant($Inside_paper/Right_Color/Right_Page/Controls/Control_reset, "paper", false, 24)
 	InkTheme.apply_button_variant($Inside_paper/Save_Quit_Setting, "primary", false, 26)
@@ -92,6 +93,7 @@ func _load_settings() -> void:
 		"fullscreen_btn": $Inside_paper/Left_color/Left_Page/Video/Full_Screen,
 		"world_env_btn": $Inside_paper/Left_color/Left_Page/Video/World_Environment,
 		"shaken_receipt_option": $Inside_paper/Left_color/Left_Page/Video/Shaken_Receipt/Shaken_Receipt_Option,
+		"dialogue_position_option": $Inside_paper/Left_color/Left_Page/Video/Dialogue_Position/Dialogue_Position_Option,
 		"control_buttons": keybind_maps["control_buttons"],
 		"reset_buttons": keybind_maps["reset_buttons"],
 		"delete_buttons": keybind_maps["delete_buttons"],

@@ -276,6 +276,24 @@ layout_mode = 2
 focus_mode = 0
 theme_override_font_sizes/font_size = 24
 
+[node name="Dialogue_Position" type="HBoxContainer" parent="CenterContainer/MenuFrame/PanelContainer/MarginContainer/VBoxContainer/Columns/LeftColumn/Video"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="CenterContainer/MenuFrame/PanelContainer/MarginContainer/VBoxContainer/Columns/LeftColumn/Video/Dialogue_Position"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
+theme_override_fonts/font = ExtResource("1_jiptt")
+theme_override_font_sizes/font_size = 26
+text = "Dialogue Position"
+
+[node name="Dialogue_Position_Option" type="OptionButton" parent="CenterContainer/MenuFrame/PanelContainer/MarginContainer/VBoxContainer/Columns/LeftColumn/Video/Dialogue_Position"]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
+
 [node name="Audio_Label" type="Label" parent="CenterContainer/MenuFrame/PanelContainer/MarginContainer/VBoxContainer/Columns/LeftColumn" unique_id=815385343]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
@@ -485,6 +503,8 @@ libraries/ = SubResource("AnimationLibrary_vvki5")
 [connection signal="mouse_exited" from="CenterContainer/MenuFrame/PanelContainer/MarginContainer/VBoxContainer/Columns/LeftColumn/Video/World_Environment" to="." method="_on_master_slider_mouse_exited"]
 [connection signal="mouse_entered" from="CenterContainer/MenuFrame/PanelContainer/MarginContainer/VBoxContainer/Columns/LeftColumn/Video/Shaken_Receipt/Shaken_Receipt_Option" to="." method="_on_master_slider_mouse_entered"]
 [connection signal="mouse_exited" from="CenterContainer/MenuFrame/PanelContainer/MarginContainer/VBoxContainer/Columns/LeftColumn/Video/Shaken_Receipt/Shaken_Receipt_Option" to="." method="_on_master_slider_mouse_exited"]
+[connection signal="mouse_entered" from="CenterContainer/MenuFrame/PanelContainer/MarginContainer/VBoxContainer/Columns/LeftColumn/Video/Dialogue_Position/Dialogue_Position_Option" to="." method="_on_master_slider_mouse_entered"]
+[connection signal="mouse_exited" from="CenterContainer/MenuFrame/PanelContainer/MarginContainer/VBoxContainer/Columns/LeftColumn/Video/Dialogue_Position/Dialogue_Position_Option" to="." method="_on_master_slider_mouse_exited"]
 [connection signal="mouse_entered" from="CenterContainer/MenuFrame/PanelContainer/MarginContainer/VBoxContainer/Columns/LeftColumn/Audio_Container/Master/Master_slider" to="." method="_on_master_slider_mouse_entered"]
 [connection signal="mouse_exited" from="CenterContainer/MenuFrame/PanelContainer/MarginContainer/VBoxContainer/Columns/LeftColumn/Audio_Container/Master/Master_slider" to="." method="_on_master_slider_mouse_exited"]
 [connection signal="mouse_entered" from="CenterContainer/MenuFrame/PanelContainer/MarginContainer/VBoxContainer/Columns/LeftColumn/Audio_Container/UI/UI_slider" to="." method="_on_master_slider_mouse_entered"]

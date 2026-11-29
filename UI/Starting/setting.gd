@@ -39,6 +39,10 @@ func _apply_ink_paper_theme() -> void:
 	if shaken_opt is OptionButton:
 		InkTheme.apply_button_variant(shaken_opt as OptionButton, "paper", false, 24)
 
+	var dialogue_pos_opt := left_col.get_node_or_null("Video/Dialogue_Position/Dialogue_Position_Option")
+	if dialogue_pos_opt is OptionButton:
+		InkTheme.apply_button_variant(dialogue_pos_opt as OptionButton, "paper", false, 24)
+
 	for btn in [
 		left_col.get_node_or_null("Audio_Container/Audio_reset"),
 		right_col.get_node_or_null("Controls/Control_reset"),
@@ -85,6 +89,7 @@ func _setting_dictionary_start() -> void:
 		"fullscreen_btn": left_col.get_node("Video/Full_Screen"),
 		"world_env_btn": left_col.get_node("Video/World_Environment"),
 		"shaken_receipt_option": left_col.get_node("Video/Shaken_Receipt/Shaken_Receipt_Option"),
+		"dialogue_position_option": left_col.get_node("Video/Dialogue_Position/Dialogue_Position_Option"),
 		"control_buttons": keybind_maps["control_buttons"],
 		"reset_buttons": keybind_maps["reset_buttons"],
 		"delete_buttons": keybind_maps["delete_buttons"],

@@ -1,9 +1,12 @@
 extends Node
 signal shaken_receipt_mode_changed(mode: String)
+signal dialogue_position_changed(mode: String)
 
 const SAVE_PATH = "user://setting_state.dat"
 const SHAKEN_MODE_SPLIT = "split"
 const SHAKEN_MODE_AVERAGED = "averaged"
+const DIALOGUE_POS_TOP = "top"
+const DIALOGUE_POS_BOTTOM = "bottom"
 
 const CONTROL_KEYBIND_DEFS: Array[Dictionary] = [
 	{"action": "Up", "label": "Moving to Counter"},
@@ -27,7 +30,8 @@ const DEFAULT_SETTING = {
 		"FullScreen" : false,
 		"Resolution" : false,
 		"WorldEnvironment" : true,
-		"ShakenReceiptMode" : SHAKEN_MODE_SPLIT
+		"ShakenReceiptMode" : SHAKEN_MODE_SPLIT,
+		"DialoguePosition" : DIALOGUE_POS_TOP
 		},
 	"Control" :
 		{
@@ -183,6 +187,20 @@ func _populate_shaken_receipt_option(opt: OptionButton) -> void:
 			opt.select(i)
 			break
 
+func _populate_dialogue_position_option(opt: OptionButton) -> void:
+	if not is_instance_valid(opt):
+		return
+	if opt.item_count == 0:
+		opt.add_item("Top")
+		opt.set_item_metadata(0, DIALOGUE_POS_TOP)
+		opt.add_item("Bottom")
+		opt.set_item_metadata(1, DIALOGUE_POS_BOTTOM)
+	var cur_pos := get_dialogue_position()
+	for i in opt.item_count:
+		if str(opt.get_item_metadata(i)) == cur_pos:
+			opt.select(i)
+			break
+
 func bind_settings_panel(config: Dictionary) -> void:
 	cancel_rebind()
 	var master_slider := config.get("master_slider") as Range
@@ -193,6 +211,7 @@ func bind_settings_panel(config: Dictionary) -> void:
 	var world_env_btn := config.get("world_env_btn") as BaseButton
 	var shaken_receipt_btn := config.get("shaken_receipt_btn") as BaseButton
 	var shaken_receipt_option := config.get("shaken_receipt_option") as OptionButton
+	var dialogue_position_option := config.get("dialogue_position_option") as OptionButton
 	var audio_reset_btn := config.get("audio_reset_btn") as BaseButton
 	var control_reset_btn := config.get("control_reset_btn") as BaseButton
 	var invert_pour_btn := config.get("invert_pour_btn") as BaseButton
@@ -204,7 +223,8 @@ func bind_settings_panel(config: Dictionary) -> void:
 
 	_active_control_buttons = control_buttons
 	_populate_shaken_receipt_option(shaken_receipt_option)
-	apply_settings_to_ui(master_slider, ui_slider, music_slider, fullscreen_btn, world_env_btn, control_buttons, invert_pour_btn, shaken_receipt_btn, shaken_receipt_option)
+	_populate_dialogue_position_option(dialogue_position_option)
+	apply_settings_to_ui(master_slider, ui_slider, music_slider, fullscreen_btn, world_env_btn, control_buttons, invert_pour_btn, shaken_receipt_btn, shaken_receipt_option, dialogue_position_option)
 
 	if is_instance_valid(master_slider) and not master_slider.get_meta("_setting_state_bound", false):
 		master_slider.set_meta("_setting_state_bound", true)
@@ -257,6 +277,15 @@ func bind_settings_panel(config: Dictionary) -> void:
 				get_node("/root/UIAudio").call("play_click")
 			var mode := str(shaken_receipt_option.get_item_metadata(idx))
 			set_shaken_receipt_mode(mode)
+		)
+
+	if is_instance_valid(dialogue_position_option) and not dialogue_position_option.get_meta("_setting_state_bound", false):
+		dialogue_position_option.set_meta("_setting_state_bound", true)
+		dialogue_position_option.item_selected.connect(func(idx: int) -> void:
+			if has_node("/root/UIAudio"):
+				get_node("/root/UIAudio").call("play_click")
+			var mode := str(dialogue_position_option.get_item_metadata(idx))
+			set_dialogue_position(mode)
 		)
 
 	if is_instance_valid(invert_pour_btn) and not invert_pour_btn.get_meta("_setting_state_bound", false):
@@ -375,6 +404,7 @@ func _loading_setting():
 							setting_dic[main_key][sub_key] = 0
 		if setting_dic.has("Video"):
 			setting_dic["Video"]["ShakenReceiptMode"] = get_shaken_receipt_mode()
+			setting_dic["Video"]["DialoguePosition"] = get_dialogue_position()
 		apply_world_environment()
 		apply_audio_settings()
 		apply_all_controls_to_input_map()
@@ -529,6 +559,21 @@ func get_shaken_receipt_mode_label(mode: String = "") -> String:
 		return "Shaken Receipt: Averaged Color"
 	return "Shaken Receipt: Vertical Split"
 
+func get_dialogue_position() -> String:
+	var raw := str(setting_dic.get("Video", {}).get("DialoguePosition", DIALOGUE_POS_TOP)).to_lower().strip_edges()
+	if raw == DIALOGUE_POS_BOTTOM:
+		return DIALOGUE_POS_BOTTOM
+	return DIALOGUE_POS_TOP
+
+func set_dialogue_position(mode: String) -> void:
+	var clean := DIALOGUE_POS_BOTTOM if mode.to_lower().strip_edges() == DIALOGUE_POS_BOTTOM else DIALOGUE_POS_TOP
+	if not setting_dic.has("Video"):
+		setting_dic["Video"] = {}
+	var changed: bool = str(setting_dic["Video"].get("DialoguePosition", "")) != clean
+	setting_dic["Video"]["DialoguePosition"] = clean
+	if changed:
+		dialogue_position_changed.emit(clean)
+
 func set_invert_pouring_angle(enabled: bool) -> void:
 	setting_dic["Control"]["InvertPouringAngle"] = enabled
 
@@ -562,7 +607,8 @@ func apply_settings_to_ui(
 	control_buttons: Dictionary,
 	invert_pour_btn: BaseButton = null,
 	shaken_receipt_btn: BaseButton = null,
-	shaken_receipt_option: OptionButton = null
+	shaken_receipt_option: OptionButton = null,
+	dialogue_position_option: OptionButton = null
 ) -> void:
 	if is_instance_valid(master_slider):
 		master_slider.value = setting_dic["Audio"]["Master_value"]
@@ -585,6 +631,8 @@ func apply_settings_to_ui(
 		shaken_receipt_btn.text = get_shaken_receipt_mode_label()
 	if is_instance_valid(shaken_receipt_option):
 		_populate_shaken_receipt_option(shaken_receipt_option)
+	if is_instance_valid(dialogue_position_option):
+		_populate_dialogue_position_option(dialogue_position_option)
 
 	for action_name in control_buttons:
 		var btn := control_buttons[action_name] as Button
