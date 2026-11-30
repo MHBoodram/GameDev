@@ -660,6 +660,24 @@ func _get_world_anchor(target_node: Node3D, world_offset: Vector3, fallback_anch
 		return fallback_anchor
 	return cam.unproject_position(world_pos)
 
+func _get_top_right_hud_bottom() -> float:
+	var parent_node := get_parent()
+	if not is_instance_valid(parent_node):
+		return 0.0
+	var right_node := parent_node.get_node_or_null("Right Container") as Control
+	if is_instance_valid(right_node) and right_node.is_visible_in_tree():
+		return right_node.get_global_rect().end.y
+	return 0.0
+
+func _get_top_left_hud_bottom() -> float:
+	var parent_node := get_parent()
+	if not is_instance_valid(parent_node):
+		return 0.0
+	var left_node := parent_node.get_node_or_null("Left Container") as Control
+	if is_instance_valid(left_node) and left_node.is_visible_in_tree():
+		return left_node.get_global_rect().end.y
+	return 0.0
+
 func _resolve_anchor(cfg: Dictionary, vp_size: Vector2) -> Vector2:
 	if cfg.has("anchor") and cfg["anchor"] is Vector2:
 		return cfg["anchor"] as Vector2
@@ -668,13 +686,18 @@ func _resolve_anchor(cfg: Dictionary, vp_size: Vector2) -> Vector2:
 		return (custom_resolver as Callable).call(vp_size)
 
 	var parent_node := get_parent()
-	var money_node: Control = parent_node.get_node_or_null("Right Container/Money") as Control if parent_node else null
+	var right_node: Control = parent_node.get_node_or_null("Right Container") as Control if parent_node else null
+	var money_node: Control = right_node.find_child("Money", true, false) as Control if is_instance_valid(right_node) else null
 	var right_x: float = vp_size.x - 245.0
 	var base_y: float = float(cfg.get("fallback_y", 120.0))
+	if is_instance_valid(right_node) and right_node.is_visible_in_tree():
+		right_x = minf(right_x, right_node.get_global_rect().position.x - 18.0)
 	if is_instance_valid(money_node) and money_node.is_visible_in_tree():
 		var money_rect: Rect2 = money_node.get_global_rect()
 		right_x = minf(right_x, money_rect.position.x - 18.0)
 		base_y = money_rect.end.y + float(cfg.get("y_offset_below_money", 10.0))
+	elif is_instance_valid(right_node) and right_node.is_visible_in_tree():
+		base_y = right_node.get_global_rect().position.y + 40.0 + float(cfg.get("y_offset_below_money", 10.0))
 	return Vector2(right_x, base_y)
 
 func _resolve_stacked_y(stack_group: String, desired_y: float, label_height: float, vp_size: Vector2) -> float:
@@ -706,12 +729,14 @@ func _track_floating_label(stack_group: String, label: Label) -> void:
 	_active_floating_groups[stack_group] = alive
 
 func _ensure_pouring_group() -> void:
+	var hud_bottom := _get_top_right_hud_bottom()
+	var top_y := (hud_bottom + 10.0) if hud_bottom > 0.0 else 200.0
 	get_or_create_status_group("pouring", {
 		"anchor_preset": Control.PRESET_TOP_RIGHT,
 		"offset_left": -261.0,
-		"offset_top": 285.0,
-		"offset_right": -15.0,
-		"offset_bottom": 325.0,
+		"offset_top": top_y,
+		"offset_right": -16.0,
+		"offset_bottom": top_y + 40.0,
 		"grow_horizontal": Control.GROW_DIRECTION_BEGIN
 	})
 
@@ -727,9 +752,9 @@ func get_or_create_status_group(group_id: String, layout: Dictionary = {}) -> VB
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.set_anchors_and_offsets_preset(int(layout.get("anchor_preset", Control.PRESET_TOP_RIGHT)))
 	box.offset_left = float(layout.get("offset_left", -261.0))
-	box.offset_top = float(layout.get("offset_top", 285.0))
-	box.offset_right = float(layout.get("offset_right", -15.0))
-	box.offset_bottom = float(layout.get("offset_bottom", 325.0))
+	box.offset_top = float(layout.get("offset_top", 200.0))
+	box.offset_right = float(layout.get("offset_right", -16.0))
+	box.offset_bottom = float(layout.get("offset_bottom", 240.0))
 	box.grow_horizontal = int(layout.get("grow_horizontal", Control.GROW_DIRECTION_BEGIN))
 	box.modulate.a = 0.0
 	box.visible = false
@@ -752,6 +777,11 @@ func update_status_group(group_id: String, entries: Array[Dictionary], owner_obj
 		return
 
 	var box := get_or_create_status_group(group_id, layout)
+	if group_id == "pouring":
+		var hud_bottom := _get_top_right_hud_bottom()
+		var target_top := (hud_bottom + 10.0) if hud_bottom > 0.0 else 200.0
+		box.offset_top = target_top
+		box.offset_bottom = target_top + 40.0
 	var group: Dictionary = _status_groups[group_id]
 	var fade_tween: Tween = group.get("fade_tween", null) as Tween
 	if fade_tween and fade_tween.is_valid():
@@ -886,14 +916,16 @@ func hide_pouring_indicator(glass: Node = null, immediate: bool = false) -> void
 func _ensure_serve_combo_ui() -> void:
 	if is_instance_valid(_serve_combo_box):
 		return
+	var hud_bottom := _get_top_left_hud_bottom()
+	var top_y := (hud_bottom + 10.0) if hud_bottom > 0.0 else 20.0
 	_serve_combo_box = VBoxContainer.new()
 	_serve_combo_box.name = "ServeComboIndicator"
 	_serve_combo_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_serve_combo_box.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	_serve_combo_box.offset_left = 27.0
-	_serve_combo_box.offset_top = 210.0
-	_serve_combo_box.offset_right = 240.0
-	_serve_combo_box.offset_bottom = 265.0
+	_serve_combo_box.offset_left = 18.0
+	_serve_combo_box.offset_top = top_y
+	_serve_combo_box.offset_right = 260.0
+	_serve_combo_box.offset_bottom = top_y + 55.0
 	_serve_combo_box.grow_horizontal = Control.GROW_DIRECTION_END
 	_serve_combo_box.modulate.a = 0.0
 	_serve_combo_box.visible = false
@@ -923,12 +955,16 @@ func _ensure_serve_combo_ui() -> void:
 	_serve_combo_box.add_child(_serve_combo_bar)
 	_set_mouse_ignore_recursive(_serve_combo_box)
 
-func update_serve_combo_indicator(streak: int, grace_left: float, grace_max: float, current_bonus: float, next_step_bonus: float) -> void:
+func update_serve_combo_indicator(streak: int, grace_left: float, grace_max: float, current_bonus: float, _next_step_bonus: float) -> void:
 	if not is_inside_tree() or streak <= 0 or grace_left <= 0.0:
 		hide_serve_combo_indicator(true)
 		return
 
 	_ensure_serve_combo_ui()
+	var hud_bottom := _get_top_left_hud_bottom()
+	var target_top := (hud_bottom + 10.0) if hud_bottom > 0.0 else 20.0
+	_serve_combo_box.offset_top = target_top
+	_serve_combo_box.offset_bottom = target_top + 55.0
 
 	if _serve_combo_fade_tween and _serve_combo_fade_tween.is_valid():
 		_serve_combo_fade_tween.kill()

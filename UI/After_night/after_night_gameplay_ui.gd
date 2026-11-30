@@ -7,6 +7,20 @@ extends CanvasLayer
 
 var camera_rig: Camera = null
 var hud_indicators: HudIndicators = null
+var _species_rep_entries: Dictionary = {}
+
+@onready var left_container: VBoxContainer = $"Left Container"
+@onready var mid_container: VBoxContainer = $"Mid Container"
+
+@onready var right_container: VBoxContainer = $"Right Container"
+@onready var ledger_card: PanelContainer = $"Right Container/LedgerCard"
+@onready var money_title_label: Label = $"Right Container/LedgerCard/VBox/Money/TitleLabel"
+@onready var money_label: Label = $"Right Container/LedgerCard/VBox/Money/Label"
+@onready var money_particles: CPUParticles2D = $"Right Container/LedgerCard/VBox/Money/TextureRect/CPUParticles2D"
+@onready var right_divider: ColorRect = $"Right Container/LedgerCard/VBox/RightDivider"
+@onready var overall_rep_title: Label = $"Right Container/LedgerCard/VBox/OverallRow/TitleLabel"
+@onready var overall_rep_value: Label = $"Right Container/LedgerCard/VBox/OverallRow/ValueLabel"
+@onready var species_grid: GridContainer = $"Right Container/LedgerCard/VBox/SpeciesGrid"
 
 var down: bool:
 	get: return false
@@ -34,10 +48,178 @@ func _ready() -> void:
 	if tool_circle:
 		tool_circle.queue_free()
 	GameState.gameplay_ui = self
+	_apply_ink_theme()
+	_setup_reputation_hud()
 	_sync_money_display(PlayerStats.money)
 	set_shift_hud_visible(false)
 	_setup_hud_indicators()
-	print(camera_rig.global_position)
+
+func _exit_tree() -> void:
+	_disconnect_reputation_signals()
+
+func _process(_delta: float) -> void:
+	_refresh_species_unlock_states()
+
+func _apply_ink_theme() -> void:
+	var ink_font := InkTheme.get_font()
+	if is_instance_valid(ledger_card):
+		InkTheme.apply_panel_variant(ledger_card, "cream", false, Vector4(12.0, 9.0, 12.0, 10.0))
+	if is_instance_valid(money_title_label):
+		money_title_label.add_theme_font_override("font", ink_font)
+		money_title_label.add_theme_color_override("font_color", InkTheme.INK_SEPIA_TITLE)
+		money_title_label.add_theme_constant_override("outline_size", 0)
+	if is_instance_valid(money_label):
+		money_label.add_theme_font_override("font", ink_font)
+		money_label.add_theme_color_override("font_color", InkTheme.INK_DARK)
+		money_label.add_theme_constant_override("outline_size", 0)
+	if is_instance_valid(right_divider):
+		InkTheme.style_divider(right_divider, false)
+	if is_instance_valid(overall_rep_title):
+		overall_rep_title.add_theme_font_override("font", ink_font)
+		overall_rep_title.add_theme_color_override("font_color", InkTheme.INK_SEPIA_TITLE)
+		overall_rep_title.add_theme_constant_override("outline_size", 0)
+	if is_instance_valid(overall_rep_value):
+		overall_rep_value.add_theme_font_override("font", ink_font)
+		overall_rep_value.add_theme_color_override("font_color", InkTheme.INK_DARK)
+		overall_rep_value.add_theme_constant_override("outline_size", 0)
+
+func _setup_reputation_hud() -> void:
+	if not is_instance_valid(species_grid):
+		return
+	for child in species_grid.get_children():
+		species_grid.remove_child(child)
+		child.queue_free()
+	_species_rep_entries.clear()
+
+	PlayerStats.sync_species_registry()
+	var ink_font := InkTheme.get_font()
+
+	var chip_style := StyleBoxFlat.new()
+	chip_style.bg_color = InkTheme.KRAFT_CARD
+	chip_style.set_border_width_all(0)
+	chip_style.set_corner_radius_all(5)
+	chip_style.content_margin_left = 7.0
+	chip_style.content_margin_top = 3.0
+	chip_style.content_margin_right = 7.0
+	chip_style.content_margin_bottom = 3.0
+	chip_style.anti_aliasing = false
+
+	for sp in SpeciesRegistry.get_all_species():
+		var chip := PanelContainer.new()
+		chip.name = "Rep_" + sp.species_id
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip.set_meta("_ink_paper_styled", true)
+		chip.add_theme_stylebox_override("panel", chip_style)
+
+		var hbox := HBoxContainer.new()
+		hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hbox.add_theme_constant_override("separation", 4)
+		chip.add_child(hbox)
+
+		var icon_tex := TextIcons.get_icon_texture(sp.species_id.to_lower())
+		if icon_tex != null:
+			var icon_rect := TextureRect.new()
+			icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			icon_rect.texture = icon_tex
+			icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			icon_rect.custom_minimum_size = Vector2(20.0, 20.0)
+			icon_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			hbox.add_child(icon_rect)
+		else:
+			var sp_lbl := Label.new()
+			sp_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			sp_lbl.text = sp.display_name.left(3)
+			sp_lbl.add_theme_font_override("font", ink_font)
+			sp_lbl.add_theme_font_size_override("font_size", 20)
+			sp_lbl.add_theme_color_override("font_color", InkTheme.INK_SEPIA_TITLE)
+			sp_lbl.add_theme_constant_override("outline_size", 0)
+			hbox.add_child(sp_lbl)
+
+		var val_lbl := Label.new()
+		val_lbl.name = "Value"
+		val_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		val_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		val_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		val_lbl.add_theme_font_override("font", ink_font)
+		val_lbl.add_theme_font_size_override("font_size", 22)
+		val_lbl.add_theme_color_override("font_color", InkTheme.INK_DARK)
+		val_lbl.add_theme_constant_override("outline_size", 0)
+		hbox.add_child(val_lbl)
+
+		species_grid.add_child(chip)
+		_species_rep_entries[sp.display_name.to_lower()] = {
+			"species": sp,
+			"chip": chip,
+			"label": val_lbl,
+		}
+
+	_connect_reputation_signals()
+	_sync_reputation_display()
+
+func _connect_reputation_signals() -> void:
+	if not PlayerStats:
+		return
+	if not PlayerStats.overall_reputation_changed.is_connected(_on_overall_reputation_changed):
+		PlayerStats.overall_reputation_changed.connect(_on_overall_reputation_changed)
+	if not PlayerStats.species_reputation_changed.is_connected(_on_species_reputation_changed):
+		PlayerStats.species_reputation_changed.connect(_on_species_reputation_changed)
+
+func _disconnect_reputation_signals() -> void:
+	if not PlayerStats:
+		return
+	if PlayerStats.overall_reputation_changed.is_connected(_on_overall_reputation_changed):
+		PlayerStats.overall_reputation_changed.disconnect(_on_overall_reputation_changed)
+	if PlayerStats.species_reputation_changed.is_connected(_on_species_reputation_changed):
+		PlayerStats.species_reputation_changed.disconnect(_on_species_reputation_changed)
+
+func _rep_decimals(val: float) -> int:
+	return 1 if absf(val - roundf(val)) >= 0.05 else 0
+
+func _sync_reputation_display() -> void:
+	if is_instance_valid(overall_rep_value):
+		var ov := PlayerStats.overall_reputation
+		NumberInterpolator.set_number(overall_rep_value, ov, "", "", _rep_decimals(ov))
+	for key in _species_rep_entries.keys():
+		var entry: Dictionary = _species_rep_entries[key]
+		var sp := entry["species"] as SpeciesBase
+		var lbl := entry["label"] as Label
+		if sp and is_instance_valid(lbl):
+			var sp_rep := PlayerStats.get_species_reputation(sp.display_name)
+			NumberInterpolator.set_number(lbl, sp_rep, "", "", _rep_decimals(sp_rep))
+	_refresh_species_unlock_states()
+
+func _refresh_species_unlock_states() -> void:
+	for key in _species_rep_entries.keys():
+		var entry: Dictionary = _species_rep_entries[key]
+		var sp := entry["species"] as SpeciesBase
+		var chip := entry["chip"] as PanelContainer
+		if not sp or not is_instance_valid(chip):
+			continue
+		var unlocked := sp.is_unlocked(PlayerStats) or PlayerStats.get_species_reputation(sp.display_name) > 0.001
+		var target_alpha := 1.0 if unlocked else 0.48
+		if not is_equal_approx(chip.modulate.a, target_alpha):
+			chip.modulate.a = target_alpha
+
+func _on_overall_reputation_changed(new_value: float, _delta: float) -> void:
+	if is_instance_valid(overall_rep_value):
+		NumberInterpolator.interpolate(overall_rep_value, new_value, null, 0.45, "", "", _rep_decimals(new_value))
+
+func _on_species_reputation_changed(species_name: String, new_value: float, _delta: float) -> void:
+	var key := species_name.to_lower().strip_edges()
+	if not _species_rep_entries.has(key):
+		var sp := SpeciesRegistry.get_species(species_name)
+		if sp:
+			key = sp.display_name.to_lower()
+	if _species_rep_entries.has(key):
+		var entry: Dictionary = _species_rep_entries[key]
+		var lbl := entry["label"] as Label
+		if is_instance_valid(lbl):
+			NumberInterpolator.interpolate(lbl, new_value, null, 0.45, "", "", _rep_decimals(new_value))
+		_refresh_species_unlock_states()
 
 func _setup_hud_indicators() -> void:
 	if hud_indicators and is_instance_valid(hud_indicators):
@@ -54,18 +236,23 @@ func _order_hud_indicators() -> void:
 		move_child(hud_indicators, hand_node.get_index())
 
 func _sync_money_display(value: float) -> void:
-	NumberInterpolator.set_number($"Right Container/Money/Label", value)
+	if is_instance_valid(money_label):
+		NumberInterpolator.set_number(money_label, value)
 
 func set_shift_hud_visible(is_visible: bool) -> void:
-	$"Left Container".visible = is_visible
-	$"Mid Container".visible = is_visible
+	if is_instance_valid(left_container):
+		left_container.visible = is_visible
+	if is_instance_valid(mid_container):
+		mid_container.visible = false
 
 func _update_quota(quota_value: float) -> void:
-	$"Mid Container/Money/Label".text = "Quota:\n" + str(int(quota_value)) + " {coin}"
-	TextIcons.apply_to_control($"Mid Container/Money/Label")
+	if has_node("Mid Container/Money/Label"):
+		$"Mid Container/Money/Label".text = "Quota:\n" + str(int(quota_value)) + " {coin}"
+		TextIcons.apply_to_control($"Mid Container/Money/Label")
 
 func _update_night_display(night_number: int) -> void:
-	$ColorRect3/Night.text = "Night " + str(night_number)
+	if has_node("ColorRect3/Night"):
+		$ColorRect3/Night.text = "Night " + str(night_number)
 
 func bendover() -> void:
 	pass
@@ -107,21 +294,26 @@ func _on_up_button_mouse_entered() -> void:
 	pass
 
 func _night_title_finish() -> void:
-	$ColorRect3/Night/HeyPeter.hide()
-	$ColorRect3/Night.text = "Finish"
+	if has_node("ColorRect3/Night/HeyPeter"):
+		$ColorRect3/Night/HeyPeter.hide()
+	if has_node("ColorRect3/Night"):
+		$ColorRect3/Night.text = "Finish"
 	$AnimationPlayer.play("Night_Animation")
 
 func _change_money(new_value: float) -> void:
-	var money_label := $"Right Container/Money/Label" as Label
-	var old_value := NumberInterpolator.get_target_value(money_label, float(money_label.text))
+	if not is_instance_valid(money_label):
+		return
+	var old_value := NumberInterpolator.get_target_value(money_label, 0.0)
 	if is_equal_approx(new_value, old_value):
 		return
 	NumberInterpolator.interpolate(money_label, new_value, null, NumberInterpolator.DEFAULT_HUD_DURATION)
-	$"Right Container/Money/CPUParticles2D".color = Color.RED if new_value < old_value else Color.WHITE
-	$"Right Container/Money/CPUParticles2D".emitting = true
-	await get_tree().create_timer(0.5).timeout
-	if is_inside_tree():
-		$"Right Container/Money/CPUParticles2D".emitting = false
+	if is_instance_valid(money_particles):
+		money_particles.color = Color.RED if new_value < old_value else Color.WHITE
+		money_particles.emitting = true
+		await get_tree().create_timer(0.5).timeout
+		if is_inside_tree() and is_instance_valid(money_particles):
+			money_particles.emitting = false
 
 func _change_time(new_value: float) -> void:
-	$"Left Container/Timer".value = new_value
+	if has_node("Left Container/Timer"):
+		$"Left Container/Timer".value = new_value
