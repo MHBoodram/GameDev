@@ -1,10 +1,10 @@
 [gd_scene format=3 uid="uid://c8eh6cyj26twd"]
 
 [ext_resource type="Script" uid="uid://c0vc11sy5fwva" path="res://Player/player.gd" id="1_q3lat"]
-[ext_resource type="Script" path="res://Player/camera.gd" id="2_tok1r"]
+[ext_resource type="Script" uid="uid://cu12y683bfyk7" path="res://Player/camera.gd" id="2_tok1r"]
 [ext_resource type="PackedScene" uid="uid://byw6bbpmaen6w" path="res://UI/Gameplay_ui/Gameplay_UI.tscn" id="3_tok1r"]
 [ext_resource type="Texture2D" uid="uid://6sfbebk1yfeh" path="res://Assets/UI/Hand-Sheet.png" id="4_ddoul"]
-[ext_resource type="PackedScene" path="res://UI/Gameplay_ui/JukeboxUI.tscn" id="5_jukebox"]
+[ext_resource type="PackedScene" uid="uid://dqxxwnmd4j0a2" path="res://UI/Gameplay_ui/JukeboxUI.tscn" id="5_jukebox"]
 
 [sub_resource type="Animation" id="Animation_ddoul"]
 length = 0.001
@@ -117,7 +117,7 @@ transform = Transform3D(0.99999994, 0, 0, 0, 0.9999998, 0, 0, 0, 1, -0.13314986,
 layer = 6
 player = NodePath("..")
 
-[node name="JukeboxUI" parent="GameplayUi" instance=ExtResource("5_jukebox")]
+[node name="JukeboxUI" parent="GameplayUi" unique_id=1676378598 instance=ExtResource("5_jukebox")]
 
 [node name="Hand" type="Sprite2D" parent="GameplayUi" unique_id=597545569]
 process_mode = 3
