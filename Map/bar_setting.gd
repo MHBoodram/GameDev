@@ -4,6 +4,8 @@ extends Node3D
 func _ready() -> void:
 	_clear_pixel_shader()
 	WorkingAreaService.setup_bar_area(self)
+	if not Engine.is_editor_hint():
+		JukeboxButton.setup_bar_jukebox_buttons(self)
 
 func _clear_pixel_shader() -> void:
 	for mesh in find_children("*", "GeometryInstance3D"):

@@ -4,6 +4,8 @@ extends RefCounted
 static var _runtime: CooldownRuntime = null
 static var _cooldowns: Dictionary = {}
 static var _button_bindings: Dictionary = {}
+static var _bindings_3d: Dictionary = {}
+static var _3d_cooldown_shader: Shader = null
 
 
 class CooldownEntry extends RefCounted:
@@ -163,6 +165,10 @@ static func clear_all() -> void:
 	for btn_id in _button_bindings.keys():
 		var binding: Dictionary = _button_bindings[btn_id] as Dictionary
 		_sync_button_binding(binding)
+	_prune_3d_bindings()
+	for node_id in _bindings_3d.keys():
+		var binding_3d: Dictionary = _bindings_3d[node_id] as Dictionary
+		_sync_3d_binding(binding_3d)
 
 
 static func bind_button(button: BaseButton, cooldown_id: String, options: Dictionary = {}) -> void:
@@ -222,6 +228,169 @@ static func unbind_button(button: BaseButton) -> void:
 
 static func _on_bound_button_exiting(btn_id: int) -> void:
 	_button_bindings.erase(btn_id)
+
+
+static func bind_3d(target_node: Node3D, cooldown_id: String, options: Dictionary = {}) -> void:
+	if not is_instance_valid(target_node):
+		return
+	_ensure_runtime()
+
+	var key := _normalize_id(cooldown_id)
+	if key == "":
+		unbind_3d(target_node)
+		return
+
+	var node_id := target_node.get_instance_id()
+	if _bindings_3d.has(node_id):
+		unbind_3d(target_node)
+
+	var mesh_root: Node3D = options.get("mesh_root", target_node) as Node3D
+	if not is_instance_valid(mesh_root):
+		mesh_root = target_node
+
+	var meshes: Array[MeshInstance3D] = []
+	if mesh_root is MeshInstance3D:
+		meshes.append(mesh_root as MeshInstance3D)
+	for child in mesh_root.find_children("*", "MeshInstance3D", true, false):
+		if child is MeshInstance3D and not meshes.has(child):
+			meshes.append(child as MeshInstance3D)
+
+	var bg_col: Color = options.get("bg_color", Color(0.28, 0.25, 0.22, 0.42))
+	var bar_col: Color = options.get("bar_color", Color(0.18, 0.14, 0.10, 0.68))
+
+	var mesh_entries: Array[Dictionary] = []
+	var combined_aabb := AABB()
+	var has_aabb := false
+	var inv_target_xf: Transform3D = target_node.global_transform.affine_inverse() if target_node.is_inside_tree() else Transform3D.IDENTITY
+
+	for mesh_inst in meshes:
+		if not is_instance_valid(mesh_inst) or mesh_inst.mesh == null:
+			continue
+		var aabb: AABB = mesh_inst.mesh.get_aabb()
+		if target_node.is_inside_tree() and mesh_inst.is_inside_tree():
+			var rel_xf := inv_target_xf * mesh_inst.global_transform
+			for i in 8:
+				var pt := rel_xf * aabb.get_endpoint(i)
+				if not has_aabb:
+					combined_aabb = AABB(pt, Vector3.ZERO)
+					has_aabb = true
+				else:
+					combined_aabb = combined_aabb.expand(pt)
+		else:
+			if not has_aabb:
+				combined_aabb = aabb
+				has_aabb = true
+			else:
+				combined_aabb = combined_aabb.merge(aabb)
+
+		var overlay_mat := ShaderMaterial.new()
+		overlay_mat.shader = _get_3d_cooldown_shader()
+		overlay_mat.set_shader_parameter("bg_color", bg_col)
+		overlay_mat.set_shader_parameter("bar_color", bar_col)
+		overlay_mat.set_shader_parameter("active", 0.0)
+		mesh_entries.append({
+			"mesh": mesh_inst,
+			"overlay_mat": overlay_mat,
+			"aabb": aabb,
+		})
+
+	var countdown_label: Label3D = null
+	var show_cd := bool(options.get("show_countdown", true))
+	if show_cd:
+		countdown_label = target_node.get_node_or_null("__CooldownLabel3D") as Label3D
+		if not is_instance_valid(countdown_label):
+			countdown_label = Label3D.new()
+			countdown_label.name = "__CooldownLabel3D"
+			target_node.add_child(countdown_label)
+		countdown_label.font = InkTheme.get_font()
+		countdown_label.font_size = int(options.get("countdown_font_size", 42))
+		countdown_label.pixel_size = float(options.get("countdown_pixel_size", 0.0022))
+		countdown_label.modulate = InkTheme.PAPER_LIGHT
+		countdown_label.outline_modulate = InkTheme.INK_DARK
+		countdown_label.outline_size = 8
+		countdown_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		countdown_label.no_depth_test = false
+		countdown_label.shaded = false
+		countdown_label.render_priority = 5
+		countdown_label.visible = false
+
+	var binding := {
+		"target": target_node,
+		"cooldown_id": key,
+		"show_progress_bar": bool(options.get("show_progress_bar", true)),
+		"show_countdown": show_cd,
+		"fill_mode": str(options.get("fill_mode", "drain")).to_lower().strip_edges(),
+		"countdown_format": str(options.get("countdown_format", "%ds")),
+		"meshes": mesh_entries,
+		"local_aabb": combined_aabb if has_aabb else AABB(Vector3(-0.05, -0.05, -0.05), Vector3(0.1, 0.1, 0.1)),
+		"countdown_label": countdown_label,
+	}
+	_bindings_3d[node_id] = binding
+
+	if not target_node.tree_exiting.is_connected(_on_bound_3d_exiting):
+		target_node.tree_exiting.connect(_on_bound_3d_exiting.bind(node_id), CONNECT_ONE_SHOT)
+
+	_sync_3d_binding(binding)
+
+
+static func unbind_3d(target_node: Node3D) -> void:
+	if not is_instance_valid(target_node):
+		return
+	var node_id := target_node.get_instance_id()
+	if not _bindings_3d.has(node_id):
+		return
+	var binding: Dictionary = _bindings_3d[node_id] as Dictionary
+	_bindings_3d.erase(node_id)
+	for entry in binding.get("meshes", []):
+		if not (entry is Dictionary):
+			continue
+		var mesh_inst: MeshInstance3D = entry.get("mesh", null) as MeshInstance3D
+		var overlay_mat: ShaderMaterial = entry.get("overlay_mat", null) as ShaderMaterial
+		if is_instance_valid(mesh_inst) and mesh_inst.material_overlay == overlay_mat:
+			mesh_inst.material_overlay = null
+	var lbl := binding.get("countdown_label", null) as Label3D
+	if is_instance_valid(lbl):
+		lbl.queue_free()
+
+
+static func _on_bound_3d_exiting(node_id: int) -> void:
+	_bindings_3d.erase(node_id)
+
+
+static func _get_3d_cooldown_shader() -> Shader:
+	if _3d_cooldown_shader == null:
+		_3d_cooldown_shader = Shader.new()
+		_3d_cooldown_shader.code = """shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
+
+uniform float active = 0.0;
+uniform float show_progress = 1.0;
+uniform float remaining_ratio = 0.0;
+uniform vec3 progress_dir = vec3(1.0, 0.0, 0.0);
+uniform float min_proj = -0.5;
+uniform float max_proj = 0.5;
+uniform vec4 bg_color : source_color = vec4(0.28, 0.25, 0.22, 0.42);
+uniform vec4 bar_color : source_color = vec4(0.18, 0.14, 0.10, 0.68);
+
+varying vec3 v_local_pos;
+
+void vertex() {
+	v_local_pos = VERTEX;
+}
+
+void fragment() {
+	if (active < 0.5) {
+		discard;
+	}
+	float span = max(max_proj - min_proj, 0.0001);
+	float t = clamp((dot(v_local_pos, progress_dir) - min_proj) / span, 0.0, 1.0);
+	bool in_fill = show_progress > 0.5 && t <= remaining_ratio;
+	vec4 overlay = in_fill ? bar_color : bg_color;
+	ALBEDO = overlay.rgb;
+	ALPHA = overlay.a;
+}
+"""
+	return _3d_cooldown_shader
 
 
 static func _create_button_overlay(button: BaseButton, options: Dictionary) -> Dictionary:
@@ -294,6 +463,12 @@ static func _sync_bindings_for_id(cooldown_id: String) -> void:
 		if str(binding.get("cooldown_id", "")) == cooldown_id:
 			_sync_button_binding(binding)
 
+	_prune_3d_bindings()
+	for node_id in _bindings_3d.keys():
+		var binding_3d: Dictionary = _bindings_3d[node_id] as Dictionary
+		if str(binding_3d.get("cooldown_id", "")) == cooldown_id:
+			_sync_3d_binding(binding_3d)
+
 
 static func _prune_button_bindings() -> void:
 	var dead_ids: Array[int] = []
@@ -304,6 +479,17 @@ static func _prune_button_bindings() -> void:
 			dead_ids.append(int(btn_id))
 	for btn_id in dead_ids:
 		_button_bindings.erase(btn_id)
+
+
+static func _prune_3d_bindings() -> void:
+	var dead_ids: Array[int] = []
+	for node_id in _bindings_3d.keys():
+		var binding: Dictionary = _bindings_3d[node_id] as Dictionary
+		var target_node: Node3D = binding.get("target", null) as Node3D
+		if not is_instance_valid(target_node) or target_node.is_queued_for_deletion():
+			dead_ids.append(int(node_id))
+	for node_id in dead_ids:
+		_bindings_3d.erase(node_id)
 
 
 static func _sync_button_binding(binding: Dictionary) -> void:
@@ -341,6 +527,77 @@ static func _sync_button_binding(binding: Dictionary) -> void:
 		if button.disabled != active:
 			button.disabled = active
 			TextIcons.sync_control_visuals(button)
+
+
+static func _sync_3d_binding(binding: Dictionary) -> void:
+	var target_node: Node3D = binding.get("target", null) as Node3D
+	if not is_instance_valid(target_node) or target_node.is_queued_for_deletion():
+		return
+
+	var cooldown_id := str(binding.get("cooldown_id", ""))
+	var time_left := get_time_left(cooldown_id)
+	var duration := get_duration(cooldown_id)
+	var active := time_left > 0.0 and duration > 0.0
+	var fill_mode := str(binding.get("fill_mode", "drain"))
+	var ratio := get_progress(cooldown_id) if fill_mode == "fill" else get_remaining_ratio(cooldown_id)
+	var show_progress := bool(binding.get("show_progress_bar", true))
+
+	var cam: Camera3D = target_node.get_viewport().get_camera_3d() if target_node.is_inside_tree() else null
+
+	for entry in binding.get("meshes", []):
+		if not (entry is Dictionary):
+			continue
+		var mesh_inst: MeshInstance3D = entry.get("mesh", null) as MeshInstance3D
+		var overlay_mat: ShaderMaterial = entry.get("overlay_mat", null) as ShaderMaterial
+		if not is_instance_valid(mesh_inst) or not is_instance_valid(overlay_mat):
+			continue
+		if active:
+			var prog_dir := Vector3.RIGHT
+			if is_instance_valid(cam) and mesh_inst.is_inside_tree():
+				var inv_basis := mesh_inst.global_transform.basis.inverse()
+				var local_right := inv_basis * cam.global_transform.basis.x
+				if local_right.length_squared() > 0.0001:
+					prog_dir = local_right.normalized()
+			var aabb: AABB = entry.get("aabb", AABB()) as AABB
+			var min_proj := INF
+			var max_proj := -INF
+			for i in 8:
+				var proj := aabb.get_endpoint(i).dot(prog_dir)
+				min_proj = minf(min_proj, proj)
+				max_proj = maxf(max_proj, proj)
+			if min_proj >= max_proj:
+				min_proj = -0.5
+				max_proj = 0.5
+			overlay_mat.set_shader_parameter("active", 1.0)
+			overlay_mat.set_shader_parameter("show_progress", 1.0 if show_progress else 0.0)
+			overlay_mat.set_shader_parameter("remaining_ratio", ratio)
+			overlay_mat.set_shader_parameter("progress_dir", prog_dir)
+			overlay_mat.set_shader_parameter("min_proj", min_proj)
+			overlay_mat.set_shader_parameter("max_proj", max_proj)
+			if mesh_inst.material_overlay != overlay_mat:
+				mesh_inst.material_overlay = overlay_mat
+		elif mesh_inst.material_overlay == overlay_mat:
+			mesh_inst.material_overlay = null
+
+	var lbl := binding.get("countdown_label", null) as Label3D
+	if is_instance_valid(lbl):
+		var show_cd := active and bool(binding.get("show_countdown", true))
+		lbl.visible = show_cd
+		if show_cd:
+			var fmt := str(binding.get("countdown_format", "%ds"))
+			lbl.text = fmt % ceili(time_left)
+			var local_aabb: AABB = binding.get("local_aabb", AABB()) as AABB
+			var center := local_aabb.get_center()
+			var half_sz := local_aabb.size * 0.5
+			var out_dir := Vector3.BACK
+			if is_instance_valid(cam) and target_node.is_inside_tree():
+				var world_center := target_node.global_transform * center
+				var world_to_cam := (cam.global_position - world_center).normalized()
+				var local_to_cam := (target_node.global_transform.basis.inverse() * world_to_cam)
+				if local_to_cam.length_squared() > 0.0001:
+					out_dir = local_to_cam.normalized()
+			var push_dist := absf(out_dir.x) * half_sz.x + absf(out_dir.y) * half_sz.y + absf(out_dir.z) * half_sz.z + 0.02
+			lbl.position = center + out_dir * push_dist
 
 
 class CooldownRuntime extends Node:
