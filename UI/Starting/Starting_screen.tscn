@@ -550,6 +550,11 @@ modulate = Color(1, 1, 1, 0)
 layout_mode = 2
 texture = ExtResource("4_8bcmw")
 
+[node name="Label" type="Label" parent="CanvasLayer" unique_id=1674357087]
+offset_right = 40.0
+offset_bottom = 23.0
+text = "FPS: "
+
 [node name="Node" type="Node" parent="." unique_id=1606892308]
 
 [node name="Node2D" type="Node2D" parent="." unique_id=662337427]

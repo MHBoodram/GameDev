@@ -248,24 +248,45 @@ static func _track_animated_stylebox(sb: StyleBoxTexture, key: String) -> void:
 	})
 
 
+const MAX_PER_TICK := 32
+static var _boil_cursor := 0
+
 static func _tick_scribble_animation() -> void:
 	_boil_frame = (_boil_frame + 1) % BOIL_FRAMES
-	var i := _animated_styleboxes.size() - 1
-	while i >= 0:
+	var n := _animated_styleboxes.size()
+	if n == 0:
+		return
+
+	var budget := mini(n, MAX_PER_TICK)
+	var i := _boil_cursor % n
+	while budget > 0 and n > 0:
+		if i >= n:
+			i = 0
 		var entry: Dictionary = _animated_styleboxes[i]
 		var wr: WeakRef = entry["ref"] as WeakRef
 		var obj: Variant = wr.get_ref() if wr else null
+
 		if not is_instance_valid(obj) or not (obj is StyleBoxTexture):
-			var last := _animated_styleboxes.size() - 1
+			# swap-remove dead entry; don't advance i, the swapped-in entry needs a visit
+			var last := n - 1
 			if i != last:
 				_animated_styleboxes[i] = _animated_styleboxes[last]
 			_animated_styleboxes.pop_back()
+			n -= 1
 		else:
-			var sb := obj as StyleBoxTexture
-			var frames: Array = entry["frames"] as Array
-			var phase := int(entry["phase"])
-			sb.texture = frames[(_boil_frame + phase) % frames.size()] as Texture2D
-		i -= 1
+			# Skip if the owning control is hidden (see note below)
+			var owner_wr: WeakRef = entry.get("owner") as WeakRef
+			var owner_ctrl: Control = owner_wr.get_ref() as Control if owner_wr else null
+			if owner_ctrl == null or owner_ctrl.is_visible_in_tree():
+				var sb := obj as StyleBoxTexture
+				var frames: Array = entry["frames"] as Array
+				var tex := frames[(_boil_frame + int(entry["phase"])) % frames.size()] as Texture2D
+				if sb.texture != tex:  # avoid emitting `changed` for no-op writes
+					sb.texture = tex
+			i += 1
+		budget -= 1
+
+	_boil_cursor = i
 
 
 static func make_box_style(variant: String = "paper", compact: bool = false, content_pad: Vector4 = Vector4(-1.0, -1.0, -1.0, -1.0)) -> StyleBoxTexture:
@@ -1705,14 +1726,18 @@ class InkPaperRuntime extends Node:
 		if tree.root:
 			_scan_recursive(tree.root)
 
-	func _process(delta: float) -> void:
-		if InkTheme._animated_styleboxes.is_empty():
-			return
-		var unscaled := delta / maxf(Engine.time_scale, 0.0001)
-		_boil_accum += unscaled
-		if _boil_accum >= InkTheme.BOIL_INTERVAL:
-			_boil_accum = fmod(_boil_accum, InkTheme.BOIL_INTERVAL)
-			InkTheme._tick_scribble_animation()
+	#func _process(delta: float) -> void:
+		#if InkTheme._animated_styleboxes.is_empty():
+			#return
+		## Don't animate while the window is in the background
+		#if not get_window().has_focus():
+			#return
+#
+		#var unscaled := delta / maxf(Engine.time_scale, 0.0001)
+		#_boil_accum += unscaled
+		#if _boil_accum >= InkTheme.BOIL_INTERVAL:
+			#_boil_accum = 0.0  # drop backlog instead of catching up after a hitch
+			#InkTheme._tick_scribble_animation()
 
 	func _scan_recursive(root: Node) -> void:
 		_on_node_added(root)
@@ -1724,8 +1749,12 @@ class InkPaperRuntime extends Node:
 			return
 		call_deferred("_apply_to_node_deferred", node)
 
-	func _apply_to_node_deferred(node: Node) -> void:
-		if not is_instance_valid(node) or not node.is_inside_tree():
+	func _apply_to_node_deferred(node_variant) -> void:
+	# Untyped param: a freed object can't fail argument conversion before we check it.
+		if not is_instance_valid(node_variant):
+			return
+		var node := node_variant as Node
+		if node == null or not node.is_inside_tree():
 			return
 		if node is Control and (node as Control).has_meta("ink_paper_ignore"):
 			return

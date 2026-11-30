@@ -132,6 +132,7 @@ func _set_menu_buttons_interactive(enabled: bool) -> void:
 
 @warning_ignore("unused_parameter")
 func _process(delta: float) -> void:
+	$CanvasLayer/Label.text = "FPS: " + str(Engine.get_frames_per_second())
 	hand_sprite.global_position = get_viewport().get_mouse_position()
 
 func _moving_3d_to_2d():
