@@ -6,6 +6,83 @@
 [ext_resource type="Texture2D" uid="uid://b44jk20tj2uhc" path="res://Assets/UI/slider_start.png" id="4_ojdcy"]
 [ext_resource type="Texture2D" uid="uid://bgorgi1bb54q7" path="res://Assets/UI/volume_slider.png" id="5_fk3ay"]
 [ext_resource type="PackedScene" uid="uid://b40r1f7bd864j" path="res://UI/Hand.tscn" id="6_ojdcy"]
+[ext_resource type="PackedScene" path="res://UI/KeybindsScroll.tscn" id="8_kbscroll"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_hover"]
+bg_color = Color(0.964706, 0.913725, 0.796078, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.117647, 0.101961, 0.086275, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+content_margin_left = 10.0
+content_margin_top = 4.0
+content_margin_right = 10.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_normal"]
+bg_color = Color(1, 0.992157, 0.968627, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.117647, 0.101961, 0.086275, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+content_margin_left = 10.0
+content_margin_top = 4.0
+content_margin_right = 10.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_pressed"]
+bg_color = Color(0.894118, 0.843137, 0.729412, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.117647, 0.101961, 0.086275, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+content_margin_left = 10.0
+content_margin_top = 4.0
+content_margin_right = 10.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_settings"]
+
+[sub_resource type="Theme" id="Theme_settings"]
+Button/colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+Button/colors/font_hover_color = Color(0.117647, 0.101961, 0.086275, 1)
+Button/colors/font_pressed_color = Color(0.117647, 0.101961, 0.086275, 1)
+Button/constants/outline_size = 0
+Button/font_sizes/font_size = 24
+Button/fonts/font = ExtResource("3_8o6ow")
+Button/styles/focus = SubResource("StyleBoxEmpty_settings")
+Button/styles/hover = SubResource("StyleBoxFlat_btn_hover")
+Button/styles/normal = SubResource("StyleBoxFlat_btn_normal")
+Button/styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
+CheckButton/colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+CheckButton/colors/font_hover_color = Color(0.117647, 0.101961, 0.086275, 1)
+CheckButton/colors/font_hover_pressed_color = Color(0.117647, 0.101961, 0.086275, 1)
+CheckButton/colors/font_pressed_color = Color(0.117647, 0.101961, 0.086275, 1)
+CheckButton/constants/outline_size = 0
+CheckButton/font_sizes/font_size = 24
+CheckButton/fonts/font = ExtResource("3_8o6ow")
+CheckButton/styles/focus = SubResource("StyleBoxEmpty_settings")
+CheckButton/styles/hover = SubResource("StyleBoxEmpty_settings")
+CheckButton/styles/hover_pressed = SubResource("StyleBoxEmpty_settings")
+CheckButton/styles/normal = SubResource("StyleBoxEmpty_settings")
+CheckButton/styles/pressed = SubResource("StyleBoxEmpty_settings")
+Label/colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+Label/fonts/font = ExtResource("3_8o6ow")
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_q1278"]
 bg_color = Color(0, 0, 0, 1)
@@ -88,223 +165,295 @@ tracks/3/keys = {
 tracks/4/type = "value"
 tracks/4/imported = false
 tracks/4/enabled = true
-tracks/4/path = NodePath("Inside_paper:scale")
+tracks/4/path = NodePath("Inside_paper:position")
 tracks/4/interp = 1
 tracks/4/loop_wrap = true
 tracks/4/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 0,
-"values": [Vector2(1, 1)]
+"values": [Vector2(-271, 18)]
 }
 tracks/5/type = "value"
 tracks/5/imported = false
 tracks/5/enabled = true
-tracks/5/path = NodePath("Inside_paper/Left_color:visible")
+tracks/5/path = NodePath("Inside_paper:scale")
 tracks/5/interp = 1
 tracks/5/loop_wrap = true
 tracks/5/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [true]
+"update": 0,
+"values": [Vector2(1, 1)]
 }
 tracks/6/type = "value"
 tracks/6/imported = false
 tracks/6/enabled = true
-tracks/6/path = NodePath("Inside_paper/Left_color:scale")
+tracks/6/path = NodePath("Inside_paper/Left_color:visible")
 tracks/6/interp = 1
 tracks/6/loop_wrap = true
 tracks/6/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
-"update": 0,
-"values": [Vector2(1, 1)]
+"update": 1,
+"values": [false]
 }
 tracks/7/type = "value"
 tracks/7/imported = false
 tracks/7/enabled = true
-tracks/7/path = NodePath("Inside_paper/Left_color:position")
+tracks/7/path = NodePath("Inside_paper/Left_color:scale")
 tracks/7/interp = 1
 tracks/7/loop_wrap = true
 tracks/7/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
 "update": 0,
-"values": [Vector2(597, 0)]
+"values": [Vector2(0, 1)]
 }
 tracks/8/type = "value"
 tracks/8/imported = false
 tracks/8/enabled = true
-tracks/8/path = NodePath("Inside_paper/Right_Color:visible")
+tracks/8/path = NodePath("Inside_paper/Left_color:position")
 tracks/8/interp = 1
 tracks/8/loop_wrap = true
 tracks/8/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [false]
+"update": 0,
+"values": [Vector2(1, 0)]
 }
 tracks/9/type = "value"
 tracks/9/imported = false
 tracks/9/enabled = true
-tracks/9/path = NodePath("Inside_paper/Save_Quit_Setting:scale")
+tracks/9/path = NodePath("Inside_paper/Right_Color:visible")
 tracks/9/interp = 1
 tracks/9/loop_wrap = true
 tracks/9/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
-"update": 0,
-"values": [Vector2(1, 1)]
+"update": 1,
+"values": [false]
 }
 tracks/10/type = "value"
 tracks/10/imported = false
 tracks/10/enabled = true
-tracks/10/path = NodePath("Inside_paper/Save_Quit_Setting:position")
+tracks/10/path = NodePath("Inside_paper/Save_Quit_Setting:visible")
 tracks/10/interp = 1
 tracks/10/loop_wrap = true
 tracks/10/keys = {
 "times": PackedFloat32Array(0),
 "transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Inside_paper/Save_Quit_Setting:modulate")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
 "update": 0,
-"values": [Vector2(384.5, 602)]
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/12/type = "value"
+tracks/12/imported = false
+tracks/12/enabled = true
+tracks/12/path = NodePath("Inside_paper/Save_Quit_Setting:scale")
+tracks/12/interp = 1
+tracks/12/loop_wrap = true
+tracks/12/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(0.85, 0.85)]
+}
+tracks/13/type = "value"
+tracks/13/imported = false
+tracks/13/enabled = true
+tracks/13/path = NodePath("Inside_paper/Save_Quit_Setting:position")
+tracks/13/interp = 1
+tracks/13/loop_wrap = true
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(520, 680)]
 }
 
 [sub_resource type="Animation" id="Animation_5lsp1"]
 resource_name = "open_settings"
-length = 0.7
+length = 0.5
 step = 0.05
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath("Border:scale")
-tracks/0/interp = 2
+tracks/0/path = NodePath("Border:position")
+tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
-"times": PackedFloat32Array(0.15, 0.4),
-"transitions": PackedFloat32Array(1, 1),
+"times": PackedFloat32Array(0, 0.25),
+"transitions": PackedFloat32Array(2, 1),
 "update": 0,
-"values": [Vector2(1, 1), Vector2(0, 1)]
+"values": [Vector2(331, 18), Vector2(480.5, 18)]
 }
 tracks/1/type = "value"
 tracks/1/imported = false
 tracks/1/enabled = true
-tracks/1/path = NodePath("Border:visible")
+tracks/1/path = NodePath("Border:scale")
 tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
-"times": PackedFloat32Array(0, 0.35, 0.5),
-"transitions": PackedFloat32Array(1, 1, 1),
-"update": 1,
-"values": [true, true, false]
+"times": PackedFloat32Array(0, 0.25),
+"transitions": PackedFloat32Array(2, 1),
+"update": 0,
+"values": [Vector2(1, 1), Vector2(0, 1)]
 }
 tracks/2/type = "value"
 tracks/2/imported = false
 tracks/2/enabled = true
-tracks/2/path = NodePath("Inside_paper:visible")
+tracks/2/path = NodePath("Border:visible")
 tracks/2/interp = 1
 tracks/2/loop_wrap = true
 tracks/2/keys = {
-"times": PackedFloat32Array(0, 0.15, 0.2),
+"times": PackedFloat32Array(0, 0.24, 0.25),
 "transitions": PackedFloat32Array(1, 1, 1),
 "update": 1,
-"values": [false, false, true]
+"values": [true, true, false]
 }
 tracks/3/type = "value"
 tracks/3/imported = false
 tracks/3/enabled = true
-tracks/3/path = NodePath("Border:position")
-tracks/3/interp = 2
+tracks/3/path = NodePath("Inside_paper:visible")
+tracks/3/interp = 1
 tracks/3/loop_wrap = true
 tracks/3/keys = {
-"times": PackedFloat32Array(0, 0.15),
+"times": PackedFloat32Array(0, 0.01),
 "transitions": PackedFloat32Array(1, 1),
-"update": 0,
-"values": [Vector2(331, 18), Vector2(646.00006, 18)]
+"update": 1,
+"values": [false, true]
 }
 tracks/4/type = "value"
 tracks/4/imported = false
 tracks/4/enabled = true
-tracks/4/path = NodePath("Inside_paper:scale")
-tracks/4/interp = 2
+tracks/4/path = NodePath("Inside_paper:position")
+tracks/4/interp = 1
 tracks/4/loop_wrap = true
 tracks/4/keys = {
-"times": PackedFloat32Array(0.25),
-"transitions": PackedFloat32Array(1),
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(-2, 1),
 "update": 0,
-"values": [Vector2(1, 1)]
+"values": [Vector2(-271, 18), Vector2(28, 18)]
 }
 tracks/5/type = "value"
 tracks/5/imported = false
 tracks/5/enabled = true
-tracks/5/path = NodePath("Inside_paper/Left_color:visible")
+tracks/5/path = NodePath("Inside_paper:scale")
 tracks/5/interp = 1
 tracks/5/loop_wrap = true
 tracks/5/keys = {
-"times": PackedFloat32Array(0.4),
-"transitions": PackedFloat32Array(1),
-"update": 1,
-"values": [true]
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Vector2(1, 1), Vector2(1, 1)]
 }
 tracks/6/type = "value"
 tracks/6/imported = false
 tracks/6/enabled = true
-tracks/6/path = NodePath("Inside_paper/Left_color:scale")
-tracks/6/interp = 2
+tracks/6/path = NodePath("Inside_paper/Left_color:visible")
+tracks/6/interp = 1
 tracks/6/loop_wrap = true
 tracks/6/keys = {
-"times": PackedFloat32Array(0.4, 0.7),
-"transitions": PackedFloat32Array(1, 1),
-"update": 0,
-"values": [Vector2(0, 1), Vector2(1, 1)]
+"times": PackedFloat32Array(0, 0.25, 0.26),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [false, false, true]
 }
 tracks/7/type = "value"
 tracks/7/imported = false
 tracks/7/enabled = true
-tracks/7/path = NodePath("Inside_paper/Left_color:position")
-tracks/7/interp = 2
+tracks/7/path = NodePath("Inside_paper/Left_color:scale")
+tracks/7/interp = 1
 tracks/7/loop_wrap = true
 tracks/7/keys = {
-"times": PackedFloat32Array(0.35, 0.4, 0.42, 0.45000002, 0.7),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"times": PackedFloat32Array(0, 0.25, 0.5),
+"transitions": PackedFloat32Array(1, 0.5, 1),
 "update": 0,
-"values": [Vector2(601, 0), Vector2(597, 0), Vector2(596.00006, 0), Vector2(558, 0), Vector2(1, 0)]
+"values": [Vector2(0, 1), Vector2(0, 1), Vector2(1, 1)]
 }
 tracks/8/type = "value"
 tracks/8/imported = false
 tracks/8/enabled = true
-tracks/8/path = NodePath("Inside_paper/Right_Color:visible")
+tracks/8/path = NodePath("Inside_paper/Left_color:position")
 tracks/8/interp = 1
 tracks/8/loop_wrap = true
 tracks/8/keys = {
-"times": PackedFloat32Array(0, 0.15, 0.7),
-"transitions": PackedFloat32Array(1, 1, 1),
-"update": 1,
-"values": [false, true, true]
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Vector2(1, 0), Vector2(1, 0)]
 }
 tracks/9/type = "value"
 tracks/9/imported = false
 tracks/9/enabled = true
-tracks/9/path = NodePath("Inside_paper/Save_Quit_Setting:scale")
-tracks/9/interp = 2
+tracks/9/path = NodePath("Inside_paper/Right_Color:visible")
+tracks/9/interp = 1
 tracks/9/loop_wrap = true
 tracks/9/keys = {
-"times": PackedFloat32Array(0.5, 0.7),
-"transitions": PackedFloat32Array(1, 1),
-"update": 0,
-"values": [Vector2(0.5, 1), Vector2(1, 1)]
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
 }
 tracks/10/type = "value"
 tracks/10/imported = false
 tracks/10/enabled = true
-tracks/10/path = NodePath("Inside_paper/Save_Quit_Setting:position")
-tracks/10/interp = 2
+tracks/10/path = NodePath("Inside_paper/Save_Quit_Setting:visible")
+tracks/10/interp = 1
 tracks/10/loop_wrap = true
 tracks/10/keys = {
-"times": PackedFloat32Array(0.35, 0.7),
-"transitions": PackedFloat32Array(1, 1),
+"times": PackedFloat32Array(0, 0.25, 0.26),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [false, false, true]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Inside_paper/Save_Quit_Setting:modulate")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0.25, 0.5),
+"transitions": PackedFloat32Array(0.5, 1),
 "update": 0,
-"values": [Vector2(622, 602), Vector2(384.5, 602)]
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 1)]
+}
+tracks/12/type = "value"
+tracks/12/imported = false
+tracks/12/enabled = true
+tracks/12/path = NodePath("Inside_paper/Save_Quit_Setting:scale")
+tracks/12/interp = 1
+tracks/12/loop_wrap = true
+tracks/12/keys = {
+"times": PackedFloat32Array(0.25, 0.5),
+"transitions": PackedFloat32Array(0.5, 1),
+"update": 0,
+"values": [Vector2(0.85, 0.85), Vector2(1, 1)]
+}
+tracks/13/type = "value"
+tracks/13/imported = false
+tracks/13/enabled = true
+tracks/13/path = NodePath("Inside_paper/Save_Quit_Setting:position")
+tracks/13/interp = 1
+tracks/13/loop_wrap = true
+tracks/13/keys = {
+"times": PackedFloat32Array(0.25, 0.5),
+"transitions": PackedFloat32Array(0.5, 1),
+"update": 0,
+"values": [Vector2(520, 680), Vector2(520, 660)]
 }
 
 [sub_resource type="Animation" id="Animation_o3fl8"]
@@ -343,7 +492,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(1, 1, 1, 0.09411765)
+color = Color(0.117647, 0.101961, 0.086275, 0.28)
 
 [node name="Inside_paper" type="ColorRect" parent="." unique_id=266261478]
 visible = false
@@ -356,7 +505,7 @@ offset_right = -12.0
 offset_bottom = -22.0
 grow_horizontal = 2
 grow_vertical = 2
-theme = ExtResource("2_71dvj")
+theme = SubResource("Theme_settings")
 color = Color(1, 0.8901961, 0.73333335, 0)
 
 [node name="Divder" type="ColorRect" parent="Inside_paper" unique_id=1098463047]
@@ -369,76 +518,133 @@ offset_left = -18.0
 offset_right = 19.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.9529412, 0.65882355, 0, 1)
+color = Color(0.878431, 0.701961, 0.329412, 1)
 
 [node name="Left_color" type="ColorRect" parent="Inside_paper" unique_id=552548662]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 597.0
-offset_right = -42.00122
+offset_left = 1.0
+offset_right = -638.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(1, 0.8901961, 0.73333335, 1)
+pivot_offset = Vector2(601, 0)
+color = Color(0.980392, 0.960784, 0.894118, 1)
 
 [node name="Left_Page" type="VBoxContainer" parent="Inside_paper/Left_color" unique_id=2136895224]
 layout_mode = 1
-offset_left = 6.0
-offset_right = 505.0
-offset_bottom = 562.0
-theme_override_constants/separation = 16
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = 16.0
+offset_right = -24.0
+offset_bottom = -56.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 10
 
 [node name="Video_Label" type="Label" parent="Inside_paper/Left_color/Left_Page" unique_id=722944258]
 layout_mode = 2
-theme_override_colors/font_outline_color = Color(1, 1, 1, 1)
-theme_override_constants/outline_size = 20
-theme_override_font_sizes/font_size = 150
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 36
 text = "Video"
 horizontal_alignment = 1
 
+[node name="Video_Divider" type="ColorRect" parent="Inside_paper/Left_color/Left_Page"]
+custom_minimum_size = Vector2(0, 4)
+layout_mode = 2
+color = Color(0.117647, 0.101961, 0.086275, 0.45)
+
 [node name="Video" type="VBoxContainer" parent="Inside_paper/Left_color/Left_Page" unique_id=141873692]
 layout_mode = 2
-theme_override_constants/separation = 7
+theme_override_constants/separation = 8
 
 [node name="Full_Screen" type="CheckButton" parent="Inside_paper/Left_color/Left_Page/Video" unique_id=46790681]
 layout_mode = 2
-theme_override_font_sizes/font_size = 30
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
 text = "Full Screen"
 
 [node name="World_Environment" type="CheckButton" parent="Inside_paper/Left_color/Left_Page/Video" unique_id=46790682]
 layout_mode = 2
-theme_override_font_sizes/font_size = 30
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
 button_pressed = true
 text = "World Environment"
 
+[node name="Shaken_Receipt" type="HBoxContainer" parent="Inside_paper/Left_color/Left_Page/Video" unique_id=46790683]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="Inside_paper/Left_color/Left_Page/Video/Shaken_Receipt" unique_id=46790684]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
+theme_override_fonts/font = ExtResource("3_8o6ow")
+theme_override_font_sizes/font_size = 24
+text = "Shaken Receipt"
+
+[node name="Shaken_Receipt_Option" type="OptionButton" parent="Inside_paper/Left_color/Left_Page/Video/Shaken_Receipt" unique_id=46790685]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 22
+
+[node name="Dialogue_Position" type="HBoxContainer" parent="Inside_paper/Left_color/Left_Page/Video"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="Inside_paper/Left_color/Left_Page/Video/Dialogue_Position"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
+theme_override_fonts/font = ExtResource("3_8o6ow")
+theme_override_font_sizes/font_size = 24
+text = "Dialogue Position"
+
+[node name="Dialogue_Position_Option" type="OptionButton" parent="Inside_paper/Left_color/Left_Page/Video/Dialogue_Position"]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 22
+
 [node name="Audio_Label" type="Label" parent="Inside_paper/Left_color/Left_Page" unique_id=235630147]
 layout_mode = 2
-theme_override_colors/font_outline_color = Color(1, 1, 1, 1)
-theme_override_constants/outline_size = 20
-theme_override_font_sizes/font_size = 150
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 36
 text = "Audio"
 horizontal_alignment = 1
 
+[node name="Audio_Divider" type="ColorRect" parent="Inside_paper/Left_color/Left_Page"]
+custom_minimum_size = Vector2(0, 4)
+layout_mode = 2
+color = Color(0.117647, 0.101961, 0.086275, 0.45)
+
 [node name="Audio_Container" type="VBoxContainer" parent="Inside_paper/Left_color/Left_Page" unique_id=1340278807]
 layout_mode = 2
-theme_override_constants/separation = 7
+theme_override_constants/separation = 10
 
 [node name="Master" type="HBoxContainer" parent="Inside_paper/Left_color/Left_Page/Audio_Container" unique_id=1433580233]
 layout_mode = 2
+theme_override_constants/separation = 12
 
 [node name="Label" type="Label" parent="Inside_paper/Left_color/Left_Page/Audio_Container/Master" unique_id=1327331504]
+custom_minimum_size = Vector2(105, 0)
 layout_mode = 2
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_colors/font_outline_color = Color(1, 1, 1, 1)
-theme_override_constants/outline_size = 4
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
 theme_override_fonts/font = ExtResource("3_8o6ow")
-theme_override_font_sizes/font_size = 30
-text = "Master      "
+theme_override_font_sizes/font_size = 24
+text = "Master"
 
 [node name="Master_slider" type="HSlider" parent="Inside_paper/Left_color/Left_Page/Audio_Container/Master" unique_id=1877489898]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 4
 theme_override_constants/center_grabber = 1
 theme_override_icons/grabber = ExtResource("4_ojdcy")
 theme_override_icons/grabber_highlight = ExtResource("5_fk3ay")
@@ -450,19 +656,21 @@ max_value = 24.0
 
 [node name="UI" type="HBoxContainer" parent="Inside_paper/Left_color/Left_Page/Audio_Container" unique_id=1124514302]
 layout_mode = 2
+theme_override_constants/separation = 12
 
 [node name="Label" type="Label" parent="Inside_paper/Left_color/Left_Page/Audio_Container/UI" unique_id=715792613]
+custom_minimum_size = Vector2(105, 0)
 layout_mode = 2
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_colors/font_outline_color = Color(1, 1, 1, 1)
-theme_override_constants/outline_size = 4
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
 theme_override_fonts/font = ExtResource("3_8o6ow")
-theme_override_font_sizes/font_size = 30
-text = "UI          "
+theme_override_font_sizes/font_size = 24
+text = "UI / SFX"
 
 [node name="UI_slider" type="HSlider" parent="Inside_paper/Left_color/Left_Page/Audio_Container/UI" unique_id=199137189]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 4
 theme_override_constants/center_grabber = 1
 theme_override_icons/grabber = ExtResource("4_ojdcy")
 theme_override_icons/grabber_highlight = ExtResource("5_fk3ay")
@@ -475,19 +683,21 @@ max_value = 24.0
 [node name="SFX" type="HBoxContainer" parent="Inside_paper/Left_color/Left_Page/Audio_Container" unique_id=1587461402]
 visible = false
 layout_mode = 2
+theme_override_constants/separation = 12
 
 [node name="Label" type="Label" parent="Inside_paper/Left_color/Left_Page/Audio_Container/SFX" unique_id=361319398]
+custom_minimum_size = Vector2(105, 0)
 layout_mode = 2
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_colors/font_outline_color = Color(1, 1, 1, 1)
-theme_override_constants/outline_size = 4
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
 theme_override_fonts/font = ExtResource("3_8o6ow")
-theme_override_font_sizes/font_size = 30
-text = "SFX         "
+theme_override_font_sizes/font_size = 24
+text = "SFX"
 
 [node name="SFX_slider" type="HSlider" parent="Inside_paper/Left_color/Left_Page/Audio_Container/SFX" unique_id=116862716]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 4
 theme_override_constants/center_grabber = 1
 theme_override_icons/grabber = ExtResource("4_ojdcy")
 theme_override_icons/grabber_highlight = ExtResource("5_fk3ay")
@@ -499,19 +709,21 @@ max_value = 24.0
 
 [node name="Music" type="HBoxContainer" parent="Inside_paper/Left_color/Left_Page/Audio_Container" unique_id=1548700279]
 layout_mode = 2
+theme_override_constants/separation = 12
 
 [node name="Label" type="Label" parent="Inside_paper/Left_color/Left_Page/Audio_Container/Music" unique_id=2002894559]
+custom_minimum_size = Vector2(105, 0)
 layout_mode = 2
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_colors/font_outline_color = Color(1, 1, 1, 1)
-theme_override_constants/outline_size = 4
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
 theme_override_fonts/font = ExtResource("3_8o6ow")
-theme_override_font_sizes/font_size = 30
-text = "Music       "
+theme_override_font_sizes/font_size = 24
+text = "Music"
 
 [node name="Music_slider" type="HSlider" parent="Inside_paper/Left_color/Left_Page/Audio_Container/Music" unique_id=1783862253]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 4
 theme_override_constants/center_grabber = 1
 theme_override_icons/grabber = ExtResource("4_ojdcy")
 theme_override_icons/grabber_highlight = ExtResource("5_fk3ay")
@@ -523,8 +735,9 @@ max_value = 24.0
 
 [node name="Audio_reset" type="Button" parent="Inside_paper/Left_color/Left_Page/Audio_Container" unique_id=1496962428]
 layout_mode = 2
-theme_override_font_sizes/font_size = 35
-text = "Reset to Default"
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
+text = "Reset Audio to Default"
 autowrap_mode = 2
 
 [node name="Right_Color" type="ColorRect" parent="Inside_paper" unique_id=775327976]
@@ -536,144 +749,80 @@ anchor_bottom = 1.0
 offset_left = 639.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(1, 0.8901961, 0.73333335, 1)
+color = Color(0.980392, 0.960784, 0.894118, 1)
 
 [node name="Right_Page" type="VBoxContainer" parent="Inside_paper/Right_Color" unique_id=2039156386]
 layout_mode = 1
-anchors_preset = 1
-anchor_left = 1.0
+anchors_preset = 15
 anchor_right = 1.0
-offset_left = -509.0
-offset_right = -10.0
-offset_bottom = 562.0
-grow_horizontal = 0
-theme_override_constants/separation = 16
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = 16.0
+offset_right = -24.0
+offset_bottom = -56.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 10
 
 [node name="Control_Label" type="Label" parent="Inside_paper/Right_Color/Right_Page" unique_id=1809275779]
 layout_mode = 2
-theme_override_colors/font_outline_color = Color(1, 1, 1, 1)
-theme_override_constants/outline_size = 20
-theme_override_font_sizes/font_size = 150
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 36
 text = "Controls"
 horizontal_alignment = 1
 
+[node name="Control_Divider" type="ColorRect" parent="Inside_paper/Right_Color/Right_Page"]
+custom_minimum_size = Vector2(0, 4)
+layout_mode = 2
+color = Color(0.117647, 0.101961, 0.086275, 0.45)
+
 [node name="Controls" type="VBoxContainer" parent="Inside_paper/Right_Color/Right_Page" unique_id=1788923169]
 layout_mode = 2
-theme_override_constants/separation = 7
+size_flags_vertical = 3
+theme_override_constants/separation = 10
 
-[node name="Controls" type="VBoxContainer" parent="Inside_paper/Right_Color/Right_Page/Controls" unique_id=1832132407]
+[node name="Invert_Pour" type="CheckButton" parent="Inside_paper/Right_Color/Right_Page/Controls" unique_id=790685814]
 layout_mode = 2
-theme_override_constants/separation = 7
-
-[node name="VBoxContainer" type="VBoxContainer" parent="Inside_paper/Right_Color/Right_Page/Controls/Controls" unique_id=509760885]
-layout_mode = 2
-
-[node name="Up" type="HBoxContainer" parent="Inside_paper/Right_Color/Right_Page/Controls/Controls/VBoxContainer" unique_id=1572202789]
-layout_mode = 2
-
-[node name="Label" type="Label" parent="Inside_paper/Right_Color/Right_Page/Controls/Controls/VBoxContainer/Up" unique_id=1987183357]
-layout_mode = 2
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_colors/font_outline_color = Color(1, 1, 1, 1)
-theme_override_constants/shadow_offset_y = 10
-theme_override_constants/outline_size = 6
-theme_override_fonts/font = ExtResource("3_8o6ow")
-theme_override_font_sizes/font_size = 60
-text = "Up"
-horizontal_alignment = 1
-
-[node name="Up" type="Button" parent="Inside_paper/Right_Color/Right_Page/Controls/Controls/VBoxContainer/Up" unique_id=328492835]
-layout_mode = 2
-size_flags_horizontal = 10
-theme_override_font_sizes/font_size = 50
-text = "w"
-
-[node name="Down" type="HBoxContainer" parent="Inside_paper/Right_Color/Right_Page/Controls/Controls/VBoxContainer" unique_id=2014603552]
-layout_mode = 2
-
-[node name="Label" type="Label" parent="Inside_paper/Right_Color/Right_Page/Controls/Controls/VBoxContainer/Down" unique_id=1133944009]
-layout_mode = 2
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_colors/font_outline_color = Color(1, 1, 1, 1)
-theme_override_constants/shadow_offset_y = 10
-theme_override_constants/outline_size = 6
-theme_override_fonts/font = ExtResource("3_8o6ow")
-theme_override_font_sizes/font_size = 60
-text = "Down"
-horizontal_alignment = 1
-
-[node name="Down" type="Button" parent="Inside_paper/Right_Color/Right_Page/Controls/Controls/VBoxContainer/Down" unique_id=258694507]
-layout_mode = 2
-size_flags_horizontal = 10
-theme_override_font_sizes/font_size = 50
-text = "s"
-
-[node name="Left" type="HBoxContainer" parent="Inside_paper/Right_Color/Right_Page/Controls/Controls/VBoxContainer" unique_id=778486124]
-layout_mode = 2
-
-[node name="Label" type="Label" parent="Inside_paper/Right_Color/Right_Page/Controls/Controls/VBoxContainer/Left" unique_id=1159545630]
-layout_mode = 2
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_colors/font_outline_color = Color(1, 1, 1, 1)
-theme_override_constants/shadow_offset_y = 10
-theme_override_constants/outline_size = 6
-theme_override_fonts/font = ExtResource("3_8o6ow")
-theme_override_font_sizes/font_size = 60
-text = "Left"
-horizontal_alignment = 1
-
-[node name="Left" type="Button" parent="Inside_paper/Right_Color/Right_Page/Controls/Controls/VBoxContainer/Left" unique_id=805596616]
-layout_mode = 2
-size_flags_horizontal = 10
-theme_override_font_sizes/font_size = 50
-text = "a"
-
-[node name="Right" type="HBoxContainer" parent="Inside_paper/Right_Color/Right_Page/Controls/Controls/VBoxContainer" unique_id=1339660678]
-layout_mode = 2
-
-[node name="Label" type="Label" parent="Inside_paper/Right_Color/Right_Page/Controls/Controls/VBoxContainer/Right" unique_id=954356889]
-layout_mode = 2
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_colors/font_outline_color = Color(1, 1, 1, 1)
-theme_override_constants/shadow_offset_y = 10
-theme_override_constants/outline_size = 6
-theme_override_fonts/font = ExtResource("3_8o6ow")
-theme_override_font_sizes/font_size = 60
-text = "Right"
-horizontal_alignment = 1
-
-[node name="Right" type="Button" parent="Inside_paper/Right_Color/Right_Page/Controls/Controls/VBoxContainer/Right" unique_id=2011648934]
-layout_mode = 2
-size_flags_horizontal = 10
-theme_override_font_sizes/font_size = 50
-text = "d"
-
-[node name="Invert_Pour" type="CheckButton" parent="Inside_paper/Right_Color/Right_Page/Controls/Controls/VBoxContainer" unique_id=790685814]
-layout_mode = 2
-theme_override_font_sizes/font_size = 30
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
 text = "Invert Pouring Angle"
 
-[node name="Control_reset" type="Button" parent="Inside_paper/Right_Color/Right_Page/Controls/Controls/VBoxContainer" unique_id=790685813]
+[node name="KeybindsScroll" parent="Inside_paper/Right_Color/Right_Page/Controls" instance=ExtResource("8_kbscroll")]
+custom_minimum_size = Vector2(0, 320)
 layout_mode = 2
-theme_override_font_sizes/font_size = 35
-text = "Reset to Default"
+label_font_size = 24
+button_font_size = 22
+button_min_size = Vector2(96, 30)
+icon_button_size = Vector2(30, 30)
+action_icon_size = Vector2(20, 20)
+
+[node name="Control_reset" type="Button" parent="Inside_paper/Right_Color/Right_Page/Controls" unique_id=790685813]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
+text = "Reset All Keybinds"
 autowrap_mode = 2
 
 [node name="Save_Quit_Setting" type="Button" parent="Inside_paper" unique_id=638607980]
-custom_minimum_size = Vector2(240, 48)
+custom_minimum_size = Vector2(200, 40)
 layout_mode = 1
 anchors_preset = 7
 anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -235.5
-offset_top = -78.0
-offset_right = 235.50122
+offset_left = -100.0
+offset_top = -20.0
+offset_right = 100.0
+offset_bottom = 20.0
 grow_horizontal = 2
-grow_vertical = 0
+grow_vertical = 2
+pivot_offset = Vector2(100, 20)
 size_flags_horizontal = 4
-text = "Save And Quit"
+focus_mode = 0
+theme_override_font_sizes/font_size = 26
+text = "Save & Quit"
 
 [node name="Border" type="ColorRect" parent="." unique_id=469519247]
 anchors_preset = 15
@@ -685,9 +834,10 @@ offset_right = -317.99774
 offset_bottom = -21.999512
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.95438164, 0.65986764, 0, 1)
+color = Color(0.878431, 0.701961, 0.329412, 1)
 
 [node name="ColorRect" type="ColorRect" parent="Border" unique_id=1199760933]
+visible = false
 layout_mode = 0
 offset_left = 21.0
 offset_top = -7.0
@@ -704,7 +854,7 @@ offset_left = 21.0
 offset_right = 1.999939
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(1, 0.8901961, 0.73333335, 1)
+color = Color(0.980392, 0.960784, 0.894118, 1)
 
 [node name="CenterContainer" type="CenterContainer" parent="Border/Dim" unique_id=1292509556]
 layout_mode = 1
@@ -717,42 +867,44 @@ theme = ExtResource("2_71dvj")
 
 [node name="VBox2" type="VBoxContainer" parent="Border/Dim/CenterContainer" unique_id=1941080870]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 12
 
 [node name="Label" type="Label" parent="Border/Dim/CenterContainer/VBox2" unique_id=1228745160]
 layout_mode = 2
-theme_override_colors/font_outline_color = Color(1, 1, 1, 1)
-theme_override_constants/outline_size = 20
-theme_override_font_sizes/font_size = 150
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
+theme_override_fonts/font = ExtResource("3_8o6ow")
+theme_override_font_sizes/font_size = 54
 text = "Paused
 Menu"
 horizontal_alignment = 1
 
 [node name="ResumeButton" type="Button" parent="Border/Dim/CenterContainer/VBox2" unique_id=1542880020]
-custom_minimum_size = Vector2(240, 48)
+custom_minimum_size = Vector2(220, 44)
 layout_mode = 2
 size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 30
 text = "Play"
 
 [node name="SettingButton" type="Button" parent="Border/Dim/CenterContainer/VBox2" unique_id=1396203697]
-custom_minimum_size = Vector2(240, 48)
+custom_minimum_size = Vector2(220, 42)
 layout_mode = 2
 size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 28
 text = "Setting"
 
 [node name="MainMenuButton" type="Button" parent="Border/Dim/CenterContainer/VBox2" unique_id=1313055353]
-custom_minimum_size = Vector2(240, 48)
+custom_minimum_size = Vector2(220, 42)
 layout_mode = 2
 size_flags_horizontal = 4
-theme_override_font_sizes/font_size = 81
-text = "Main Menu
-"
+theme_override_font_sizes/font_size = 28
+text = "Main Menu"
 
 [node name="QuitButton" type="Button" parent="Border/Dim/CenterContainer/VBox2" unique_id=2093627335]
-custom_minimum_size = Vector2(240, 48)
+custom_minimum_size = Vector2(220, 42)
 layout_mode = 2
 size_flags_horizontal = 4
-theme_override_font_sizes/font_size = 92
+theme_override_font_sizes/font_size = 28
 text = "Exit to Desktop"
 
 [node name="Hand" parent="." unique_id=2062940456 instance=ExtResource("6_ojdcy")]

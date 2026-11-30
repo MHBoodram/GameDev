@@ -10,6 +10,9 @@ const POUR_INTERVAL: float = 0.033
 const SFX_INTERVAL_MS: int = 100
 const MIN_POUR_ANGLE_DEGREES: float = 5.0
 const MAX_POUR_ANGLE_DEGREES: float = 150.0
+const DEFAULT_REFILL_WAIT_TIME: float = 4.0
+const MIN_REFILL_WAIT_TIME: float = 0.5
+const DEFAULT_REFILL_AMOUNT: float = 0.25
 
 @onready var liquid_refresh: Timer = get_node("Liquid_refresh")
 @export var liquid_resource: Liquid
@@ -21,6 +24,8 @@ var is_pouring: bool = false
 
 var color_liquid: Color = Color.WHITE
 var current_liquid: float = 50.0
+var _base_size: float = 50.0
+var _refill_amount: float = DEFAULT_REFILL_AMOUNT
 
 var visual_helper: LiquidVisualHelper = LiquidVisualHelper.new()
 var liquid_gradient: Gradient
@@ -33,6 +38,46 @@ func _init() -> void:
 	snap_to_glass = true
 	follow_speed = 30.0
 
+func uses_visual_2d_hitbox() -> bool:
+	return true
+
+func _get_cup_visual_hit(viewport: Viewport, screen_pos: Vector2) -> Dictionary:
+	if in_game:
+		return {}
+	return super._get_cup_visual_hit(viewport, screen_pos)
+
+func _is_drag_blocked() -> bool:
+	var minigame_busy := GameState.minigame_host != null and GameState.minigame_host.is_minigame_active
+	return super._is_drag_blocked() or minigame_busy
+
+func _get_active_tool() -> String:
+	if GameState.player and GameState.player.has_method("return_tool"):
+		return str(GameState.player.return_tool()).to_lower().strip_edges()
+	return "hand"
+
+func _is_blood_bottle() -> bool:
+	if liquid_resource and liquid_resource.id.to_lower().strip_edges() == "blood":
+		return true
+	return name.to_lower().strip_edges() == "blood"
+
+func can_highlight_on_hover() -> bool:
+	if _is_drag_blocked():
+		return false
+	if _get_active_tool() == "knife":
+		return _is_blood_bottle()
+	return true
+
+func handle_immediate_tool_click() -> bool:
+	if GameState.is_dialogue_open or ShakerMinigame.active or _is_drag_blocked():
+		return false
+	if _get_active_tool() == "knife" and _is_blood_bottle():
+		if GameState.minigame_host:
+			var host_node: Node = GameState.main_node if is_instance_valid(GameState.main_node) else get_tree().current_scene
+			set_highlight(false)
+			GameState.minigame_host.start_blood_minigame(host_node, GameState.player)
+		return true
+	return false
+
 func _ensure_pour_stream() -> void:
 	if not is_instance_valid(_pour_stream):
 		_pour_stream = PourStreamVisual.new()
@@ -43,12 +88,51 @@ func _get_effective_viscosity() -> float:
 	var res_visc := liquid_resource.viscosity if (liquid_resource and liquid_resource.viscosity >= 0.0) else LiquidVisualHelper.get_liquid_viscosity(id_str)
 	return clampf(maxf(visual_helper.viscosity, res_visc), 0.0, 1.0)
 
+func _apply_passive_upgrades(fill_to_max: bool = false) -> void:
+	var prev_size: float = size
+	var size_level: int = PlayerStats.get_upgrade_level("Drinks Size Increase")
+	var size_step: float = UpgradeRegistry.get_effect_step("Drinks Size Increase", 10.0)
+	size = maxf(1.0, _base_size + float(size_level) * size_step)
+
+	if fill_to_max:
+		current_liquid = size
+	elif size > prev_size:
+		current_liquid = clampf(current_liquid + (size - prev_size), 0.0, size)
+	else:
+		current_liquid = clampf(current_liquid, 0.0, size)
+
+	var auto_level: int = PlayerStats.get_upgrade_level("Drinks Auto Increase")
+	var auto_step: float = UpgradeRegistry.get_effect_step("Drinks Auto Increase", 0.5)
+	var raw_wait: float = DEFAULT_REFILL_WAIT_TIME - float(auto_level) * auto_step
+	var target_wait: float = MIN_REFILL_WAIT_TIME
+	if raw_wait >= MIN_REFILL_WAIT_TIME:
+		target_wait = raw_wait
+		_refill_amount = DEFAULT_REFILL_AMOUNT
+	else:
+		_refill_amount = DEFAULT_REFILL_AMOUNT * (MIN_REFILL_WAIT_TIME / maxf(raw_wait, 0.05))
+
+	if is_instance_valid(liquid_refresh):
+		var was_stopped := liquid_refresh.is_stopped()
+		liquid_refresh.wait_time = target_wait
+		if was_stopped or liquid_refresh.time_left > target_wait:
+			liquid_refresh.start(target_wait)
+
+func refresh_upgrades() -> void:
+	var prev_size := size
+	var prev_liquid := current_liquid
+	_apply_passive_upgrades(false)
+	if not is_equal_approx(size, prev_size) or not is_equal_approx(current_liquid, prev_liquid):
+		_rebuild_liquid_gradient()
+		_update_liquid_shader()
+		liquid_changed.emit(current_liquid, size)
+
 func ready() -> void:
 	_ensure_pour_stream()
 	if liquid_resource:
-		size = liquid_resource.liquid_size
-		current_liquid = size + (PlayerStats.unlocks["Drinks Size Increase"] * 10)
+		_base_size = liquid_resource.liquid_size
+		_apply_passive_upgrades(true)
 		color_liquid = liquid_resource.liquid_color
+		LiquidVisualHelper.register_liquid_color(liquid_resource.id, liquid_resource.liquid_color)
 		if liquid_resource.buoyancy > 0.0:
 			LiquidVisualHelper.register_liquid_buoyancy(liquid_resource.id, liquid_resource.buoyancy)
 		if liquid_resource.viscosity >= 0.0:
@@ -61,16 +145,17 @@ func ready() -> void:
 		visual_helper.last_global_pos = inside_node.global_position if inside_node else global_position
 		_setup_liquid_shader()
 		_apply_outside_texture()
-		$Liquid_refresh.wait_time = 4 - (PlayerStats.unlock_passive["Drinks Auto Increase"] * 0.5)
 		set_liquid_color(liquid_resource.liquid_color)
+		_init_cup_2d_hitbox()
 
 func setup(og_position: Marker3D, Counter: Node3D, _liquid: Liquid) -> void:
 	_ensure_pour_stream()
 	liquid_resource = _liquid
-	size = liquid_resource.liquid_size
-	current_liquid = size
+	_base_size = liquid_resource.liquid_size
+	_apply_passive_upgrades(true)
 	color_liquid = liquid_resource.liquid_color
 
+	LiquidVisualHelper.register_liquid_color(liquid_resource.id, liquid_resource.liquid_color)
 	if liquid_resource.buoyancy > 0.0:
 		LiquidVisualHelper.register_liquid_buoyancy(liquid_resource.id, liquid_resource.buoyancy)
 	if liquid_resource.viscosity >= 0.0:
@@ -92,8 +177,12 @@ func setup(og_position: Marker3D, Counter: Node3D, _liquid: Liquid) -> void:
 	_setup_liquid_shader()
 	_apply_outside_texture()
 	set_liquid_color(liquid_resource.liquid_color)
+	if is_node_ready():
+		_init_cup_2d_hitbox()
 
 func _exit_tree() -> void:
+	if is_pouring:
+		PourStreamVisual.end_pour_session()
 	visual_helper.cleanup()
 	if is_instance_valid(_pour_stream):
 		_pour_stream.set_stream_active(false)
@@ -168,6 +257,30 @@ func _process(delta: float) -> void:
 	visual_helper.update_physics_from_owner(delta, track_pos, camera, self, _get_effective_viscosity(), outside_sprite)
 	_update_liquid_shader()
 
+func _input(event: InputEvent) -> void:
+	if not in_game or is_pouring:
+		return
+	if get_tree().paused or GameState.is_dialogue_open or SettingState.waiting_keybind:
+		return
+	if GameState.minigame_host and GameState.minigame_host.is_minigame_active:
+		return
+	if not (GameState.player and GameState.player.in_game):
+		return
+	if event is InputEventMouseButton and event.pressed:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			PourStreamVisual.begin_pour_session(get_viewport(), true)
+			PourStreamVisual._scroll_hold_time = PourStreamVisual.POUR_SCROLL_HOLD_DURATION
+			var delta_step := PourStreamVisual.POUR_SCROLL_STEP if mb.button_index == MOUSE_BUTTON_WHEEL_UP else -PourStreamVisual.POUR_SCROLL_STEP
+			PourStreamVisual._adjust_manual_ratio(delta_step, get_viewport())
+			get_viewport().set_input_as_handled()
+			_pour()
+	elif event is InputEventKey and event.pressed and not event.echo:
+		if (InputMap.has_action("PourUp") and event.is_action_pressed("PourUp")) or (InputMap.has_action("PourDown") and event.is_action_pressed("PourDown")):
+			PourStreamVisual.begin_pour_session(get_viewport(), true)
+			get_viewport().set_input_as_handled()
+			_pour()
+
 func _on_area_3d_input_event(camera_node: Node, event: InputEvent, event_pos: Vector3, normal: Vector3, shape_idx: int) -> void:
 	var left_pressed: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
 
@@ -186,7 +299,11 @@ func _get_pour_angle_degrees() -> float:
 
 # tips bottle sideways and addds liquid pixels into the glass while left click is held
 func _pour() -> void:
+	if is_pouring:
+		return
 	is_pouring = true
+	if not PourStreamVisual.is_pour_session_active():
+		PourStreamVisual.begin_pour_session(get_viewport(), false)
 	$CPUParticles3D.emitting = false
 	if GameState.player:
 		GameState.player._update_hand("holding")
@@ -211,8 +328,10 @@ func _pour() -> void:
 				last_sfx_ms = -1
 			await get_tree().create_timer(POUR_INTERVAL).timeout
 			if not is_inside_tree():
+				PourStreamVisual.end_pour_session()
 				return
 
+	PourStreamVisual.end_pour_session()
 	$CPUParticles3D.emitting = false
 	is_pouring = false
 	if is_instance_valid(_pour_stream):
@@ -238,6 +357,7 @@ func _return_original() -> void:
 
 func _in_game() -> void:
 	in_game = true
+	input_ray_pickable = true
 	visual_helper.set_mouth_monitoring(true)
 	_is_pointer_pressed = false
 	is_balls_dragging = false
@@ -249,7 +369,10 @@ func _in_game() -> void:
 		pouring_into._on_hover(false)
 
 func _out_of_game() -> void:
+	if is_pouring:
+		PourStreamVisual.end_pour_session()
 	in_game = false
+	input_ray_pickable = false
 	visual_helper.set_mouth_monitoring(false)
 	is_pouring = false
 	rotation_degrees.z = 0.0
@@ -264,6 +387,7 @@ func _pouring_game() -> void:
 		return
 	pouring_into.in_game = true
 	in_game = true
+	input_ray_pickable = true
 	GameState.player._perfect_pour(self, pouring_into)
 	$CollisionShape3D.disabled = true
 	await get_tree().create_timer(0.2).timeout
@@ -354,4 +478,4 @@ func _add_liquid(amount: float) -> void:
 	liquid_changed.emit(current_liquid, size)
 
 func _on_liquid_refresh_timeout() -> void:
-	_add_liquid(0.25)
+	_add_liquid(_refill_amount)

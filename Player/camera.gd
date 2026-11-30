@@ -28,8 +28,10 @@ var _saved_marker_return_pos: Vector3 = Vector3.ZERO
 var _saved_marker_return_rot: Vector3 = Vector3.ZERO
 
 const CAMERA_Y_OFFSET: float = 0.3
+const FRONT_CAMERA_Y_OFFSET: float = 0.06
+const FRONT_CAMERA_Z_OFFSET: float = 0.6
 const CAMERA_TILT_OFFSET: float = 5.0
-const BASE_FRONT_CAMERA_ROTATION: Vector3 = Vector3(-16.3, 0.0, 0.0)
+const BASE_FRONT_CAMERA_ROTATION: Vector3 = Vector3(-10.0, 0.0, 0.0)
 const BASE_BACK_CAMERA_ROTATION: Vector3 = Vector3(-12.0, 180.0, 0.0)
 
 var base_camera_rotation: Vector3 = BASE_FRONT_CAMERA_ROTATION + Vector3(CAMERA_TILT_OFFSET, 0.0, 0.0)
@@ -43,7 +45,8 @@ const MAX_TILT_PITCH: float = 2.0
 func _ready() -> void:
 	noise.seed = randi()
 	noise.frequency = 1.0
-	position.y += CAMERA_Y_OFFSET
+	position.y += CAMERA_Y_OFFSET + FRONT_CAMERA_Y_OFFSET
+	position.z += FRONT_CAMERA_Z_OFFSET
 	default_camera_local_pos = position
 	call_deferred("_setup_stool_markers")
 
@@ -64,7 +67,7 @@ func _setup_stool_markers() -> void:
 	if seat1:
 		match_position_counter[3] = seat1.global_position.x - cam_x_offset
 		if player_node:
-			position.z = (seat1.global_position.z + 1.6) - player_node.global_position.z
+			position.z = (seat1.global_position.z + 1.6 + FRONT_CAMERA_Z_OFFSET) - player_node.global_position.z
 			default_camera_local_pos = position
 
 	if player_node and match_position_counter.has(current_position):

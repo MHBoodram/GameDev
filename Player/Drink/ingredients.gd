@@ -10,6 +10,16 @@ static var active_dragging_item: Ingredients = null
 static var current_hovered_target: Ingredients = null
 static var current_hovered_npc: Base_NPC = null
 static var _cached_query: PhysicsRayQueryParameters3D = null
+static var _cup_opaque_rect_cache: Dictionary = {}
+static var _cup_picker_runtime: _CupPickerRuntime = null
+static var _visual_hovered_cup: Node3D = null
+
+static func reset_interaction_state() -> void:
+	active_selected_item = null
+	active_dragging_item = null
+	current_hovered_target = null
+	current_hovered_npc = null
+	_visual_hovered_cup = null
 
 var is_balls_dragging: bool = false:
 	set(value):
@@ -20,6 +30,7 @@ var is_balls_dragging: bool = false:
 			active_dragging_item = null
 
 var is_selected: bool = false
+var is_preview_only: bool = false
 var camera: Camera3D
 @export var counter_origin: Node3D
 @export var area_body: CollisionShape3D
@@ -54,8 +65,555 @@ var _mode_transition_elapsed: float = 0.0
 var _mode_transition_duration: float = 0.35
 var _mode_transition_start_pos: Vector3 = Vector3.ZERO
 
+var _cup_hitbox_min: Vector2 = Vector2.ZERO
+var _cup_hitbox_max: Vector2 = Vector2.ZERO
+var _cup_hitbox_local_center: Vector3 = Vector3.ZERO
+var _cup_inside_base_pos: Vector3 = Vector3.ZERO
+var _cup_inside_base_scale: Vector3 = Vector3.ONE
+var _has_cup_hitbox: bool = false
+
+
+class _CupPickerRuntime extends Node:
+	func _ready() -> void:
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		process_priority = -80
+
+	func _process(_delta: float) -> void:
+		Ingredients._sync_visual_cup_hover(get_viewport())
+
+	func _input(event: InputEvent) -> void:
+		if event is InputEventMouseButton:
+			var mb := event as InputEventMouseButton
+			if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+				Ingredients._handle_visual_cup_click(get_viewport(), mb)
+
+
+static func _ensure_cup_picker_runtime() -> void:
+	if is_instance_valid(_cup_picker_runtime) and _cup_picker_runtime.is_inside_tree():
+		return
+	var tree := Engine.get_main_loop() as SceneTree
+	if not tree or not tree.root:
+		return
+	var host: Node = tree.root.get_node_or_null("GameState")
+	if not is_instance_valid(host):
+		host = tree.root
+	var existing := host.get_node_or_null("CupPickerRuntime")
+	if is_instance_valid(existing) and existing is _CupPickerRuntime:
+		_cup_picker_runtime = existing as _CupPickerRuntime
+		return
+	var runtime := _CupPickerRuntime.new()
+	runtime.name = "CupPickerRuntime"
+	host.add_child(runtime)
+	_cup_picker_runtime = runtime
+
+
+static func _find_fisheye_node(viewport: Viewport) -> CanvasItem:
+	if GameState and is_instance_valid(GameState.gameplay_ui):
+		var fe := GameState.gameplay_ui.get_node_or_null("FishEye") as CanvasItem
+		if is_instance_valid(fe):
+			return fe
+	if is_instance_valid(viewport) and viewport.get_tree() and viewport.get_tree().current_scene:
+		var found := viewport.get_tree().current_scene.find_child("FishEye", true, false) as CanvasItem
+		if is_instance_valid(found):
+			return found
+	return null
+
+
+static func _unwarp_fisheye_screen_pos(viewport: Viewport, screen_pos: Vector2) -> Vector2:
+	if not is_instance_valid(viewport):
+		return screen_pos
+	var vp_size := viewport.get_visible_rect().size
+	if vp_size.x <= 1.0 or vp_size.y <= 1.0:
+		return screen_pos
+	var fe := _find_fisheye_node(viewport)
+	if not is_instance_valid(fe) or not fe.is_visible_in_tree():
+		return screen_pos
+	var mat := fe.material as ShaderMaterial
+	if mat == null:
+		return screen_pos
+	var raw_power: Variant = mat.get_shader_parameter("effect_amount")
+	var power: float = float(raw_power) if raw_power != null else 1.0
+	if is_zero_approx(power):
+		return screen_pos
+
+	var prop := vp_size.x / vp_size.y
+	var p := Vector2(screen_pos.x / vp_size.x, screen_pos.y / vp_size.x)
+	var m := Vector2(0.5, 0.5 / prop)
+	var d := p - m
+	var r := d.length()
+	if r <= 0.000001:
+		return screen_pos
+
+	var uv := p
+	if power > 0.0:
+		var bind := m.length()
+		var denom := tan(bind * power)
+		if absf(denom) <= 0.000001:
+			return screen_pos
+		var rp := clampf(r * power, -1.55, 1.55)
+		uv = m + (d / r) * tan(rp) * bind / denom
+	else:
+		var bind := m.x if prop < 1.0 else m.y
+		var denom := atan(-power * bind * 10.0)
+		if absf(denom) <= 0.000001:
+			return screen_pos
+		uv = m + (d / r) * atan(r * -power * 10.0) * bind / denom
+
+	uv.y *= prop
+	return Vector2(uv.x * vp_size.x, uv.y * vp_size.y)
+
+
+static func compute_sprite_opaque_rect(s: Sprite3D) -> Variant:
+	if not is_instance_valid(s):
+		return null
+	var dims: Rect2 = s.get_item_rect()
+	if dims.size.x <= 0.0 or dims.size.y <= 0.0:
+		return null
+
+	var pad_left: float = 0.0
+	var pad_right: float = 0.0
+	var pad_bottom: float = 0.0
+	var pad_top: float = 0.0
+
+	if s.texture != null and s.hframes == 1 and s.vframes == 1 and not s.region_enabled:
+		var tex_id: int = s.texture.get_rid().get_id()
+		var used_rect := Rect2i()
+		var tex_size := Vector2i.ZERO
+		if _cup_opaque_rect_cache.has(tex_id):
+			var cached: Dictionary = _cup_opaque_rect_cache[tex_id]
+			used_rect = cached["used"]
+			tex_size = cached["size"]
+		else:
+			var img: Image = s.texture.get_image()
+			if img != null and not img.is_empty():
+				if img.is_compressed():
+					img.decompress()
+				tex_size = img.get_size()
+				var w := tex_size.x
+				var h := tex_size.y
+				var min_x := w
+				var max_x := -1
+				var min_y := h
+				var max_y := -1
+				for y in h:
+					for x in w:
+						if img.get_pixel(x, y).a > 0.05:
+							if x < min_x:
+								min_x = x
+							if x > max_x:
+								max_x = x
+							if y < min_y:
+								min_y = y
+							if y > max_y:
+								max_y = y
+				if max_x >= min_x and max_y >= min_y:
+					used_rect = Rect2i(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1)
+				else:
+					used_rect = img.get_used_rect()
+			_cup_opaque_rect_cache[tex_id] = {"used": used_rect, "size": tex_size}
+
+		if used_rect.size.x > 0 and used_rect.size.y > 0 and tex_size.x > 0 and tex_size.y > 0:
+			var sx: float = dims.size.x / float(tex_size.x)
+			var sy: float = dims.size.y / float(tex_size.y)
+			pad_left = float(tex_size.x - used_rect.end.x if s.flip_h else used_rect.position.x) * sx
+			pad_right = float(used_rect.position.x if s.flip_h else tex_size.x - used_rect.end.x) * sx
+			pad_bottom = float(used_rect.position.y if s.flip_v else tex_size.y - used_rect.end.y) * sy
+			pad_top = float(tex_size.y - used_rect.end.y if s.flip_v else used_rect.position.y) * sy
+
+	var ps: float = s.pixel_size
+	var min_lx: float = (dims.position.x + pad_left) * ps
+	var max_lx: float = (dims.end.x - pad_right) * ps
+	var min_ly: float = (dims.position.y + pad_bottom) * ps
+	var max_ly: float = (dims.end.y - pad_top) * ps
+	return Rect2(min_lx, min_ly, maxf(max_lx - min_lx, 0.001), maxf(max_ly - min_ly, 0.001))
+
+
+static func _compute_cup_opaque_rect(s: Sprite3D) -> Variant:
+	return compute_sprite_opaque_rect(s)
+
+
+static func compute_sprite_hitbox_data(visual: Sprite3D, extra_child_name: String = "Outside") -> Dictionary:
+	if not is_instance_valid(visual):
+		return {"has_rect": false}
+
+	var base_pos := visual.position
+	var base_scale := visual.scale
+
+	var combined_min := Vector2(INF, INF)
+	var combined_max := Vector2(-INF, -INF)
+	var has_rect := false
+
+	var in_rect = compute_sprite_opaque_rect(visual)
+	if in_rect is Rect2:
+		var r := in_rect as Rect2
+		combined_min = r.position
+		combined_max = r.end
+		has_rect = true
+
+	var center_z := 0.0
+	if extra_child_name != "":
+		var outside_sp := visual.get_node_or_null(extra_child_name) as Sprite3D
+		var out_rect = compute_sprite_opaque_rect(outside_sp)
+		if out_rect is Rect2:
+			center_z = outside_sp.position.z * 0.5
+			var r_out := out_rect as Rect2
+			var out_xf := outside_sp.transform
+			var corners: Array[Vector3] = [
+				out_xf * Vector3(r_out.position.x, r_out.position.y, 0.0),
+				out_xf * Vector3(r_out.end.x, r_out.position.y, 0.0),
+				out_xf * Vector3(r_out.position.x, r_out.end.y, 0.0),
+				out_xf * Vector3(r_out.end.x, r_out.end.y, 0.0),
+			]
+			for c in corners:
+				if not has_rect:
+					combined_min = Vector2(c.x, c.y)
+					combined_max = Vector2(c.x, c.y)
+					has_rect = true
+				else:
+					combined_min.x = minf(combined_min.x, c.x)
+					combined_min.y = minf(combined_min.y, c.y)
+					combined_max.x = maxf(combined_max.x, c.x)
+					combined_max.y = maxf(combined_max.y, c.y)
+
+	if not has_rect:
+		return {"has_rect": false}
+
+	var min_x := minf(combined_min.x * base_scale.x, combined_max.x * base_scale.x)
+	var max_x := maxf(combined_min.x * base_scale.x, combined_max.x * base_scale.x)
+	var min_y := minf(combined_min.y * base_scale.y, combined_max.y * base_scale.y)
+	var max_y := maxf(combined_min.y * base_scale.y, combined_max.y * base_scale.y)
+
+	return {
+		"has_rect": true,
+		"min": Vector2(min_x, min_y),
+		"max": Vector2(max_x, max_y),
+		"local_center": Vector3((min_x + max_x) * 0.5, (min_y + max_y) * 0.5, center_z * base_scale.z),
+		"base_pos": base_pos,
+		"base_scale": base_scale,
+	}
+
+
+static func apply_hitbox_data_to_collision(area_body: CollisionShape3D, visual: Node3D, hitbox_data: Dictionary, thickness: float = 0.12) -> void:
+	if not is_instance_valid(area_body) or not bool(hitbox_data.get("has_rect", false)):
+		return
+	var h_min: Vector2 = hitbox_data["min"]
+	var h_max: Vector2 = hitbox_data["max"]
+
+	var box := area_body.shape as BoxShape3D
+	if box == null:
+		box = BoxShape3D.new()
+		area_body.shape = box
+	elif not box.has_meta("_unique_cup_hitbox"):
+		box = box.duplicate() as BoxShape3D
+		area_body.shape = box
+	box.set_meta("_unique_cup_hitbox", true)
+	box.size = Vector3(maxf(h_max.x - h_min.x, 0.01), maxf(h_max.y - h_min.y, 0.01), thickness)
+
+	sync_hitbox_transform(area_body, visual, hitbox_data)
+
+
+static func sync_hitbox_transform(area_body: CollisionShape3D, visual: Node3D, hitbox_data: Dictionary) -> void:
+	if not bool(hitbox_data.get("has_rect", false)) or not is_instance_valid(area_body) or not is_instance_valid(visual):
+		return
+	var rot_basis := visual.transform.basis.orthonormalized()
+	var base_pos: Vector3 = hitbox_data["base_pos"]
+	var local_center: Vector3 = hitbox_data["local_center"]
+	area_body.transform = Transform3D(rot_basis, base_pos + rot_basis * local_center)
+
+
+static func test_visual_sprite_hit(owner_node: Node3D, visual: Node3D, hitbox_data: Dictionary, viewport: Viewport, screen_pos: Vector2, cam: Camera3D = null) -> Dictionary:
+	if not bool(hitbox_data.get("has_rect", false)) or not is_instance_valid(owner_node) or not is_instance_valid(visual):
+		return {}
+	if not owner_node.is_inside_tree() or not owner_node.is_visible_in_tree() or not visual.is_inside_tree():
+		return {}
+
+	var active_cam := cam if is_instance_valid(cam) else viewport.get_camera_3d()
+	if not is_instance_valid(active_cam):
+		return {}
+
+	var ray_pos := _unwarp_fisheye_screen_pos(viewport, screen_pos)
+	var from := active_cam.project_ray_origin(ray_pos)
+	var dir := active_cam.project_ray_normal(ray_pos)
+
+	var base_pos: Vector3 = hitbox_data["base_pos"]
+	var local_center: Vector3 = hitbox_data["local_center"]
+	var h_min: Vector2 = hitbox_data["min"]
+	var h_max: Vector2 = hitbox_data["max"]
+
+	var rot_basis := visual.transform.basis.orthonormalized()
+	var plane_point_world := owner_node.global_transform * (base_pos + rot_basis * local_center)
+	var plane_normal_world := (owner_node.global_transform.basis * rot_basis.z).normalized()
+	if plane_normal_world.length_squared() < 0.0001:
+		return {}
+
+	var hit = Plane(plane_normal_world, plane_point_world).intersects_ray(from, dir)
+	if hit == null:
+		return {}
+	var hit_world := hit as Vector3
+	if (hit_world - from).dot(dir) <= 0.0:
+		return {}
+
+	var node_local := owner_node.global_transform.affine_inverse() * hit_world
+	var rel := rot_basis.inverse() * (node_local - base_pos)
+	if (
+		rel.x >= h_min.x
+		and rel.x <= h_max.x
+		and rel.y >= h_min.y
+		and rel.y <= h_max.y
+	):
+		return {
+			"pos": hit_world,
+			"normal": plane_normal_world,
+			"distance": from.distance_to(hit_world),
+			"ray_from": from,
+			"ray_dir": dir,
+		}
+	return {}
+
+
+func uses_visual_2d_hitbox() -> bool:
+	return self is Glasses
+
+
+func _init_cup_2d_hitbox() -> void:
+	if area_body == null:
+		area_body = get_node_or_null("CollisionShape3D") as CollisionShape3D
+	if not is_instance_valid(area_body):
+		return
+
+	var visual: Sprite3D = get("sprite") as Sprite3D
+	if not is_instance_valid(visual):
+		visual = get_node_or_null("Inside") as Sprite3D
+	if not is_instance_valid(visual):
+		visual = get_node_or_null("Sprite3D") as Sprite3D
+	if not is_instance_valid(visual):
+		return
+
+	var hitbox_data := compute_sprite_hitbox_data(visual, "Outside")
+	if not bool(hitbox_data.get("has_rect", false)):
+		_has_cup_hitbox = false
+		return
+
+	_cup_inside_base_pos = hitbox_data["base_pos"]
+	_cup_inside_base_scale = hitbox_data["base_scale"]
+	_cup_hitbox_min = hitbox_data["min"]
+	_cup_hitbox_max = hitbox_data["max"]
+	_cup_hitbox_local_center = hitbox_data["local_center"]
+	_has_cup_hitbox = true
+
+	apply_hitbox_data_to_collision(area_body, visual, hitbox_data, 0.12)
+
+
+func _sync_cup_2d_hitbox_transform() -> void:
+	if not _has_cup_hitbox or not is_instance_valid(area_body):
+		return
+	var visual: Node3D = get("sprite") as Node3D
+	if not is_instance_valid(visual):
+		visual = get_node_or_null("Inside") as Node3D
+	if not is_instance_valid(visual):
+		visual = get_node_or_null("Sprite3D") as Node3D
+	if not is_instance_valid(visual):
+		return
+	var rot_basis := visual.transform.basis.orthonormalized()
+	area_body.transform = Transform3D(rot_basis, _cup_inside_base_pos + rot_basis * _cup_hitbox_local_center)
+
+
+func _get_cup_visual_hit(viewport: Viewport, screen_pos: Vector2) -> Dictionary:
+	if not _has_cup_hitbox or not is_inside_tree() or not is_visible_in_tree() or is_preview_only:
+		return {}
+	if "is_consumed" in self and bool(get("is_consumed")):
+		return {}
+	if "is_being_served" in self and bool(get("is_being_served")):
+		return {}
+	if "is_delivering" in self and bool(get("is_delivering")):
+		return {}
+
+	var visual: Node3D = get("sprite") as Node3D
+	if not is_instance_valid(visual):
+		visual = get_node_or_null("Inside") as Node3D
+	if not is_instance_valid(visual):
+		visual = get_node_or_null("Sprite3D") as Node3D
+	if not is_instance_valid(visual):
+		return {}
+
+	var hitbox_data := {
+		"has_rect": _has_cup_hitbox,
+		"min": _cup_hitbox_min,
+		"max": _cup_hitbox_max,
+		"local_center": _cup_hitbox_local_center,
+		"base_pos": _cup_inside_base_pos,
+		"base_scale": _cup_inside_base_scale,
+	}
+	return test_visual_sprite_hit(self, visual, hitbox_data, viewport, screen_pos, camera)
+
+
+static func _pick_cup_hit_at_screen_pos(viewport: Viewport, screen_pos: Vector2, exclude_rid: RID = RID()) -> Dictionary:
+	if not is_instance_valid(viewport):
+		return {}
+	var tree := viewport.get_tree()
+	if tree == null:
+		return {}
+
+	var candidates: Array[Node] = []
+	for node in tree.get_nodes_in_group("visual_pickable"):
+		candidates.append(node)
+	for node in tree.get_nodes_in_group("glass"):
+		if not candidates.has(node):
+			candidates.append(node)
+
+	var best_hit: Dictionary = {}
+	var best_dist := INF
+	for node in candidates:
+		if not (node is Node3D):
+			continue
+		var target := node as Node3D
+		if not is_instance_valid(target) or not target.is_inside_tree():
+			continue
+		if exclude_rid.is_valid() and target is CollisionObject3D and (target as CollisionObject3D).get_rid() == exclude_rid:
+			continue
+		var hit_data: Dictionary = {}
+		if target is Ingredients:
+			hit_data = (target as Ingredients)._get_cup_visual_hit(viewport, screen_pos)
+		elif target.has_method("_get_visual_hit"):
+			hit_data = target.call("_get_visual_hit", viewport, screen_pos) as Dictionary
+		if hit_data.is_empty():
+			continue
+		var dist := float(hit_data["distance"])
+		if dist < best_dist:
+			best_dist = dist
+			best_hit = hit_data
+			best_hit["cup"] = target
+			best_hit["node"] = target
+	return best_hit
+
+
+static func _has_closer_pickable_blocker(viewport: Viewport, from: Vector3, dir: Vector3, max_dist: float) -> bool:
+	var cam := viewport.get_camera_3d()
+	if not is_instance_valid(cam):
+		return false
+	var space := cam.get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.new()
+	query.collide_with_areas = true
+	query.collide_with_bodies = false
+	query.from = from
+	query.to = from + dir * maxf(max_dist, 0.01)
+	var excluded: Array[RID] = []
+	for _step in 6:
+		query.exclude = excluded
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			return false
+		var col: Object = hit.get("collider")
+		if col is CollisionObject3D and (col is Glasses or (col as Node).is_in_group("visual_pickable")):
+			excluded.append((col as CollisionObject3D).get_rid())
+			continue
+		if col is CollisionObject3D:
+			var co := col as CollisionObject3D
+			if not co.input_ray_pickable:
+				excluded.append(co.get_rid())
+				continue
+			return from.distance_to(hit["position"] as Vector3) < max_dist - 0.005
+		return false
+	return false
+
+
+static func _is_cup_picking_blocked(viewport: Viewport) -> bool:
+	if not is_instance_valid(viewport):
+		return true
+	var tree := viewport.get_tree()
+	if tree == null or tree.paused:
+		return true
+	if GameState:
+		if GameState.is_dialogue_open:
+			return true
+		if is_instance_valid(GameState.pause_menu) and GameState.pause_menu.visible:
+			return true
+		if is_instance_valid(GameState.debug_menu) and GameState.debug_menu.visible:
+			var dbg_box := GameState.debug_menu.get_node_or_null("TextureRect") as Control
+			if is_instance_valid(dbg_box) and dbg_box.get_global_rect().has_point(viewport.get_mouse_position()):
+				return true
+		if GameState.minigame_host and GameState.minigame_host.is_minigame_active:
+			return true
+		if is_instance_valid(GameState.player) and "in_game" in GameState.player and GameState.player.in_game:
+			return true
+		if is_instance_valid(GameState.gameplay_ui):
+			var tc := GameState.gameplay_ui.get_node_or_null("ToolCircle") as Control
+			if is_instance_valid(tc) and tc.visible:
+				return true
+	if ShakerMinigame.active:
+		return true
+	var hovered_ctrl := viewport.gui_get_hovered_control()
+	if is_instance_valid(hovered_ctrl) and hovered_ctrl.is_visible_in_tree():
+		return true
+	return false
+
+
+static func _clear_visual_cup_hover() -> void:
+	if is_instance_valid(_visual_hovered_cup) and _visual_hovered_cup.is_inside_tree():
+		var old_node := _visual_hovered_cup
+		_visual_hovered_cup = null
+		if old_node is Ingredients:
+			var old_ing := old_node as Ingredients
+			old_ing._on_area_3d_mouse_exited()
+			if old_ing == active_dragging_item:
+				old_ing.set_highlight(false)
+		elif old_node.has_method("_on_mouse_exited"):
+			old_node.call("_on_mouse_exited")
+	else:
+		_visual_hovered_cup = null
+
+
+static func _sync_visual_cup_hover(viewport: Viewport) -> void:
+	if not is_instance_valid(viewport):
+		_clear_visual_cup_hover()
+		return
+	var tree := viewport.get_tree()
+	if tree == null or (tree.get_nodes_in_group("visual_pickable").is_empty() and tree.get_nodes_in_group("glass").is_empty()):
+		_clear_visual_cup_hover()
+		return
+	if active_dragging_item != null or _is_cup_picking_blocked(viewport):
+		_clear_visual_cup_hover()
+		return
+
+	var target_node: Node3D = null
+	var hit_data := _pick_cup_hit_at_screen_pos(viewport, viewport.get_mouse_position())
+	if not hit_data.is_empty():
+		if not _has_closer_pickable_blocker(viewport, hit_data["ray_from"] as Vector3, hit_data["ray_dir"] as Vector3, float(hit_data["distance"])):
+			target_node = hit_data["node"] as Node3D
+
+	if target_node != _visual_hovered_cup:
+		_clear_visual_cup_hover()
+		_visual_hovered_cup = target_node
+		if is_instance_valid(_visual_hovered_cup):
+			if _visual_hovered_cup is Ingredients:
+				(_visual_hovered_cup as Ingredients)._on_area_3d_mouse_entered()
+			elif _visual_hovered_cup.has_method("_on_mouse_entered"):
+				_visual_hovered_cup.call("_on_mouse_entered")
+
+
+static func _handle_visual_cup_click(viewport: Viewport, mb: InputEventMouseButton) -> void:
+	if not is_instance_valid(viewport) or active_dragging_item != null or _is_cup_picking_blocked(viewport):
+		return
+	var hit_data := _pick_cup_hit_at_screen_pos(viewport, viewport.get_mouse_position())
+	if hit_data.is_empty():
+		return
+	var target := hit_data["node"] as Node3D
+	if not is_instance_valid(target):
+		return
+	if target is Ingredients and (target as Ingredients)._is_drag_blocked():
+		return
+	if _has_closer_pickable_blocker(viewport, hit_data["ray_from"] as Vector3, hit_data["ray_dir"] as Vector3, float(hit_data["distance"])):
+		return
+	var cam_ref: Camera3D = (target as Ingredients).camera if (target is Ingredients and is_instance_valid((target as Ingredients).camera)) else viewport.get_camera_3d()
+	if target is Ingredients:
+		(target as Ingredients)._on_area_3d_input_event(cam_ref, mb, hit_data["pos"] as Vector3, hit_data["normal"] as Vector3, 0)
+	elif target.has_method("_on_input_event"):
+		target.call("_on_input_event", cam_ref, mb, hit_data["pos"] as Vector3, hit_data["normal"] as Vector3, 0)
+
+
 func _ready() -> void:
-	add_to_group("interactable")
+	if not is_preview_only:
+		add_to_group("interactable")
 	camera = get_viewport().get_camera_3d()
 	if not input_event.is_connected(_on_area_3d_input_event):
 		input_event.connect(_on_area_3d_input_event)
@@ -66,6 +624,12 @@ func _ready() -> void:
 	_cache_visual_nodes()
 	_setup_render_priority()
 	ready()
+	if uses_visual_2d_hitbox():
+		input_ray_pickable = false
+		if not is_preview_only:
+			add_to_group("visual_pickable")
+			_ensure_cup_picker_runtime()
+			_init_cup_2d_hitbox()
 
 func _setup_render_priority() -> void:
 	for node in find_children("*", "VisualInstance3D", true, false):
@@ -95,7 +659,7 @@ func uses_working_area_drag_plane() -> bool:
 	return get_drag_mode() == DragMode.COLLISION
 
 func _is_drag_blocked() -> bool:
-	return in_game
+	return in_game or is_preview_only
 
 func _get_drag_follow_speed() -> float:
 	return follow_speed
@@ -373,6 +937,8 @@ func _process(delta: float) -> void:
 				GameState.player._update_hand("holding")
 
 	if _is_drag_blocked():
+		if _has_cup_hitbox:
+			_sync_cup_2d_hitbox_transform()
 		return
 
 	if is_balls_dragging:
@@ -401,6 +967,9 @@ func _process(delta: float) -> void:
 		_update_drag_hover()
 	elif is_working_area_item() and camera:
 		_face_camera()
+
+	if _has_cup_hitbox:
+		_sync_cup_2d_hitbox_transform()
 
 	if get_drag_mode() == DragMode.COLLISION and not _is_returning_to_counter and not _is_mode_transitioning:
 		if is_working_area_item():
@@ -453,8 +1022,9 @@ static func _get_ray_collider_under_mouse(viewport: Viewport, exclude_rid: RID =
 	if not cam:
 		return null
 	var mouse_pos := viewport.get_mouse_position()
-	var from := cam.project_ray_origin(mouse_pos)
-	var to := from + cam.project_ray_normal(mouse_pos) * 100.0
+	var ray_pos := _unwarp_fisheye_screen_pos(viewport, mouse_pos)
+	var from := cam.project_ray_origin(ray_pos)
+	var to := from + cam.project_ray_normal(ray_pos) * 100.0
 
 	if not _cached_query:
 		_cached_query = PhysicsRayQueryParameters3D.new()
@@ -466,7 +1036,23 @@ static func _get_ray_collider_under_mouse(viewport: Viewport, exclude_rid: RID =
 	_cached_query.exclude = [exclude_rid] if exclude_rid.is_valid() else []
 
 	var result := cam.get_world_3d().direct_space_state.intersect_ray(_cached_query)
-	return result.collider if result else null
+	var phys_collider: Object = result.collider if result else null
+	var phys_dist: float = from.distance_to(result.position as Vector3) if result else INF
+
+	var cup_hit: Dictionary = _pick_cup_hit_at_screen_pos(viewport, mouse_pos, exclude_rid)
+	if not cup_hit.is_empty():
+		var cup: Object = cup_hit["node"]
+		var cup_dist := float(cup_hit["distance"])
+		if (
+			phys_collider == null
+			or phys_collider is Glasses
+			or (phys_collider is Node and (phys_collider as Node).is_in_group("visual_pickable"))
+			or not (phys_collider is CollisionObject3D and (phys_collider as CollisionObject3D).input_ray_pickable)
+			or cup_dist <= phys_dist
+		):
+			return cup
+
+	return phys_collider
 
 static func get_interactable_under_mouse(viewport: Viewport, exclude_rid: RID = RID()) -> Ingredients:
 	var collider: Object = _get_ray_collider_under_mouse(viewport, exclude_rid)
@@ -567,6 +1153,8 @@ func _on_area_3d_input_event(_cam: Node, event: InputEvent, _pos: Vector3, _norm
 				active_selected_item.set_selected(false)
 				active_selected_item = null
 
+		if self is Glasses:
+			set_highlight(false)
 		_on_drag_started()
 		_is_returning_to_counter = false
 		if _drag_return_tween and _drag_return_tween.is_valid():
@@ -611,7 +1199,7 @@ func _on_area_3d_mouse_exited() -> void:
 		current_hovered_target = null
 	if not is_selected:
 		set_highlight(false)
-	if not is_balls_dragging and not active_selected_item and GameState.player:
+	if not is_balls_dragging and not active_selected_item and current_hovered_target == null and GameState.player:
 		GameState.player._update_hand("idle")
 
 func set_selected(selected: bool) -> void:

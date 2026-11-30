@@ -12,6 +12,18 @@ const CLEAN_COLOR: Color = Color(0.55, 0.92, 1.0, 1.0)
 const OUTLINE_COLOR: Color = Color(0.0, 0.0, 0.0, 1.0)
 const SHADOW_COLOR: Color = Color(0.0, 0.0, 0.0, 0.75)
 
+const DEFAULT_HIGHLIGHT_GLOW_COLOR: Color = Color(1.0, 0.96, 0.55, 1.0)
+const GARNISH_HUD_COLORS: Dictionary = {
+	"lemon_whole": Color(1.0, 0.92, 0.25, 1.0),
+	"lemon_half": Color(1.0, 0.92, 0.25, 1.0),
+	"lemon_sliced": Color(1.0, 0.92, 0.25, 1.0),
+	"herb": Color(0.28, 0.9, 0.38, 1.0),
+	"cherry": Color(0.96, 0.22, 0.3, 1.0),
+	"olive": Color(0.6, 0.82, 0.24, 1.0),
+	"ice": Color(0.68, 0.94, 1.0, 1.0),
+	"ice_ball": Color(0.68, 0.94, 1.0, 1.0),
+}
+
 const COMBO_COMPONENT_COLOR: Color = Color(1.0, 0.82, 0.24, 1.0)
 const COMBO_FINAL_COLOR: Color = Color(1.0, 0.62, 0.16, 1.0)
 const COMBO_INITIAL_DELAY: float = 0.0
@@ -69,6 +81,150 @@ static func format_number(value: float, currency_decimals: bool = false) -> Stri
 	if absf(abs_val - tenths) < 0.005:
 		return "%.1f" % tenths
 	return "%.2f" % snappedf(abs_val, 0.01)
+
+static func get_garnish_display_name(garnish_id: String) -> String:
+	var clean_id := GarnishDefinitions.normalize_id(garnish_id)
+	var def := GarnishDefinitions.get_definition(clean_id)
+	var raw_name := str(def.get("display_name", ""))
+	if raw_name != "":
+		return raw_name
+	return clean_id.replace("_", " ").capitalize()
+
+static func get_garnish_hud_color(garnish_id: String) -> Color:
+	var clean_id := GarnishDefinitions.normalize_id(garnish_id)
+	return GARNISH_HUD_COLORS.get(clean_id, Color(0.95, 0.95, 0.95, 1.0)) as Color
+
+static func build_mix_ingredient_entries(
+	mix: DrinkMix,
+	liquids: Array = [],
+	glass_size: float = 1.0,
+	visual_helper: LiquidVisualHelper = null,
+	highlighted_layer_idx: int = -1
+) -> Array[Dictionary]:
+	var helper: LiquidVisualHelper = visual_helper if visual_helper else LiquidVisualHelper.new()
+	var has_tint: bool = helper._visual_override.has("liquid_tint_color")
+	var tint_col: Color = helper._visual_override.get("liquid_tint_color", Color.WHITE)
+	var tint_mix: float = float(helper._visual_override.get("liquid_tint_strength", 0.35))
+
+	var entries: Array[Dictionary] = []
+	var eff_size := maxf(glass_size, 0.001)
+
+	if not liquids.is_empty():
+		var sorted_indices: Array[int] = []
+		for i in liquids.size():
+			var l = liquids[i]
+			if l is Array and l.size() >= 2 and float(l[1]) > 0.0001:
+				sorted_indices.append(i)
+		sorted_indices.sort_custom(func(a: int, b: int) -> bool:
+			var ba := LiquidVisualHelper.get_layer_buoyancy(liquids[a])
+			var bb := LiquidVisualHelper.get_layer_buoyancy(liquids[b])
+			if is_equal_approx(ba, bb):
+				return a < b
+			return ba < bb
+		)
+		for idx_pos in range(sorted_indices.size() - 1, -1, -1):
+			var orig_idx := sorted_indices[idx_pos]
+			var layer = liquids[orig_idx]
+			var amt := float(layer[1])
+			var col: Color = helper.get_layer_color(layer)
+			if has_tint:
+				col = col.lerp(tint_col, tint_mix)
+			var layer_name: String = helper.format_layer_name(layer[0])
+			var pct: float = (amt / eff_size) * 100.0
+			entries.append({
+				"text": layer_name + ": " + str(snappedf(pct, 0.1)) + "%",
+				"color": col,
+				"highlighted": orig_idx == highlighted_layer_idx,
+				"highlight_color": DEFAULT_HIGHLIGHT_GLOW_COLOR,
+			})
+	elif mix != null and not mix.is_empty():
+		var ref_cap := mix.cup_capacity if mix.cup_capacity > 0.001 else eff_size
+		var ing_entries: Array[Dictionary] = []
+		var idx := 0
+		for ing_id in mix.ingredients.keys():
+			var amt := float(mix.ingredients[ing_id])
+			if amt <= 0.001:
+				continue
+			ing_entries.append({
+				"id": str(ing_id),
+				"amt": amt,
+				"buoy": AtomicFluidShaders.get_liquid_buoyancy(str(ing_id)),
+				"orig_idx": idx,
+			})
+			idx += 1
+		ing_entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			var ba := float(a["buoy"])
+			var bb := float(b["buoy"])
+			if is_equal_approx(ba, bb):
+				return int(a["orig_idx"]) > int(b["orig_idx"])
+			return ba > bb
+		)
+		for item in ing_entries:
+			var ing_name := str(item["id"])
+			var amt := float(item["amt"])
+			var col := LiquidVisualHelper.get_liquid_color(ing_name)
+			if has_tint:
+				col = col.lerp(tint_col, tint_mix)
+			var pct: float = (amt / maxf(ref_cap, 0.001)) * 100.0
+			entries.append({
+				"text": ing_name + ": " + str(snappedf(pct, 0.1)) + "%",
+				"color": col,
+				"highlighted": int(item["orig_idx"]) == highlighted_layer_idx,
+				"highlight_color": DEFAULT_HIGHLIGHT_GLOW_COLOR,
+			})
+
+	if mix != null:
+		var garnish_order: Array[String] = []
+		var garnish_counts: Dictionary = {}
+		for raw_g in mix.garnishes:
+			var clean_g := GarnishDefinitions.normalize_id(str(raw_g))
+			if clean_g == "":
+				continue
+			if not garnish_counts.has(clean_g):
+				garnish_counts[clean_g] = 0
+				garnish_order.append(clean_g)
+			garnish_counts[clean_g] = int(garnish_counts[clean_g]) + 1
+
+		for g_id in garnish_order:
+			var count := int(garnish_counts[g_id])
+			var g_col := get_garnish_hud_color(g_id)
+			entries.append({
+				"text": get_garnish_display_name(g_id) + " x" + str(count),
+				"color": g_col,
+				"secondary_color": g_col.lightened(0.35),
+				"highlighted": false,
+			})
+
+		if mix.has_ice:
+			var ice_col := get_garnish_hud_color("ice")
+			entries.append({
+				"text": get_garnish_display_name("ice"),
+				"color": ice_col,
+				"secondary_color": Color.WHITE,
+				"highlighted": false,
+			})
+
+		if mix.overfill_percent > 0.05:
+			entries.append({
+				"text": "Spilled!",
+				"color": DECREASE_COLOR,
+				"secondary_color": DECREASE_COLOR,
+				"highlighted": false,
+			})
+
+	return entries
+
+static func build_cup_ingredient_entries(glass: Node, visual_helper: LiquidVisualHelper = null, highlighted_layer_idx: int = -1) -> Array[Dictionary]:
+	if not is_instance_valid(glass):
+		return []
+	var mix: DrinkMix = glass.get("drink_mix") as DrinkMix if "drink_mix" in glass else null
+	var raw_liquids: Variant = glass.get("liquids") if "liquids" in glass else []
+	var liqs: Array = raw_liquids if raw_liquids is Array else []
+	var cup_size: float = float(glass.get("size")) if "size" in glass else 1.0
+	var helper: LiquidVisualHelper = visual_helper
+	if helper == null and "visual_helper" in glass:
+		helper = glass.get("visual_helper") as LiquidVisualHelper
+	return build_mix_ingredient_entries(mix, liqs, cup_size, helper, highlighted_layer_idx)
 
 func _enter_tree() -> void:
 	current = self
@@ -504,6 +660,24 @@ func _get_world_anchor(target_node: Node3D, world_offset: Vector3, fallback_anch
 		return fallback_anchor
 	return cam.unproject_position(world_pos)
 
+func _get_top_right_hud_bottom() -> float:
+	var parent_node := get_parent()
+	if not is_instance_valid(parent_node):
+		return 0.0
+	var right_node := parent_node.get_node_or_null("Right Container") as Control
+	if is_instance_valid(right_node) and right_node.is_visible_in_tree():
+		return right_node.get_global_rect().end.y
+	return 0.0
+
+func _get_top_left_hud_bottom() -> float:
+	var parent_node := get_parent()
+	if not is_instance_valid(parent_node):
+		return 0.0
+	var left_node := parent_node.get_node_or_null("Left Container") as Control
+	if is_instance_valid(left_node) and left_node.is_visible_in_tree():
+		return left_node.get_global_rect().end.y
+	return 0.0
+
 func _resolve_anchor(cfg: Dictionary, vp_size: Vector2) -> Vector2:
 	if cfg.has("anchor") and cfg["anchor"] is Vector2:
 		return cfg["anchor"] as Vector2
@@ -512,13 +686,18 @@ func _resolve_anchor(cfg: Dictionary, vp_size: Vector2) -> Vector2:
 		return (custom_resolver as Callable).call(vp_size)
 
 	var parent_node := get_parent()
-	var money_node: Control = parent_node.get_node_or_null("Right Container/Money") as Control if parent_node else null
+	var right_node: Control = parent_node.get_node_or_null("Right Container") as Control if parent_node else null
+	var money_node: Control = right_node.find_child("Money", true, false) as Control if is_instance_valid(right_node) else null
 	var right_x: float = vp_size.x - 245.0
 	var base_y: float = float(cfg.get("fallback_y", 120.0))
+	if is_instance_valid(right_node) and right_node.is_visible_in_tree():
+		right_x = minf(right_x, right_node.get_global_rect().position.x - 18.0)
 	if is_instance_valid(money_node) and money_node.is_visible_in_tree():
 		var money_rect: Rect2 = money_node.get_global_rect()
 		right_x = minf(right_x, money_rect.position.x - 18.0)
 		base_y = money_rect.end.y + float(cfg.get("y_offset_below_money", 10.0))
+	elif is_instance_valid(right_node) and right_node.is_visible_in_tree():
+		base_y = right_node.get_global_rect().position.y + 40.0 + float(cfg.get("y_offset_below_money", 10.0))
 	return Vector2(right_x, base_y)
 
 func _resolve_stacked_y(stack_group: String, desired_y: float, label_height: float, vp_size: Vector2) -> float:
@@ -550,12 +729,14 @@ func _track_floating_label(stack_group: String, label: Label) -> void:
 	_active_floating_groups[stack_group] = alive
 
 func _ensure_pouring_group() -> void:
+	var hud_bottom := _get_top_right_hud_bottom()
+	var top_y := (hud_bottom + 10.0) if hud_bottom > 0.0 else 200.0
 	get_or_create_status_group("pouring", {
 		"anchor_preset": Control.PRESET_TOP_RIGHT,
 		"offset_left": -261.0,
-		"offset_top": 285.0,
-		"offset_right": -15.0,
-		"offset_bottom": 325.0,
+		"offset_top": top_y,
+		"offset_right": -16.0,
+		"offset_bottom": top_y + 40.0,
 		"grow_horizontal": Control.GROW_DIRECTION_BEGIN
 	})
 
@@ -571,9 +752,9 @@ func get_or_create_status_group(group_id: String, layout: Dictionary = {}) -> VB
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.set_anchors_and_offsets_preset(int(layout.get("anchor_preset", Control.PRESET_TOP_RIGHT)))
 	box.offset_left = float(layout.get("offset_left", -261.0))
-	box.offset_top = float(layout.get("offset_top", 285.0))
-	box.offset_right = float(layout.get("offset_right", -15.0))
-	box.offset_bottom = float(layout.get("offset_bottom", 325.0))
+	box.offset_top = float(layout.get("offset_top", 200.0))
+	box.offset_right = float(layout.get("offset_right", -16.0))
+	box.offset_bottom = float(layout.get("offset_bottom", 240.0))
 	box.grow_horizontal = int(layout.get("grow_horizontal", Control.GROW_DIRECTION_BEGIN))
 	box.modulate.a = 0.0
 	box.visible = false
@@ -596,6 +777,11 @@ func update_status_group(group_id: String, entries: Array[Dictionary], owner_obj
 		return
 
 	var box := get_or_create_status_group(group_id, layout)
+	if group_id == "pouring":
+		var hud_bottom := _get_top_right_hud_bottom()
+		var target_top := (hud_bottom + 10.0) if hud_bottom > 0.0 else 200.0
+		box.offset_top = target_top
+		box.offset_bottom = target_top + 40.0
 	var group: Dictionary = _status_groups[group_id]
 	var fade_tween: Tween = group.get("fade_tween", null) as Tween
 	if fade_tween and fade_tween.is_valid():
@@ -635,6 +821,14 @@ func update_status_group(group_id: String, entries: Array[Dictionary], owner_obj
 				var shader_mat := lbl.material as ShaderMaterial
 				shader_mat.set_shader_parameter("base_color", entry_color)
 				shader_mat.set_shader_parameter("secondary_color", entry.get("secondary_color", Color(0.5, 0.9, 1.0, 1.0)))
+			var is_hl: bool = bool(entry.get("highlighted", false))
+			var hl_col: Color = entry.get("highlight_color", DEFAULT_HIGHLIGHT_GLOW_COLOR)
+			if lbl.has_method("set_highlighted"):
+				lbl.set_highlighted(is_hl, hl_col)
+			elif lbl.material is ShaderMaterial:
+				var shader_mat := lbl.material as ShaderMaterial
+				shader_mat.set_shader_parameter("highlight_amount", 1.0 if is_hl else 0.0)
+				shader_mat.set_shader_parameter("highlight_glow_color", hl_col)
 		else:
 			lbl.add_theme_color_override("font_color", entry_color)
 			TextIcons.apply_to_control(lbl)
@@ -690,38 +884,30 @@ func hide_status_group(group_id: String, owner_obj: Object = null, immediate: bo
 			box.visible = false
 	)
 
-func update_pouring_indicator(glass: Node, liquids: Array, glass_size: float, visual_helper: LiquidVisualHelper = null) -> void:
-	if liquids.is_empty():
+func get_status_group_owner(group_id: String) -> Variant:
+	if not _status_groups.has(group_id):
+		return null
+	return _status_groups[group_id].get("owner", null)
+
+func show_cup_ingredients(glass: Node, highlighted_layer_idx: int = -1, visual_helper: LiquidVisualHelper = null) -> void:
+	if not is_instance_valid(glass):
+		return
+	var entries := build_cup_ingredient_entries(glass, visual_helper, highlighted_layer_idx)
+	if entries.is_empty():
+		hide_cup_ingredients(glass, true)
+		return
+	update_status_group("pouring", entries, glass, true)
+
+func hide_cup_ingredients(glass: Node = null, immediate: bool = false, fade_duration: float = 0.35) -> void:
+	hide_status_group("pouring", glass, immediate, fade_duration)
+
+func update_pouring_indicator(glass: Node, liquids: Array, glass_size: float, visual_helper: LiquidVisualHelper = null, highlighted_layer_idx: int = -1) -> void:
+	var mix: DrinkMix = glass.get("drink_mix") as DrinkMix if (is_instance_valid(glass) and "drink_mix" in glass) else null
+	var helper: LiquidVisualHelper = visual_helper if visual_helper else _fallback_visual_helper
+	var entries := build_mix_ingredient_entries(mix, liquids, glass_size, helper, highlighted_layer_idx)
+	if entries.is_empty():
 		hide_pouring_indicator(glass, true)
 		return
-
-	var helper: LiquidVisualHelper = visual_helper if visual_helper else _fallback_visual_helper
-	var has_tint: bool = helper._visual_override.has("liquid_tint_color")
-	var tint_col: Color = helper._visual_override.get("liquid_tint_color", Color.WHITE)
-	var tint_mix: float = float(helper._visual_override.get("liquid_tint_strength", 0.35))
-
-	var entries: Array[Dictionary] = []
-	for layer in liquids:
-		if not (layer is Array) or layer.size() < 2:
-			continue
-		var col: Color = helper.get_layer_color(layer)
-		if has_tint:
-			col = col.lerp(tint_col, tint_mix)
-		var layer_name: String = helper.format_layer_name(layer[0])
-		var pct: float = (float(layer[1]) / maxf(glass_size, 0.001)) * 100.0
-		entries.append({
-			"text": layer_name + ": " + str(snappedf(pct, 0.1)) + "%",
-			"color": col
-		})
-
-	var dm: Variant = glass.get("drink_mix") if is_instance_valid(glass) else null
-	if dm is DrinkMix and (dm as DrinkMix).overfill_percent > 0.05:
-		entries.append({
-			"text": "Spilled!",
-			"color": DECREASE_COLOR,
-			"secondary_color": DECREASE_COLOR
-		})
-
 	update_status_group("pouring", entries, glass, true)
 
 func hide_pouring_indicator(glass: Node = null, immediate: bool = false) -> void:
@@ -730,14 +916,16 @@ func hide_pouring_indicator(glass: Node = null, immediate: bool = false) -> void
 func _ensure_serve_combo_ui() -> void:
 	if is_instance_valid(_serve_combo_box):
 		return
+	var hud_bottom := _get_top_left_hud_bottom()
+	var top_y := (hud_bottom + 10.0) if hud_bottom > 0.0 else 20.0
 	_serve_combo_box = VBoxContainer.new()
 	_serve_combo_box.name = "ServeComboIndicator"
 	_serve_combo_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_serve_combo_box.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	_serve_combo_box.offset_left = 27.0
-	_serve_combo_box.offset_top = 210.0
-	_serve_combo_box.offset_right = 240.0
-	_serve_combo_box.offset_bottom = 265.0
+	_serve_combo_box.offset_left = 18.0
+	_serve_combo_box.offset_top = top_y
+	_serve_combo_box.offset_right = 260.0
+	_serve_combo_box.offset_bottom = top_y + 55.0
 	_serve_combo_box.grow_horizontal = Control.GROW_DIRECTION_END
 	_serve_combo_box.modulate.a = 0.0
 	_serve_combo_box.visible = false
@@ -767,12 +955,16 @@ func _ensure_serve_combo_ui() -> void:
 	_serve_combo_box.add_child(_serve_combo_bar)
 	_set_mouse_ignore_recursive(_serve_combo_box)
 
-func update_serve_combo_indicator(streak: int, grace_left: float, grace_max: float, current_bonus: float, next_step_bonus: float) -> void:
+func update_serve_combo_indicator(streak: int, grace_left: float, grace_max: float, current_bonus: float, _next_step_bonus: float) -> void:
 	if not is_inside_tree() or streak <= 0 or grace_left <= 0.0:
 		hide_serve_combo_indicator(true)
 		return
 
 	_ensure_serve_combo_ui()
+	var hud_bottom := _get_top_left_hud_bottom()
+	var target_top := (hud_bottom + 10.0) if hud_bottom > 0.0 else 20.0
+	_serve_combo_box.offset_top = target_top
+	_serve_combo_box.offset_bottom = target_top + 55.0
 
 	if _serve_combo_fade_tween and _serve_combo_fade_tween.is_valid():
 		_serve_combo_fade_tween.kill()

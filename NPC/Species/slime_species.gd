@@ -1,8 +1,11 @@
 class_name SlimeSpecies
 extends SpeciesBase
 
-const LIKED_DRINKS: Dictionary = {}
+const LIKED_DRINKS: Dictionary = {
+	"the_king_slime": 30,
+}
 const REQUIRED_INGREDIENTS: Array[String] = []
+const REQUIRED_DRINKS: Array[String] = []
 
 const SPLIT_SCALE_MULTIPLIER := 0.75
 const SATISFACTORY_BONUS_MULTIPLIER := 1.0
@@ -175,3 +178,5 @@ func _keep_patience_readable(target_npc: Sprite3D, target_mult: float) -> void:
 		var effective_x: float = b_scale.x * target_mult
 		var inv_factor: float = minf(2.2, 0.5 / maxf(effective_x, 0.01))
 		patience_sprite.scale = Vector3.ONE * inv_factor
+	if target_npc.has_method("_update_patience_transform"):
+		target_npc._update_patience_transform()

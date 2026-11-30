@@ -16,8 +16,8 @@ var _pour_tween: Tween = null
 var tool_controller: ToolController = ToolController.new()
 
 var in_game_drinks: Dictionary = {
-	"Drink": {"Node": Node3D, "position": Vector3.ZERO},
-	"Glass": {"Node": Node3D, "position": Vector3.ZERO}
+	"Drink": {"Node": null, "position": Vector3.ZERO},
+	"Glass": {"Node": null, "position": Vector3.ZERO}
 }
 
 @export var counter_min_x: float = -1.0
@@ -33,6 +33,7 @@ var cup_offsets := {
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	ToolController.align_hand_hotspot(hand_sprite)
 	_update_hand("idle")
 
 func _process(_delta: float) -> void:
@@ -58,6 +59,29 @@ func _update_hand(change: String) -> void:
 	var anim_player: AnimationPlayer = $GameplayUi/Hand/AnimationPlayer
 	tool_controller.update_hand_visual(anim_player, change)
 
+func _can_use_tool_shortcut() -> bool:
+	if in_game or get_tree().paused or SettingState.waiting_keybind:
+		return false
+	if GameState.is_dialogue_open or ShakerMinigame.active:
+		return false
+	if GameState.minigame_host and GameState.minigame_host.is_minigame_active:
+		return false
+	if Ingredients.active_dragging_item != null or PourStreamVisual.is_pour_session_active():
+		return false
+	var focus_owner := get_viewport().gui_get_focus_owner()
+	if focus_owner is LineEdit or focus_owner is TextEdit:
+		return false
+	return true
+
+func _select_tool(tool_id: String) -> void:
+	if not _can_use_tool_shortcut():
+		return
+	if PlayerStats.is_tool_unlocked(tool_id):
+		_change_tool(tool_id)
+		var tool_circle := gameplay_ui.get_node_or_null("ToolCircle") as Control if gameplay_ui else null
+		if is_instance_valid(tool_circle) and tool_circle.visible:
+			tool_circle.hide()
+
 func handle_counter_edge_action() -> bool:
 	return tool_controller.handle_counter_edge_click(self, GameState.main_node)
 
@@ -73,7 +97,7 @@ func _try_world_tool_click() -> bool:
 	if Ingredients.active_dragging_item != null or Ingredients.active_selected_item != null:
 		return false
 	var collider: Object = Ingredients._get_ray_collider_under_mouse(get_viewport())
-	if collider is CollisionObject3D and (collider as CollisionObject3D).input_ray_pickable:
+	if collider is Glasses or (collider is CollisionObject3D and ((collider as CollisionObject3D).is_in_group("visual_pickable") or (collider as CollisionObject3D).input_ray_pickable)):
 		return false
 	return tool_controller.handle_world_click(self)
 
@@ -85,6 +109,8 @@ func get_mouse_world_position(cam: Camera3D, plane_y: float) -> Vector3:
 	return hit if hit != null else global_position
 
 func _unhandled_input(event: InputEvent) -> void:
+	if in_game:
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.is_action_pressed("Up") or event.is_action_pressed("Down"):
 			if gameplay_ui and gameplay_ui.has_method("bendover"):
@@ -95,22 +121,26 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.is_action_pressed("Right"):
 			if gameplay_ui and not gameplay_ui.down and gameplay_ui.has_method("moving_around"):
 				gameplay_ui.moving_around(true)
-		elif event.keycode == KEY_SPACE or event.physical_keycode == KEY_SPACE:
+		elif InputMap.has_action("InteractCustomer") and event.is_action_pressed("InteractCustomer"):
 			_handle_dialogue_input()
-		elif event.keycode == KEY_QUOTELEFT or event.physical_keycode == KEY_QUOTELEFT or event.keycode == KEY_ASCIITILDE:
-			if GameState.main_node and GameState.main_node.has_method("toggle_debug_menu"):
-				GameState.main_node.toggle_debug_menu()
+			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if _try_world_tool_click():
 				get_viewport().set_input_as_handled()
 				return
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			if PourStreamVisual.is_pour_session_active() or GameState.is_dialogue_open or ShakerMinigame.active or (GameState.minigame_host and GameState.minigame_host.is_minigame_active):
+				return
 			if gameplay_ui and gameplay_ui.has_method("bendover"):
 				gameplay_ui.bendover()
 
 func _handle_dialogue_input() -> void:
-	if GameState.is_dialogue_open or (gameplay_ui and gameplay_ui.down) or not GameState.seat_manager:
+	if GameState.is_dialogue_open or ShakerMinigame.active or (gameplay_ui and gameplay_ui.down) or not GameState.seat_manager:
+		return
+	if GameState.minigame_host and GameState.minigame_host.is_minigame_active:
+		return
+	if Ingredients.active_dragging_item != null:
 		return
 	var seat_num: int = 4 - gameplay_ui.current_position
 	var npc = GameState.seat_manager.get_customer_at_seat(seat_num)
@@ -120,8 +150,16 @@ func _handle_dialogue_input() -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.is_pressed() and event.button_index == MOUSE_BUTTON_RIGHT:
 		summoning = false
-		if in_game:
+		if in_game and not (GameState.minigame_host and GameState.minigame_host.is_minigame_active):
 			_out_of_game()
+			get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo:
+		if _can_use_tool_shortcut():
+			for tool_action in ["Hand", "Knife", "Mag", "Fishing_Rod"]:
+				if InputMap.has_action(tool_action) and event.is_action_pressed(tool_action):
+					_select_tool(tool_action)
+					get_viewport().set_input_as_handled()
+					return
 
 func _spawn_and_begin_drag(scene: PackedScene, cup_name: String, spawn_world_pos: Variant = null) -> void:
 	var new_instance = scene.instantiate()
@@ -150,28 +188,43 @@ func _spawn_and_begin_drag(scene: PackedScene, cup_name: String, spawn_world_pos
 	if new_instance.has_method("start_drag_from_spawn"):
 		new_instance.start_drag_from_spawn(get_viewport().get_mouse_position(), spawn_world_pos is Vector3)
 
-# locks bottle and cup in front of camera marks to run pour minigame
-func _perfect_pour(drink: Drinks, glass: Glasses) -> void:
+# Shared cup focus helper used by both pouring and magnifying-glass inspection
+func _enter_cup_focus(glass: Glasses, drink: Drinks = null, inspect_mode: bool = false) -> void:
+	if not is_instance_valid(glass):
+		return
 	if _pour_tween and _pour_tween.is_valid():
 		_pour_tween.kill()
 	if gameplay_ui:
 		gameplay_ui._in_down_minigame()
 	in_game = true
-	in_game_drinks["Drink"]["Node"] = drink
-	in_game_drinks["Drink"]["position"] = drink.global_position
-	in_game_drinks["Drink"]["position"].x = drink.global_position.x + 0.5
-	in_game_drinks["Glass"]["Node"] = glass
 
+	if is_instance_valid(drink):
+		in_game_drinks["Drink"]["Node"] = drink
+		in_game_drinks["Drink"]["position"] = drink.global_position
+		in_game_drinks["Drink"]["position"].x = drink.global_position.x + 0.5
+		drink._in_game()
+	else:
+		in_game_drinks["Drink"]["Node"] = null
+
+	in_game_drinks["Glass"]["Node"] = glass
 	var glass_home_pos: Vector3 = glass.global_position
 	if glass.has_method("_get_saved_counter_position"):
 		glass_home_pos = glass._get_saved_counter_position(glass._last_counter_position)
 	in_game_drinks["Glass"]["position"] = glass_home_pos
-	drink._in_game()
 	glass._in_game()
+	glass.set_fill_guides_visible(true)
+	if inspect_mode:
+		glass.enter_inspection_mode()
+
+	var glass_target_pos: Vector3 = $Camera3D/glass_mark.global_position
+	if inspect_mode and camera_rig:
+		var gm_local: Vector3 = $Camera3D/glass_mark.position
+		glass_target_pos = camera_rig.to_global(Vector3(0.0, gm_local.y, gm_local.z * 0.85))
 
 	_pour_tween = get_tree().create_tween().set_parallel(true)
-	_pour_tween.tween_property(drink, "global_position", $Camera3D/drink_mark.global_position, 0.5)
-	_pour_tween.tween_property(glass, "global_position", $Camera3D/glass_mark.global_position, 0.5)
+	if is_instance_valid(drink):
+		_pour_tween.tween_property(drink, "global_position", $Camera3D/drink_mark.global_position, 0.5)
+	_pour_tween.tween_property(glass, "global_position", glass_target_pos, 0.5)
 	_pour_tween.tween_property(glass, "rotation_degrees:y", 0, 0.5)
 
 	await _pour_tween.finished
@@ -181,7 +234,17 @@ func _perfect_pour(drink: Drinks, glass: Glasses) -> void:
 	if in_game and is_instance_valid(drink):
 		drink.look_at($Camera3D.global_position)
 
-# returns bottle to shelf and cup to counter when canceling or finishing pour
+# locks bottle and cup in front of camera marks to run pour minigame
+func _perfect_pour(drink: Drinks, glass: Glasses) -> void:
+	await _enter_cup_focus(glass, drink, false)
+
+# brings cup in front of camera for magnifying glass inspection
+func inspect_cup(glass: Glasses) -> void:
+	if in_game or not is_instance_valid(glass):
+		return
+	await _enter_cup_focus(glass, null, true)
+
+# returns bottle to shelf and cup to counter when canceling or finishing pour/inspection
 func _out_of_game() -> void:
 	if not in_game:
 		return
@@ -190,6 +253,13 @@ func _out_of_game() -> void:
 		_pour_tween.kill()
 	var drink = in_game_drinks["Drink"]["Node"]
 	var glass = in_game_drinks["Glass"]["Node"]
+	in_game_drinks["Drink"]["Node"] = null
+	in_game_drinks["Glass"]["Node"] = null
+
+	if is_instance_valid(glass) and glass is Glasses:
+		(glass as Glasses).set_fill_guides_visible(false)
+		if (glass as Glasses).is_inspecting:
+			(glass as Glasses).exit_inspection_mode()
 
 	_pour_tween = get_tree().create_tween().set_parallel(true)
 	if is_instance_valid(drink):

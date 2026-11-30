@@ -16,14 +16,28 @@ const FONT_PATH := "res://Assets/Font/fs-a-pixel-away.otf"
 @export var key_b: Key = KEY_E
 
 @export_group("Difficulty")
-@export_range(0.01, 0.5, 0.01) var pump_amount: float = 0.05 # How much of the bar's gonna fill up per press
-@export_range(0.0, 2.0, 0.01) var deflate_rate: float = 0.28 # How much the shaker bar's gonna drain per second
 @export_range(0.0, 1.0, 0.01) var goal_center: float = 0.5 # setting where the goal zone is gonna be centered 0 -> 1 is bottom -> top
-@export_range(0.05, 0.6, 0.01) var goal_size: float = 0.20 # setting the size of the goal zone as a fraction of the bar
-@export_range(0.5, 15.0, 0.1) var hold_time: float = 3.0 # Seconds the icon has to stay in teh goal zone to clear
-@export_range(0.0, 2.0, 0.05) var drain_multi: float = 0.5 # How fast progress drains outside the goal zone, relative to how fast it normally fills
-@export_range(0.0, 60.0, 0.5) var time_limit: float = 20.0 # Seconds before the attempt is a fail BTW 0 = no time limit
 @export_range(0.0, 1.0, 0.01) var start_fill: float = 0.05 # Where the bar is gonna start (from 0,1)
+
+@export_group("Night Difficulty Scaling")
+@export_range(0.01, 0.5, 0.005) var easiest_pump_amount: float = 0.05 # How much of the bar's gonna fill up per press on Night 1
+@export_range(0.01, 0.5, 0.005) var hardest_pump_amount: float = 0.045
+@export_range(0.05, 5.0, 0.05) var pump_difficulty_factor: float = 1.0
+@export_range(0.0, 2.0, 0.01) var easiest_deflate_rate: float = 0.28 # How much the shaker bar's gonna drain per second on Night 1
+@export_range(0.0, 2.0, 0.01) var hardest_deflate_rate: float = 0.36
+@export_range(0.05, 5.0, 0.05) var deflate_difficulty_factor: float = 1.0
+@export_range(0.05, 0.6, 0.01) var easiest_goal_size: float = 0.20 # Goal zone fraction on Night 1
+@export_range(0.05, 0.6, 0.01) var hardest_goal_size: float = 0.12
+@export_range(0.05, 5.0, 0.05) var goal_size_difficulty_factor: float = 1.0
+@export_range(0.5, 15.0, 0.1) var easiest_hold_time: float = 3.0 # Seconds inside goal zone on Night 1
+@export_range(0.5, 15.0, 0.1) var hardest_hold_time: float = 4.0
+@export_range(0.05, 5.0, 0.05) var hold_time_difficulty_factor: float = 1.0
+@export_range(0.0, 2.0, 0.05) var easiest_drain_multi: float = 0.5 # Drain multiplier outside goal zone on Night 1
+@export_range(0.0, 2.0, 0.05) var hardest_drain_multi: float = 0.85
+@export_range(0.05, 5.0, 0.05) var drain_difficulty_factor: float = 1.0
+@export_range(0.0, 60.0, 0.5) var easiest_time_limit: float = 12.0 # Seconds on Night 1 (0 = no time limit if hardest is also 0)
+@export_range(0.0, 60.0, 0.5) var hardest_time_limit: float = 7.0 # Seconds on max_nights
+@export_range(0.05, 5.0, 0.05) var timer_difficulty_factor: float = 1.0
 
 @export_group("Look")
 @export var bar_size: Vector2 = Vector2(64, 380)
@@ -39,6 +53,12 @@ var _progress: float = 0.0
 var _elapsed: float = 0.0
 var _done: bool = false
 
+var _active_pump_amount: float = 0.05
+var _active_deflate_rate: float = 0.28
+var _active_goal_size: float = 0.20
+var _active_hold_time: float = 3.0
+var _active_drain_multi: float = 0.5
+
 var _expected_idx: int = -1
 var _caps: Array[Control] = []
 var _cap_pop: Array[float] = [0.0, 0.0]
@@ -52,10 +72,19 @@ var _icon: Control
 var _progress_fill: ColorRect
 var _hint: Label
 var _result: Label
+var _timer: MinigameTimer
+
+func _apply_night_difficulty() -> void:
+	_active_pump_amount = maxf(0.005, MinigameTimer.get_scaled_value(easiest_pump_amount, hardest_pump_amount, pump_difficulty_factor))
+	_active_deflate_rate = maxf(0.0, MinigameTimer.get_scaled_value(easiest_deflate_rate, hardest_deflate_rate, deflate_difficulty_factor))
+	_active_goal_size = clampf(MinigameTimer.get_scaled_value(easiest_goal_size, hardest_goal_size, goal_size_difficulty_factor), 0.03, 0.9)
+	_active_hold_time = maxf(0.2, MinigameTimer.get_scaled_value(easiest_hold_time, hardest_hold_time, hold_time_difficulty_factor))
+	_active_drain_multi = maxf(0.0, MinigameTimer.get_scaled_value(easiest_drain_multi, hardest_drain_multi, drain_difficulty_factor))
 
 func _ready() -> void:
 	layer = 50
 	active = true
+	_apply_night_difficulty()
 	_fill = start_fill
 	_target_fill = start_fill
 	_build_ui()
@@ -100,8 +129,8 @@ func _build_ui() -> void:
 	_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(_track)
 
-	var goal_top := _fill_to_y(clampf(goal_center + goal_size * 0.5, 0.0, 1.0))
-	var goal_bottom := _fill_to_y(clampf(goal_center - goal_size * 0.5, 0.0, 1.0))
+	var goal_top := _fill_to_y(clampf(goal_center + _active_goal_size * 0.5, 0.0, 1.0))
+	var goal_bottom := _fill_to_y(clampf(goal_center - _active_goal_size * 0.5, 0.0, 1.0))
 	_goal = ColorRect.new()
 	_goal.color = Color(0.3, 0.85, 0.35, 0.55)
 	_goal.position = Vector2(0.0, goal_top)
@@ -178,6 +207,11 @@ func _build_ui() -> void:
 	_result.size = Vector2(screen.x, 80.0)
 	_ui.add_child(_result)
 
+	_timer = MinigameTimer.new()
+	_ui.add_child(_timer)
+	_timer.timed_out.connect(_on_timer_timed_out)
+	_timer.start_scaled(easiest_time_limit, hardest_time_limit, timer_difficulty_factor)
+
 func _make_label(text: String, font_size: int, font: Font) -> Label:
 	var label := Label.new()
 	label.text = text
@@ -227,21 +261,23 @@ func _process(delta: float) -> void:
 	_elapsed += delta
 
 	# bar drains gradually and eases toward target fill
-	_target_fill = maxf(0.0, _target_fill - deflate_rate * delta)
+	_target_fill = maxf(0.0, _target_fill - _active_deflate_rate * delta)
 	_fill = lerpf(_fill, _target_fill, 1.0 - exp(-18.0 * delta))
 
-	var in_zone := absf(_fill - goal_center) <= goal_size * 0.5
+	var in_zone := absf(_fill - goal_center) <= _active_goal_size * 0.5
 	if in_zone:
-		_progress += delta / hold_time
+		_progress += delta / _active_hold_time
 	else:
-		_progress -= delta / hold_time * drain_multi
+		_progress -= delta / _active_hold_time * _active_drain_multi
 	_progress = clampf(_progress, 0.0, 1.0)
 
 	_refresh(in_zone)
 
 	if _progress >= 1.0:
 		_finish(true, "MIXED!", Color(0.4, 1.0, 0.5))
-	elif time_limit > 0.0 and _elapsed >= time_limit:
+
+func _on_timer_timed_out() -> void:
+	if not _done:
 		_finish(false, "TOO SLOW", Color(1.0, 0.4, 0.4))
 
 func _refresh(in_zone: bool) -> void:
@@ -260,8 +296,6 @@ func _refresh(in_zone: bool) -> void:
 		_cap_pop[i] = maxf(0.0, _cap_pop[i] - 5.0 * get_process_delta_time())
 
 	var text := "Alternate %s and %s" % [OS.get_keycode_string(key_a), OS.get_keycode_string(key_b)]
-	if time_limit > 0.0:
-		text += "   %ds" % ceili(maxf(time_limit - _elapsed, 0.0))
 	_hint.text = text + "\nRight-click to cancel"
 
 func _input(event: InputEvent) -> void:
@@ -301,7 +335,7 @@ func _try_pump(idx: int) -> void:
 	_pump()
 
 func _pump() -> void:
-	_target_fill = minf(1.0, _target_fill + pump_amount)
+	_target_fill = minf(1.0, _target_fill + _active_pump_amount)
 	pumped.emit()
 	var tween := create_tween()
 	_icon.scale = Vector2(1.3, 1.3)
@@ -312,6 +346,8 @@ func _finish(success: bool, message: String = "", color: Color = Color.WHITE) ->
 		return
 	_done = true
 	active = false
+	if is_instance_valid(_timer):
+		_timer.stop()
 	_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_result.text = message
 	_result.add_theme_color_override("font_color", color)

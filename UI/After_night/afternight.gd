@@ -9,6 +9,16 @@ enum ShopPhase {
 	FINISHING
 }
 
+const BASE_SHOP_SLOTS := 4
+const SLOTS_PER_UPGRADE := 2
+const MAX_SHOP_SLOTS := 8
+const REROLL_UPGRADE_ID := "Reroll"
+const SUMMARY_FF_SCOPE := "afternight_summary"
+const SHOP_FF_SCOPE := "afternight_shop"
+
+@export var summary_fast_forward_duration: float = FastForward.DEFAULT_DURATION
+@export var shop_fast_forward_duration: float = FastForward.DEFAULT_DURATION
+
 @onready var choices = preload("res://UI/After_night/ChoiceButton.tscn")
 
 @onready var player: Node3D = $Player
@@ -24,6 +34,8 @@ var upgrade_time : bool = false
 var _is_advancing_shop : bool = false
 var _is_finishing_night : bool = false
 var _pending_choices : Array = []
+var _used_shop_slots : int = 0
+var _is_expanding_slots : bool = false
 var upgrades
 
 
@@ -42,10 +54,21 @@ func _ready() -> void:
 	else:
 		shopkeeper.speaking_title = "Comingback"
 
+func _exit_tree() -> void:
+	FastForward.end_scope(SUMMARY_FF_SCOPE)
+	FastForward.end_scope(SHOP_FF_SCOPE)
+
 func _check_money() -> void:
+	FastForward.begin_scope(SUMMARY_FF_SCOPE, {
+		"duration": summary_fast_forward_duration,
+		"allow_when_dialogue_open": true,
+		"priority": 50,
+	})
 	#$Player/Secondary.current = true
 	$AnimationPlayer.play("check_money")
+	FastForward.track_animation($AnimationPlayer, SUMMARY_FF_SCOPE)
 	await $Viewport/SubViewport/AfterNightMenu._display_recipt()
+	FastForward.end_scope(SUMMARY_FF_SCOPE)
 	#$Player/Secondary.current = true
 	#$Player/Camera3D.current = false
 	
@@ -58,18 +81,26 @@ func _close_light_bar():
 	await $new_bar._close_light()
 
 func _setup_shop_scene() -> void:
+	FastForward.begin_scope(SHOP_FF_SCOPE, {
+		"duration": shop_fast_forward_duration,
+		"allow_when_dialogue_open": false,
+		"priority": 40,
+	})
 	$CanvasLayer.show()
 	$AnimationPlayer.play_backwards("check_money")
+	FastForward.track_animation($AnimationPlayer, SHOP_FF_SCOPE)
 	await _close_light_bar()
 	if is_instance_valid($AfternightNpc):
 		$AfternightNpc.queue_free()
-	await get_tree().create_timer(2).timeout
+	await FastForward.wait(2.0, self, SHOP_FF_SCOPE)
 	if not is_inside_tree():
+		FastForward.end_scope(SHOP_FF_SCOPE)
 		return
 	$ShopKeeper.show()
 	await $new_bar._setup_shop_scene()
 	$Player.in_shop = true
 	await _open_light()
+	FastForward.end_scope(SHOP_FF_SCOPE)
 	if not is_inside_tree():
 		return
 	shop_phase = ShopPhase.INTRO
@@ -86,6 +117,8 @@ func _finished_night():
 		return
 	_is_finishing_night = true
 	shop_phase = ShopPhase.FINISHING
+	FastForward.end_scope(SUMMARY_FF_SCOPE)
+	FastForward.end_scope(SHOP_FF_SCOPE)
 	if is_instance_valid(shopkeeper):
 		shopkeeper.can_talk = false
 	for node in get_tree().get_nodes_in_group("Choice"):
@@ -110,11 +143,12 @@ func _get_locked_unlocks(pick: String) -> Array:
 	return temp_array
 
 func _get_available_unlocks(pick: String) -> Array:
-	if GameState.night == 1 and pick == "Ingredients":
-		if not PlayerStats.has_knife_unlock(false):
-			return ["Knife"]
-		return []
-	return _get_locked_unlocks(pick)
+	var locked := _get_locked_unlocks(pick)
+	if pick == "Ingredients":
+		locked = locked.filter(func(item) -> bool:
+			return PlayerStats.can_offer_ingredient_free_pick(str(item), GameState.night)
+		)
+	return locked
 
 func _has_open_dialogue() -> bool:
 	if GameState.is_dialogue_open:
@@ -159,6 +193,12 @@ func _advance_shop_step() -> void:
 	if not is_inside_tree():
 		return
 
+	FastForward.begin_scope(SHOP_FF_SCOPE, {
+		"duration": shop_fast_forward_duration,
+		"allow_when_dialogue_open": false,
+		"priority": 40,
+	})
+
 	var old_nodes = get_tree().get_nodes_in_group("Choice")
 	print("Removed Nodes: ", old_nodes)
 
@@ -172,16 +212,18 @@ func _advance_shop_step() -> void:
 	var clear_tween: Tween = null
 	for node in old_nodes:
 		if not is_instance_valid(node) or node.is_queued_for_deletion():
-			continue  # skip it, don't abort the whole function
+			continue
 		var tween = get_tree().create_tween()
 		tween.set_trans(Tween.TRANS_SINE)
 		tween.set_ease(Tween.EASE_OUT)
 		tween.tween_property(node, "global_position", shopkeeper_position, 0.5)
+		FastForward.track_tween(tween, 0.5, SHOP_FF_SCOPE)
 		clear_tween = tween
 
 	if is_instance_valid(clear_tween) and clear_tween.is_running():
 		await clear_tween.finished
 	if not is_inside_tree():
+		FastForward.end_scope(SHOP_FF_SCOPE)
 		return
 
 	for node in old_nodes:
@@ -189,8 +231,9 @@ func _advance_shop_step() -> void:
 			node.queue_free()
 
 	shopkeeper._play_animation_knocking()
-	await get_tree().create_timer(1).timeout
+	await FastForward.wait(1.0, self, SHOP_FF_SCOPE)
 	if not is_inside_tree():
+		FastForward.end_scope(SHOP_FF_SCOPE)
 		return
 
 	if not ingredient_picked and _get_available_unlocks("Drinks").is_empty():
@@ -208,6 +251,7 @@ func _advance_shop_step() -> void:
 			await _produce_upgrades()
 			await _wait_for_dialogue_close()
 			if not is_inside_tree():
+				FastForward.end_scope(SHOP_FF_SCOPE)
 				return
 			if is_instance_valid(shopkeeper):
 				shopkeeper.speaking_title = _get_shop_options_title()
@@ -219,6 +263,7 @@ func _advance_shop_step() -> void:
 			await _produce_unlocks_pick_3("Ingredients")
 			await _wait_for_dialogue_close()
 			if not is_inside_tree():
+				FastForward.end_scope(SHOP_FF_SCOPE)
 				return
 			if is_instance_valid(shopkeeper):
 				shopkeeper.speaking_title = "firstWait1" if GameState.night == 1 else "wait"
@@ -230,11 +275,13 @@ func _advance_shop_step() -> void:
 		await _produce_unlocks_pick_3("Drinks")
 		await _wait_for_dialogue_close()
 		if not is_inside_tree():
+			FastForward.end_scope(SHOP_FF_SCOPE)
 			return
 		if is_instance_valid(shopkeeper):
 			shopkeeper.speaking_title = "firstWait1" if GameState.night == 1 else "wait"
 		shop_phase = ShopPhase.CHOOSING
 
+	FastForward.end_scope(SHOP_FF_SCOPE)
 	_enable_choices(_pending_choices)
 	_is_advancing_shop = false
 	if is_instance_valid(shopkeeper) and shop_phase != ShopPhase.FINISHING:
@@ -271,28 +318,87 @@ func _produce_unlocks_pick_3(pick: String = "Ingredients") -> void:
 		tween.set_trans(Tween.TRANS_SINE)
 		tween.set_ease(Tween.EASE_OUT)
 		tween.tween_property(new_choice,"global_position",obtain_node.global_position,0.5)
+		FastForward.track_tween(tween, 0.5, SHOP_FF_SCOPE)
 		last_tween = tween
 		if x < count - 1:
-			await get_tree().create_timer(0.75).timeout
+			await FastForward.wait(0.75, self, SHOP_FF_SCOPE)
 	if is_instance_valid(last_tween) and last_tween.is_running():
 		await last_tween.finished
 
-func _produce_upgrades() -> void:
-	var available_upgrades := UpgradeRegistry.get_available_shop_upgrades(PlayerStats, GameState.night)
-	print("Temp_array", available_upgrades)
+func _get_shop_slot_count() -> int:
+	var extra_levels: int = UpgradeRegistry.get_level("Shelf Slots Increase", PlayerStats)
+	var slots_per_level: int = maxi(1, int(round(UpgradeRegistry.get_effect_step("Shelf Slots Increase", float(SLOTS_PER_UPGRADE)))))
+	return mini(BASE_SHOP_SLOTS + extra_levels * slots_per_level, MAX_SHOP_SLOTS)
 
-	var count: int = mini(5, available_upgrades.size())
+func _get_ingredient_shop_cost(ingredient_id: String) -> int:
+	return PlayerStats.get_ingredient_shop_cost(ingredient_id, GameState.night)
+
+func _build_upgrade_shop_pool(exclude_active_choices: bool = false) -> Array[Dictionary]:
+	var active_keys: Dictionary = {}
+	if exclude_active_choices and is_inside_tree():
+		for node in get_tree().get_nodes_in_group("Choice"):
+			if is_instance_valid(node) and not node.is_queued_for_deletion() and "id" in node and "type" in node:
+				active_keys[str(node.type) + ":" + str(node.id).to_lower()] = true
+
+	var pool: Array[Dictionary] = []
+	for chosen_upgrade in UpgradeRegistry.get_available_shop_upgrades(PlayerStats, GameState.night):
+		var key := "Upgrades:" + chosen_upgrade.upgrade_id.to_lower()
+		if active_keys.has(key):
+			continue
+		pool.append({
+			"id": chosen_upgrade.upgrade_id,
+			"type": "Upgrades",
+			"cost": chosen_upgrade.get_shop_cost(GameState.night, PlayerStats),
+		})
+
+	for ing_id in _get_locked_unlocks("Ingredients"):
+		var ing_str := str(ing_id)
+		if not PlayerStats.can_buy_ingredient_in_shop(ing_str, GameState.night):
+			continue
+		var key := "Ingredients:" + ing_str.to_lower()
+		if active_keys.has(key):
+			continue
+		pool.append({
+			"id": ing_str,
+			"type": "Ingredients",
+			"cost": _get_ingredient_shop_cost(ing_str),
+		})
+
+	return pool
+
+func _produce_upgrades() -> void:
+	var pool := _build_upgrade_shop_pool()
+	print("Temp_array", pool)
+
+	var total_slots: int = _get_shop_slot_count()
+	var spawn_entries: Array[Dictionary] = []
+
+	var reroll_upg := UpgradeRegistry.get_upgrade(REROLL_UPGRADE_ID)
+	if reroll_upg != null and reroll_upg.can_purchase(PlayerStats):
+		spawn_entries.append({
+			"id": reroll_upg.upgrade_id,
+			"type": "Upgrades",
+			"cost": reroll_upg.get_shop_cost(GameState.night, PlayerStats),
+		})
+
+	var random_slots: int = mini(maxi(0, total_slots - spawn_entries.size()), pool.size())
+	for _i in random_slots:
+		var random = randi_range(0, pool.size() - 1)
+		spawn_entries.append(pool.pop_at(random))
+
+	_used_shop_slots = 0
 	var last_tween: Tween = null
-	for x in count:
+	for x in spawn_entries.size():
 		if not is_inside_tree():
 			return
-		var random = randi_range(0, available_upgrades.size() - 1)
 		var obtain_node = $new_bar._get_marker(x + 1)
-		var chosen_upgrade: UpgradeDef = available_upgrades.pop_at(random)
+		if obtain_node == null:
+			continue
+		_used_shop_slots = x + 1
+		var entry: Dictionary = spawn_entries[x]
 		var new_choice = choices.instantiate()
-		var cost: int = chosen_upgrade.get_shop_cost(GameState.night, PlayerStats)
 
-		new_choice.setup(self, chosen_upgrade.upgrade_id, "Upgrades", cost)
+		new_choice.setup(self, str(entry["id"]), str(entry["type"]), int(entry["cost"]))
 		new_choice._disable()
 		add_child(new_choice)
 		_pending_choices.append(new_choice)
@@ -301,11 +407,86 @@ func _produce_upgrades() -> void:
 		tween.set_trans(Tween.TRANS_SINE)
 		tween.set_ease(Tween.EASE_OUT)
 		tween.tween_property(new_choice, "global_position", obtain_node.global_position, 0.5)
+		FastForward.track_tween(tween, 0.5, SHOP_FF_SCOPE)
 		last_tween = tween
-		if x < count - 1:
-			await get_tree().create_timer(0.5).timeout
+		if x < spawn_entries.size() - 1:
+			await FastForward.wait(0.5, self, SHOP_FF_SCOPE)
 	if is_instance_valid(last_tween) and last_tween.is_running():
 		await last_tween.finished
+
+func _reroll_shop() -> void:
+	if not upgrade_time or _is_advancing_shop or _is_finishing_night:
+		return
+	if shop_phase == ShopPhase.TRANSITIONING or shop_phase == ShopPhase.FINISHING:
+		return
+	_is_advancing_shop = true
+	shop_phase = ShopPhase.TRANSITIONING
+	if is_instance_valid(shopkeeper):
+		shopkeeper.can_talk = false
+	_perform_reroll_shop()
+
+func _perform_reroll_shop() -> void:
+	if not is_inside_tree():
+		return
+
+	FastForward.begin_scope(SHOP_FF_SCOPE, {
+		"duration": shop_fast_forward_duration,
+		"allow_when_dialogue_open": false,
+		"priority": 40,
+	})
+
+	var old_nodes = get_tree().get_nodes_in_group("Choice")
+	for node in old_nodes:
+		if is_instance_valid(node) and not node.is_queued_for_deletion() and node.has_method("_disable"):
+			node._disable()
+
+	var shopkeeper_position = shopkeeper.global_position
+	shopkeeper_position.y -= 5
+
+	var clear_tween: Tween = null
+	for node in old_nodes:
+		if not is_instance_valid(node) or node.is_queued_for_deletion():
+			continue
+		var tween = get_tree().create_tween()
+		tween.set_trans(Tween.TRANS_SINE)
+		tween.set_ease(Tween.EASE_OUT)
+		tween.tween_property(node, "global_position", shopkeeper_position, 0.5)
+		FastForward.track_tween(tween, 0.5, SHOP_FF_SCOPE)
+		clear_tween = tween
+
+	if is_instance_valid(clear_tween) and clear_tween.is_running():
+		await clear_tween.finished
+	if not is_inside_tree():
+		FastForward.end_scope(SHOP_FF_SCOPE)
+		return
+
+	for node in old_nodes:
+		if is_instance_valid(node) and not node.is_queued_for_deletion():
+			node.queue_free()
+
+	shopkeeper._play_animation_knocking()
+	await FastForward.wait(1.0, self, SHOP_FF_SCOPE)
+	if not is_inside_tree():
+		FastForward.end_scope(SHOP_FF_SCOPE)
+		return
+
+	_pending_choices.clear()
+	await _produce_upgrades()
+	if not is_inside_tree():
+		FastForward.end_scope(SHOP_FF_SCOPE)
+		return
+
+	FastForward.end_scope(SHOP_FF_SCOPE)
+	if _is_finishing_night:
+		return
+	_enable_choices(_pending_choices)
+	shop_phase = ShopPhase.UPGRADES
+	_is_advancing_shop = false
+	if is_instance_valid(shopkeeper):
+		shopkeeper.can_talk = true
+
+func _expand_shop_slots() -> void:
+	_reroll_shop()
 
 #Temporary Functions
 func _on_button_pressed() -> void:

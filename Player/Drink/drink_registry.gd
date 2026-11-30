@@ -32,6 +32,27 @@ static func reload() -> void:
 	_initialized = false
 	ensure_loaded()
 
+static func _resolve_stats(stats: Node = null) -> Node:
+	if is_instance_valid(stats):
+		return stats
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree and tree.root:
+		return tree.root.get_node_or_null("PlayerStats")
+	return null
+
+static func _has_ingredient_unlock(key: String, stats: Node) -> bool:
+	if not is_instance_valid(stats):
+		return true
+	if stats.has_method("has_unlock"):
+		return stats.has_unlock("Ingredients", key)
+	if "unlocks" in stats and stats.unlocks.has("Ingredients"):
+		var ing_dict: Dictionary = stats.unlocks["Ingredients"]
+		var lower := key.to_lower().strip_edges()
+		for k in ing_dict.keys():
+			if str(k).to_lower().strip_edges() == lower:
+				return bool(ing_dict[k])
+	return true
+
 static func _build_recipe(data: Dictionary) -> DrinkRecipe:
 	var recipe := DrinkRecipe.new()
 	recipe.recipe_id = str(data.get("id", data.get("recipe_id", ""))).to_lower().strip_edges()
@@ -75,6 +96,13 @@ static func _build_recipe(data: Dictionary) -> DrinkRecipe:
 			if clean_tag != "" and not recipe.processing.has(clean_tag):
 				recipe.processing.append(clean_tag)
 
+	var raw_species: Variant = data.get("allowed_species", [])
+	if raw_species is Array:
+		for sp in raw_species:
+			var clean_sp := str(sp).to_lower().strip_edges()
+			if clean_sp != "" and not recipe.allowed_species.has(clean_sp):
+				recipe.allowed_species.append(clean_sp)
+
 	return recipe
 
 static func get_all_recipes() -> Array[DrinkRecipe]:
@@ -94,6 +122,16 @@ static func get_recipe(id_or_name: String) -> DrinkRecipe:
 		if recipe.display_name.to_lower().strip_edges() == key:
 			return recipe
 	return null
+
+static func is_recipe_allowed_for_species(recipe: DrinkRecipe, species_id: String = "") -> bool:
+	if recipe == null:
+		return false
+	if recipe.allowed_species.is_empty():
+		return true
+	var clean_sp := species_id.to_lower().strip_edges()
+	if clean_sp == "":
+		return true
+	return recipe.allowed_species.has(clean_sp)
 
 static func is_recipe_unlocked(recipe: DrinkRecipe, stats: Node = null) -> bool:
 	if recipe == null:
@@ -127,6 +165,18 @@ static func is_recipe_unlocked(recipe: DrinkRecipe, stats: Node = null) -> bool:
 			if not stats.has_knife_unlock(true):
 				return false
 
+	if not recipe.garnishes.is_empty() and not _has_ingredient_unlock("Garnishes", stats):
+		return false
+
+	if recipe.garnishes.has("ice_ball"):
+		if not _has_ingredient_unlock("Ice", stats):
+			return false
+		if stats.has_method("has_knife_unlock") and not stats.has_knife_unlock(true):
+			return false
+
+	if recipe.ice_preference == DrinkRecipe.IcePreference.REQUIRED and not _has_ingredient_unlock("Ice", stats):
+		return false
+
 	if "unlocks" in stats and stats.unlocks.has("Ingredients"):
 		var ing_dict: Dictionary = stats.unlocks["Ingredients"]
 		for g in recipe.garnishes:
@@ -137,12 +187,16 @@ static func is_recipe_unlocked(recipe: DrinkRecipe, stats: Node = null) -> bool:
 
 	return true
 
-static func get_available_recipes(stats: Node = null, _species_id: String = "") -> Array[DrinkRecipe]:
+static func get_available_recipes(stats: Node = null, species_id: String = "") -> Array[DrinkRecipe]:
 	ensure_loaded()
 	var available: Array[DrinkRecipe] = []
 	for recipe in _ordered_recipes:
-		if is_recipe_unlocked(recipe, stats):
+		if is_recipe_unlocked(recipe, stats) and is_recipe_allowed_for_species(recipe, species_id):
 			available.append(recipe)
+	if available.is_empty():
+		for recipe in _ordered_recipes:
+			if is_recipe_allowed_for_species(recipe, species_id):
+				available.append(recipe)
 	if available.is_empty():
 		available.assign(_ordered_recipes)
 	return available
@@ -158,20 +212,37 @@ static func recipe_matches_ingredients(recipe: DrinkRecipe, required_ingredients
 			return false
 	return true
 
-static func get_matching_recipes(required_ingredients: Array[String], stats: Node = null, include_locked_fallback: bool = false) -> Array[DrinkRecipe]:
+static func recipe_matches_drinks(recipe: DrinkRecipe, required_drinks: Array[String]) -> bool:
+	if recipe == null:
+		return false
+	if required_drinks.is_empty():
+		return true
+	var r_id := recipe.recipe_id.to_lower().strip_edges()
+	var r_name := recipe.display_name.to_lower().strip_edges()
+	var has_filter := false
+	for req_drink in required_drinks:
+		var clean_req := str(req_drink).to_lower().strip_edges()
+		if clean_req == "":
+			continue
+		has_filter = true
+		if r_id == clean_req or r_name == clean_req:
+			return true
+	return not has_filter
+
+static func get_matching_recipes(required_ingredients: Array[String], stats: Node = null, include_locked_fallback: bool = false, species_id: String = "", required_drinks: Array[String] = []) -> Array[DrinkRecipe]:
 	ensure_loaded()
-	var pool := get_available_recipes(stats)
-	if required_ingredients.is_empty():
+	var pool := get_available_recipes(stats, species_id)
+	if required_ingredients.is_empty() and required_drinks.is_empty():
 		return pool
 
 	var matches: Array[DrinkRecipe] = []
 	for recipe in pool:
-		if recipe_matches_ingredients(recipe, required_ingredients):
+		if recipe_matches_ingredients(recipe, required_ingredients) and recipe_matches_drinks(recipe, required_drinks):
 			matches.append(recipe)
 
 	if matches.is_empty() and include_locked_fallback:
 		for recipe in _ordered_recipes:
-			if recipe_matches_ingredients(recipe, required_ingredients):
+			if is_recipe_allowed_for_species(recipe, species_id) and recipe_matches_ingredients(recipe, required_ingredients) and recipe_matches_drinks(recipe, required_drinks):
 				matches.append(recipe)
 
 	return matches
@@ -187,17 +258,25 @@ static func pick_random_recipe(stats: Node = null, species_id: String = "") -> D
 		return null
 	return pool.pick_random() as DrinkRecipe
 
-static func roll_ice_preference(base_preference: int = DrinkRecipe.IcePreference.DONT_CARE) -> int:
+static func roll_ice_preference(base_preference: int = DrinkRecipe.IcePreference.DONT_CARE, stats: Node = null) -> int:
+	var target_stats := _resolve_stats(stats)
+	if target_stats != null and not _has_ingredient_unlock("Ice", target_stats):
+		return DrinkRecipe.IcePreference.DONT_CARE if base_preference == DrinkRecipe.IcePreference.REQUIRED else base_preference
 	if base_preference != DrinkRecipe.IcePreference.DONT_CARE:
 		return base_preference
 	return DrinkRecipe.IcePreference.REQUIRED if randf() < 0.5 else DrinkRecipe.IcePreference.FORBIDDEN
 
-static func create_order_from_recipe(recipe: DrinkRecipe, species_id: String = "", roll_ice: bool = true) -> DrinkOrder:
+static func create_order_from_recipe(recipe: DrinkRecipe, species_id: String = "", roll_ice: bool = true, stats: Node = null) -> DrinkOrder:
 	if recipe == null:
 		return DrinkOrder.new()
+	var target_stats := _resolve_stats(stats)
 	var order := DrinkOrder.from_recipe(recipe)
 	order.species_id = species_id
 	order.accepted_garnishes = recipe.accepted_garnishes.duplicate()
+	if target_stats != null and not _has_ingredient_unlock("Garnishes", target_stats):
+		order.garnishes.clear()
 	if roll_ice:
-		order.ice_preference = roll_ice_preference(recipe.ice_preference)
+		order.ice_preference = roll_ice_preference(recipe.ice_preference, target_stats)
+	elif target_stats != null and not _has_ingredient_unlock("Ice", target_stats) and order.ice_preference == DrinkRecipe.IcePreference.REQUIRED:
+		order.ice_preference = DrinkRecipe.IcePreference.DONT_CARE
 	return order

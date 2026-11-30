@@ -1,8 +1,11 @@
 class_name HumanSpecies
 extends SpeciesBase
 
-const LIKED_DRINKS: Dictionary = {}
+const LIKED_DRINKS: Dictionary = {
+	"cherry_bomb": 0.5,
+}
 const REQUIRED_INGREDIENTS: Array[String] = []
+const REQUIRED_DRINKS: Array[String] = []
 
 func _init() -> void:
 	species_id = "HUMAN"
