@@ -52,11 +52,22 @@ const EXCLUDED_ANCESTORS: Array[String] = [
 	"TooltipCard",
 ]
 
+class _AnimEntry extends RefCounted:
+	var sb_ref: WeakRef
+	var owner_ref: WeakRef
+	var has_owner: bool = false
+	var mode: String = "always"
+	var frames: Array = []
+	var phase: int = 0
+	var last_idx: int = -1
+
 static var _initialized: bool = false
 static var _font: Font = null
 static var _textures: Dictionary = {}
 static var _texture_frames: Dictionary = {}
-static var _animated_styleboxes: Array[Dictionary] = []
+static var _animated_entries: Array[_AnimEntry] = []
+static var _static_button_styles: Dictionary = {}
+static var _excluded_ancestor_set: Dictionary = {}
 static var _boil_frame: int = 0
 static var _icons: Dictionary = {}
 static var _theme_std: Theme = null
@@ -92,6 +103,9 @@ static func _ensure_loaded() -> void:
 	if _initialized:
 		return
 	_initialized = true
+	_excluded_ancestor_set.clear()
+	for anc_name in EXCLUDED_ANCESTORS:
+		_excluded_ancestor_set[StringName(anc_name)] = true
 	get_font()
 	_build_all_textures()
 	_build_all_icons()
@@ -233,42 +247,147 @@ static func _build_all_icons() -> void:
 	_icons["empty_1x1"] = _create_empty_icon()
 
 
-static func _track_animated_stylebox(sb: StyleBoxTexture, key: String) -> void:
+static func clear_animated_owner(owner: Object, mode_filter: String = "") -> void:
+	if not is_instance_valid(owner):
+		return
+	var i := _animated_entries.size() - 1
+	while i >= 0:
+		var entry := _animated_entries[i]
+		var cur_owner: Variant = entry.owner_ref.get_ref() if entry.owner_ref else null
+		if cur_owner == owner and (mode_filter == "" or entry.mode == mode_filter):
+			var last := _animated_entries.size() - 1
+			if i != last:
+				_animated_entries[i] = _animated_entries[last]
+			_animated_entries.pop_back()
+		i -= 1
+
+
+static func _resolve_anim_mode(key: String, owner: Object, anim_mode: String) -> String:
+	if anim_mode != "" and anim_mode != "auto":
+		return anim_mode
+	if owner == null:
+		return "always"
+	if owner is BaseButton:
+		return "pressed" if key.contains("pressed") else "hover"
+	if owner is PopupMenu:
+		return "popup_hover"
+	if owner is ScrollBar:
+		return "scrollbar_pr" if key.ends_with("_pr") else "scrollbar_hl"
+	if owner is LineEdit or owner is TextEdit:
+		return "focus"
+	return "visible"
+
+
+static func _track_animated_stylebox(sb: StyleBoxTexture, key: String, owner: Object = null, anim_mode: String = "auto") -> void:
 	if not _texture_frames.has(key):
 		return
 	var frames: Array = _texture_frames[key] as Array
 	if frames.size() <= 1:
 		return
 	var phase: int = absi(hash(key)) % frames.size()
-	sb.texture = frames[(_boil_frame + phase) % frames.size()] as Texture2D
-	_animated_styleboxes.append({
-		"ref": weakref(sb),
-		"frames": frames,
-		"phase": phase,
-	})
+	var init_idx := (_boil_frame + phase) % frames.size()
+	sb.texture = frames[init_idx] as Texture2D
+
+	var entry := _AnimEntry.new()
+	entry.sb_ref = weakref(sb)
+	entry.has_owner = is_instance_valid(owner)
+	entry.owner_ref = weakref(owner) if entry.has_owner else null
+	entry.mode = _resolve_anim_mode(key, owner, anim_mode)
+	entry.frames = frames
+	entry.phase = phase
+	entry.last_idx = init_idx
+	_animated_entries.append(entry)
+
+
+static func _is_anim_entry_active(entry: _AnimEntry, sb: StyleBoxTexture, owner: Object) -> bool:
+	if not entry.has_owner:
+		return true
+	if owner is Control:
+		var ctrl := owner as Control
+		if not ctrl.is_inside_tree() or not ctrl.is_visible_in_tree():
+			return false
+		match entry.mode:
+			"hover":
+				if ctrl is BaseButton:
+					var b := ctrl as BaseButton
+					var dm := b.get_draw_mode()
+					if dm == BaseButton.DRAW_HOVER or dm == BaseButton.DRAW_HOVER_PRESSED:
+						return true
+					return bool(b.get_meta("_ink_forced_hover", false)) and dm == BaseButton.DRAW_NORMAL
+				var vp_h := ctrl.get_viewport()
+				return (is_instance_valid(vp_h) and vp_h.gui_get_hovered_control() == ctrl) or Rect2(Vector2.ZERO, ctrl.size).has_point(ctrl.get_local_mouse_position())
+			"pressed":
+				if ctrl is BaseButton:
+					var dm := (ctrl as BaseButton).get_draw_mode()
+					return dm == BaseButton.DRAW_PRESSED or dm == BaseButton.DRAW_HOVER_PRESSED
+				return false
+			"normal_slot":
+				return ctrl.get_theme_stylebox("normal") == sb
+			"focus":
+				return ctrl.has_focus()
+			"visible":
+				return true
+			"scrollbar_hl":
+				var vp_hl := ctrl.get_viewport()
+				return (is_instance_valid(vp_hl) and vp_hl.gui_get_hovered_control() == ctrl) or Rect2(Vector2.ZERO, ctrl.size).has_point(ctrl.get_local_mouse_position())
+			"scrollbar_pr":
+				if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+					return false
+				var vp_pr := ctrl.get_viewport()
+				return (is_instance_valid(vp_pr) and vp_pr.gui_get_hovered_control() == ctrl) or Rect2(Vector2.ZERO, ctrl.size).has_point(ctrl.get_local_mouse_position())
+			_:
+				return true
+	elif owner is PopupMenu:
+		var pm := owner as PopupMenu
+		return pm.is_inside_tree() and pm.visible and pm.get_focused_item() >= 0
+	return true
 
 
 static func _tick_scribble_animation() -> void:
 	_boil_frame = (_boil_frame + 1) % BOIL_FRAMES
-	var i := _animated_styleboxes.size() - 1
+	var i := _animated_entries.size() - 1
 	while i >= 0:
-		var entry: Dictionary = _animated_styleboxes[i]
-		var wr: WeakRef = entry["ref"] as WeakRef
-		var obj: Variant = wr.get_ref() if wr else null
-		if not is_instance_valid(obj) or not (obj is StyleBoxTexture):
-			var last := _animated_styleboxes.size() - 1
+		var entry := _animated_entries[i]
+		var raw_sb: Variant = entry.sb_ref.get_ref() if entry.sb_ref else null
+		if not is_instance_valid(raw_sb) or not (raw_sb is StyleBoxTexture):
+			var last := _animated_entries.size() - 1
 			if i != last:
-				_animated_styleboxes[i] = _animated_styleboxes[last]
-			_animated_styleboxes.pop_back()
-		else:
-			var sb := obj as StyleBoxTexture
-			var frames: Array = entry["frames"] as Array
-			var phase := int(entry["phase"])
-			sb.texture = frames[(_boil_frame + phase) % frames.size()] as Texture2D
+				_animated_entries[i] = _animated_entries[last]
+			_animated_entries.pop_back()
+			i -= 1
+			continue
+
+		var raw_owner: Variant = null
+		if entry.has_owner:
+			raw_owner = entry.owner_ref.get_ref() if entry.owner_ref else null
+			if not is_instance_valid(raw_owner):
+				var last_o := _animated_entries.size() - 1
+				if i != last_o:
+					_animated_entries[i] = _animated_entries[last_o]
+				_animated_entries.pop_back()
+				i -= 1
+				continue
+
+		var sb := raw_sb as StyleBoxTexture
+		var owner_obj: Object = raw_owner as Object if entry.has_owner else null
+		if _is_anim_entry_active(entry, sb, owner_obj):
+			var frame_idx := (_boil_frame + entry.phase) % entry.frames.size()
+			if entry.last_idx != frame_idx:
+				entry.last_idx = frame_idx
+				var target_tex := entry.frames[frame_idx] as Texture2D
+				if sb.texture != target_tex:
+					sb.texture = target_tex
 		i -= 1
 
 
-static func make_box_style(variant: String = "paper", compact: bool = false, content_pad: Vector4 = Vector4(-1.0, -1.0, -1.0, -1.0)) -> StyleBoxTexture:
+static func _make_box_style_raw(
+	variant: String = "paper",
+	compact: bool = false,
+	content_pad: Vector4 = Vector4(-1.0, -1.0, -1.0, -1.0),
+	track_anim: bool = true,
+	owner: Object = null,
+	anim_mode: String = "auto"
+) -> StyleBoxTexture:
 	_ensure_loaded()
 	var suffix := "_cmp" if compact else "_std"
 	var clean := variant.to_lower().strip_edges()
@@ -314,11 +433,31 @@ static func make_box_style(variant: String = "paper", compact: bool = false, con
 		sb.content_margin_right = 14.0
 		sb.content_margin_bottom = 7.0
 
-	_track_animated_stylebox(sb, key)
+	if track_anim:
+		_track_animated_stylebox(sb, key, owner, anim_mode)
 	return sb
 
 
-static func make_focus_style() -> StyleBoxTexture:
+static func make_box_style(
+	variant: String = "paper",
+	compact: bool = false,
+	content_pad: Vector4 = Vector4(-1.0, -1.0, -1.0, -1.0),
+	owner: Object = null,
+	anim_mode: String = "auto"
+) -> StyleBoxTexture:
+	return _make_box_style_raw(variant, compact, content_pad, true, owner, anim_mode)
+
+
+static func _get_static_button_style(variant: String, compact: bool) -> StyleBoxTexture:
+	var cache_key := variant + ("_cmp" if compact else "_std")
+	if _static_button_styles.has(cache_key):
+		return _static_button_styles[cache_key] as StyleBoxTexture
+	var sb := _make_box_style_raw(variant, compact, Vector4(-1.0, -1.0, -1.0, -1.0), false)
+	_static_button_styles[cache_key] = sb
+	return sb
+
+
+static func make_focus_style(owner: Object = null, anim_mode: String = "focus", track_anim: bool = true) -> StyleBoxTexture:
 	_ensure_loaded()
 	var sb := StyleBoxTexture.new()
 	sb.texture = _textures["focus_ring"] as Texture2D
@@ -333,11 +472,12 @@ static func make_focus_style() -> StyleBoxTexture:
 	sb.expand_margin_top = 2.0
 	sb.expand_margin_right = 2.0
 	sb.expand_margin_bottom = 2.0
-	_track_animated_stylebox(sb, "focus_ring")
+	if track_anim:
+		_track_animated_stylebox(sb, "focus_ring", owner, anim_mode)
 	return sb
 
 
-static func make_soft_hover_style() -> StyleBoxTexture:
+static func make_soft_hover_style(owner: Object = null, anim_mode: String = "hover", track_anim: bool = true) -> StyleBoxTexture:
 	_ensure_loaded()
 	var sb := StyleBoxTexture.new()
 	sb.texture = _textures["soft_hover_pill"] as Texture2D
@@ -356,7 +496,8 @@ static func make_soft_hover_style() -> StyleBoxTexture:
 	sb.expand_margin_top = 3.0
 	sb.expand_margin_right = 8.0
 	sb.expand_margin_bottom = 3.0
-	_track_animated_stylebox(sb, "soft_hover_pill")
+	if track_anim:
+		_track_animated_stylebox(sb, "soft_hover_pill", owner, anim_mode)
 	return sb
 
 
@@ -384,7 +525,7 @@ static func make_divider_style(vertical: bool = false) -> StyleBoxTexture:
 	return sb
 
 
-static func make_scrollbar_style(role: String, vertical: bool) -> StyleBoxTexture:
+static func make_scrollbar_style(role: String, vertical: bool, owner: Object = null, anim_mode: String = "auto", track_anim: bool = true) -> StyleBoxTexture:
 	_ensure_loaded()
 	var key := "scroll_track"
 	match role:
@@ -414,7 +555,8 @@ static func make_scrollbar_style(role: String, vertical: bool) -> StyleBoxTextur
 		sb.content_margin_right = 3.0
 		sb.content_margin_top = 6.0
 		sb.content_margin_bottom = 6.0
-	_track_animated_stylebox(sb, key)
+	if track_anim:
+		_track_animated_stylebox(sb, key, owner, anim_mode)
 	return sb
 
 
@@ -448,12 +590,12 @@ static func _build_theme(compact: bool) -> Theme:
 	t.default_font = fnt
 	t.default_font_size = 15 if compact else 24
 
-	var normal_sb := make_box_style("paper", compact)
-	var hover_sb := make_box_style("hover", compact)
-	var pressed_sb := make_box_style("pressed", compact)
+	var normal_sb := _make_box_style_raw("paper", compact, Vector4(-1.0, -1.0, -1.0, -1.0), false)
+	var hover_sb := _make_box_style_raw("hover", compact, Vector4(-1.0, -1.0, -1.0, -1.0), false)
+	var pressed_sb := _make_box_style_raw("pressed", compact, Vector4(-1.0, -1.0, -1.0, -1.0), false)
 	pressed_sb.content_margin_top += 1.0
 	pressed_sb.content_margin_bottom = maxf(1.0, pressed_sb.content_margin_bottom - 1.0)
-	var disabled_sb := make_box_style("disabled", compact)
+	var disabled_sb := _make_box_style_raw("disabled", compact, Vector4(-1.0, -1.0, -1.0, -1.0), false)
 	var focus_sb := StyleBoxEmpty.new()
 
 	for cls_name in ["Button", "MenuButton", "ColorPickerButton"]:
@@ -488,7 +630,7 @@ static func _build_theme(compact: bool) -> Theme:
 	t.set_font("font", "OptionButton", fnt)
 
 	var empty_check_sb := StyleBoxEmpty.new()
-	var soft_hover := make_soft_hover_style()
+	var soft_hover := make_soft_hover_style(null, "hover", false)
 	t.set_stylebox("normal", "CheckButton", empty_check_sb)
 	t.set_stylebox("hover", "CheckButton", soft_hover)
 	t.set_stylebox("hover_pressed", "CheckButton", soft_hover)
@@ -538,16 +680,16 @@ static func _build_theme(compact: bool) -> Theme:
 	t.set_font("font", "CheckBox", fnt)
 
 	var panel_pad := Vector4(8.0, 6.0, 8.0, 6.0) if compact else Vector4(10.0, 8.0, 10.0, 8.0)
-	var cream_panel := make_box_style("cream", compact, panel_pad)
+	var cream_panel := _make_box_style_raw("cream", compact, panel_pad, false)
 	t.set_stylebox("panel", "Panel", cream_panel)
 	t.set_stylebox("panel", "PanelContainer", cream_panel)
-	t.set_stylebox("panel", "TooltipPanel", make_box_style("paper", true, Vector4(10.0, 6.0, 10.0, 6.0)))
+	t.set_stylebox("panel", "TooltipPanel", _make_box_style_raw("paper", true, Vector4(10.0, 6.0, 10.0, 6.0), false))
 	t.set_color("font_color", "TooltipLabel", INK_DARK)
 	t.set_font("font", "TooltipLabel", fnt)
 	t.set_font_size("font_size", "TooltipLabel", 20)
 
-	var popup_panel := make_box_style("cream", true, Vector4(8.0, 10.0, 8.0, 10.0))
-	var popup_hover := make_box_style("gold_hover", true, Vector4(10.0, 5.0, 10.0, 5.0))
+	var popup_panel := _make_box_style_raw("cream", true, Vector4(8.0, 10.0, 8.0, 10.0), false)
+	var popup_hover := _make_box_style_raw("gold_hover", true, Vector4(10.0, 5.0, 10.0, 5.0), false)
 	popup_hover.texture_margin_top = 5.0
 	popup_hover.texture_margin_bottom = 5.0
 	t.set_stylebox("panel", "PopupMenu", popup_panel)
@@ -573,9 +715,9 @@ static func _build_theme(compact: bool) -> Theme:
 	t.set_font("font", "PopupMenu", fnt)
 	t.set_font_size("font_size", "PopupMenu", 18 if compact else 22)
 
-	var input_normal := make_box_style("paper", true, Vector4(10.0, 5.0, 10.0, 5.0))
-	var input_focus := make_box_style("hover", true, Vector4(10.0, 5.0, 10.0, 5.0))
-	var input_ro := make_box_style("disabled", true, Vector4(10.0, 5.0, 10.0, 5.0))
+	var input_normal := _make_box_style_raw("paper", true, Vector4(10.0, 5.0, 10.0, 5.0), false)
+	var input_focus := _make_box_style_raw("hover", true, Vector4(10.0, 5.0, 10.0, 5.0), false)
+	var input_ro := _make_box_style_raw("disabled", true, Vector4(10.0, 5.0, 10.0, 5.0), false)
 	for input_cls in ["LineEdit", "TextEdit"]:
 		t.set_stylebox("normal", input_cls, input_normal)
 		t.set_stylebox("focus", input_cls, input_focus)
@@ -589,9 +731,9 @@ static func _build_theme(compact: bool) -> Theme:
 		t.set_color("selection_color", input_cls, Color(0.88, 0.70, 0.33, 0.55))
 		t.set_font("font", input_cls, fnt)
 
-	var tab_sel := make_box_style("gold", compact, Vector4(14.0, 6.0, 14.0, 6.0))
-	var tab_unsel := make_box_style("paper", compact, Vector4(14.0, 6.0, 14.0, 6.0))
-	var tab_hov := make_box_style("gold_hover", compact, Vector4(14.0, 6.0, 14.0, 6.0))
+	var tab_sel := _make_box_style_raw("gold", compact, Vector4(14.0, 6.0, 14.0, 6.0), false)
+	var tab_unsel := _make_box_style_raw("paper", compact, Vector4(14.0, 6.0, 14.0, 6.0), false)
+	var tab_hov := _make_box_style_raw("gold_hover", compact, Vector4(14.0, 6.0, 14.0, 6.0), false)
 	for tab_cls in ["TabBar", "TabContainer"]:
 		t.set_stylebox("tab_selected", tab_cls, tab_sel)
 		t.set_stylebox("tab_unselected", tab_cls, tab_unsel)
@@ -608,11 +750,11 @@ static func _build_theme(compact: bool) -> Theme:
 	var empty_icon := _icons["empty_1x1"] as Texture2D
 	for vertical in [true, false]:
 		var sb_cls := "VScrollBar" if vertical else "HScrollBar"
-		t.set_stylebox("scroll", sb_cls, make_scrollbar_style("scroll", vertical))
-		t.set_stylebox("scroll_focus", sb_cls, make_scrollbar_style("scroll", vertical))
-		t.set_stylebox("grabber", sb_cls, make_scrollbar_style("grabber", vertical))
-		t.set_stylebox("grabber_highlight", sb_cls, make_scrollbar_style("highlight", vertical))
-		t.set_stylebox("grabber_pressed", sb_cls, make_scrollbar_style("pressed", vertical))
+		t.set_stylebox("scroll", sb_cls, make_scrollbar_style("scroll", vertical, null, "auto", false))
+		t.set_stylebox("scroll_focus", sb_cls, make_scrollbar_style("scroll", vertical, null, "auto", false))
+		t.set_stylebox("grabber", sb_cls, make_scrollbar_style("grabber", vertical, null, "auto", false))
+		t.set_stylebox("grabber_highlight", sb_cls, make_scrollbar_style("highlight", vertical, null, "auto", false))
+		t.set_stylebox("grabber_pressed", sb_cls, make_scrollbar_style("pressed", vertical, null, "auto", false))
 		t.set_icon("increment", sb_cls, empty_icon)
 		t.set_icon("decrement", sb_cls, empty_icon)
 		t.set_icon("increment_highlight", sb_cls, empty_icon)
@@ -625,8 +767,8 @@ static func _build_theme(compact: bool) -> Theme:
 
 	t.set_stylebox("panel", "ItemList", cream_panel)
 	t.set_stylebox("hovered", "ItemList", hover_sb)
-	t.set_stylebox("selected", "ItemList", make_box_style("gold", true))
-	t.set_stylebox("selected_focus", "ItemList", make_box_style("gold", true))
+	t.set_stylebox("selected", "ItemList", _make_box_style_raw("gold", true, Vector4(-1.0, -1.0, -1.0, -1.0), false))
+	t.set_stylebox("selected_focus", "ItemList", _make_box_style_raw("gold", true, Vector4(-1.0, -1.0, -1.0, -1.0), false))
 	t.set_stylebox("focus", "ItemList", focus_sb)
 	t.set_color("font_color", "ItemList", INK_DARK)
 	t.set_color("font_selected_color", "ItemList", INK_DARK)
@@ -649,6 +791,7 @@ static func apply_button_variant(btn: BaseButton, variant: String = "paper", com
 	if not is_instance_valid(btn):
 		return
 	_ensure_loaded()
+	clear_animated_owner(btn)
 	btn.set_meta("_ink_paper_styled", true)
 	btn.set_meta("_ink_paper_variant", variant)
 
@@ -697,12 +840,12 @@ static func apply_button_variant(btn: BaseButton, variant: String = "paper", com
 			text_col = INK_DARK
 			hover_text_col = INK_DARK
 
-	var normal_sb := make_box_style(n_var, compact)
-	var hover_sb := make_box_style(h_var, compact)
-	var pressed_sb := make_box_style(p_var, compact)
+	var normal_sb := _get_static_button_style(n_var, compact)
+	var hover_sb := _make_box_style_raw(h_var, compact, Vector4(-1.0, -1.0, -1.0, -1.0), true, btn, "hover")
+	var pressed_sb := _make_box_style_raw(p_var, compact, Vector4(-1.0, -1.0, -1.0, -1.0), true, btn, "pressed")
 	pressed_sb.content_margin_top += 1.0
 	pressed_sb.content_margin_bottom = maxf(1.0, pressed_sb.content_margin_bottom - 1.0)
-	var disabled_sb := make_box_style("disabled", compact)
+	var disabled_sb := _get_static_button_style("disabled", compact)
 
 	btn.set_meta("_ink_normal_sb", normal_sb)
 	btn.set_meta("_ink_hover_sb", hover_sb)
@@ -736,6 +879,7 @@ static func apply_button_variant(btn: BaseButton, variant: String = "paper", com
 static func set_button_forced_hover(btn: BaseButton, hovered: bool) -> void:
 	if not is_instance_valid(btn):
 		return
+	btn.set_meta("_ink_forced_hover", hovered)
 	var sb_key := "_ink_hover_sb" if hovered else "_ink_normal_sb"
 	if btn.has_meta(sb_key):
 		var sb := btn.get_meta(sb_key) as StyleBox
@@ -747,9 +891,10 @@ static func apply_check_button(cb: CheckButton, font_size_override: int = -1) ->
 	if not is_instance_valid(cb):
 		return
 	_ensure_loaded()
+	clear_animated_owner(cb)
 	cb.set_meta("_ink_paper_styled", true)
 	var empty_sb := StyleBoxEmpty.new()
-	var soft_hover := make_soft_hover_style()
+	var soft_hover := make_soft_hover_style(cb, "hover", true)
 	cb.add_theme_stylebox_override("normal", empty_sb)
 	cb.add_theme_stylebox_override("hover", soft_hover)
 	cb.add_theme_stylebox_override("hover_pressed", soft_hover)
@@ -783,9 +928,10 @@ static func apply_check_box(cb: CheckBox, font_size_override: int = -1) -> void:
 	if not is_instance_valid(cb):
 		return
 	_ensure_loaded()
+	clear_animated_owner(cb)
 	cb.set_meta("_ink_paper_styled", true)
 	var empty_sb := StyleBoxEmpty.new()
-	var soft_hover := make_soft_hover_style()
+	var soft_hover := make_soft_hover_style(cb, "hover", true)
 	cb.add_theme_stylebox_override("normal", empty_sb)
 	cb.add_theme_stylebox_override("hover", soft_hover)
 	cb.add_theme_stylebox_override("hover_pressed", soft_hover)
@@ -819,11 +965,12 @@ static func apply_panel_variant(panel: Control, variant: String = "cream", compa
 	if not is_instance_valid(panel):
 		return
 	_ensure_loaded()
+	clear_animated_owner(panel)
 	panel.set_meta("_ink_paper_styled", true)
 	var pad := content_pad
 	if pad.x < 0.0:
 		pad = Vector4(6.0, 5.0, 6.0, 5.0) if compact else Vector4(8.0, 8.0, 8.0, 8.0)
-	panel.add_theme_stylebox_override("panel", make_box_style(variant, compact, pad))
+	panel.add_theme_stylebox_override("panel", _make_box_style_raw(variant, compact, pad, true, panel, "visible"))
 
 
 static func ensure_color_rect_paper(rect: ColorRect, variant: String = "cream", compact: bool = false, expand_edges: Vector4 = Vector4.ZERO) -> Panel:
@@ -885,13 +1032,14 @@ static func apply_single_scrollbar(bar: ScrollBar, vertical: bool) -> void:
 	if not is_instance_valid(bar):
 		return
 	_ensure_loaded()
+	clear_animated_owner(bar)
 	bar.set_meta("_ink_paper_styled", true)
 	var empty_icon := _icons["empty_1x1"] as Texture2D
-	bar.add_theme_stylebox_override("scroll", make_scrollbar_style("scroll", vertical))
-	bar.add_theme_stylebox_override("scroll_focus", make_scrollbar_style("scroll", vertical))
-	bar.add_theme_stylebox_override("grabber", make_scrollbar_style("grabber", vertical))
-	bar.add_theme_stylebox_override("grabber_highlight", make_scrollbar_style("highlight", vertical))
-	bar.add_theme_stylebox_override("grabber_pressed", make_scrollbar_style("pressed", vertical))
+	bar.add_theme_stylebox_override("scroll", make_scrollbar_style("scroll", vertical, null, "auto", false))
+	bar.add_theme_stylebox_override("scroll_focus", make_scrollbar_style("scroll", vertical, null, "auto", false))
+	bar.add_theme_stylebox_override("grabber", make_scrollbar_style("grabber", vertical, null, "auto", false))
+	bar.add_theme_stylebox_override("grabber_highlight", make_scrollbar_style("highlight", vertical, bar, "scrollbar_hl", true))
+	bar.add_theme_stylebox_override("grabber_pressed", make_scrollbar_style("pressed", vertical, bar, "scrollbar_pr", true))
 	bar.add_theme_icon_override("increment", empty_icon)
 	bar.add_theme_icon_override("decrement", empty_icon)
 	bar.add_theme_icon_override("increment_highlight", empty_icon)
@@ -904,10 +1052,11 @@ static func apply_line_edit(le: LineEdit, compact: bool = true) -> void:
 	if not is_instance_valid(le):
 		return
 	_ensure_loaded()
+	clear_animated_owner(le)
 	le.set_meta("_ink_paper_styled", true)
-	le.add_theme_stylebox_override("normal", make_box_style("paper", compact, Vector4(10.0, 5.0, 10.0, 5.0)))
-	le.add_theme_stylebox_override("focus", make_box_style("hover", compact, Vector4(10.0, 5.0, 10.0, 5.0)))
-	le.add_theme_stylebox_override("read_only", make_box_style("disabled", compact, Vector4(10.0, 5.0, 10.0, 5.0)))
+	le.add_theme_stylebox_override("normal", _make_box_style_raw("paper", compact, Vector4(10.0, 5.0, 10.0, 5.0), false))
+	le.add_theme_stylebox_override("focus", _make_box_style_raw("hover", compact, Vector4(10.0, 5.0, 10.0, 5.0), true, le, "focus"))
+	le.add_theme_stylebox_override("read_only", _make_box_style_raw("disabled", compact, Vector4(10.0, 5.0, 10.0, 5.0), false))
 	le.add_theme_color_override("font_color", INK_DARK)
 	le.add_theme_color_override("font_placeholder_color", INK_SOFT)
 	le.add_theme_color_override("font_selected_color", INK_DARK)
@@ -921,10 +1070,11 @@ static func apply_text_edit(te: TextEdit, compact: bool = true) -> void:
 	if not is_instance_valid(te):
 		return
 	_ensure_loaded()
+	clear_animated_owner(te)
 	te.set_meta("_ink_paper_styled", true)
-	te.add_theme_stylebox_override("normal", make_box_style("paper", compact, Vector4(10.0, 6.0, 10.0, 6.0)))
-	te.add_theme_stylebox_override("focus", make_box_style("hover", compact, Vector4(10.0, 6.0, 10.0, 6.0)))
-	te.add_theme_stylebox_override("read_only", make_box_style("disabled", compact, Vector4(10.0, 6.0, 10.0, 6.0)))
+	te.add_theme_stylebox_override("normal", _make_box_style_raw("paper", compact, Vector4(10.0, 6.0, 10.0, 6.0), false))
+	te.add_theme_stylebox_override("focus", _make_box_style_raw("hover", compact, Vector4(10.0, 6.0, 10.0, 6.0), true, te, "focus"))
+	te.add_theme_stylebox_override("read_only", _make_box_style_raw("disabled", compact, Vector4(10.0, 6.0, 10.0, 6.0), false))
 	te.add_theme_color_override("font_color", INK_DARK)
 	te.add_theme_color_override("font_placeholder_color", INK_SOFT)
 	te.add_theme_color_override("font_selected_color", INK_DARK)
@@ -938,11 +1088,12 @@ static func style_popup_menu(pm: PopupMenu, compact: bool = false) -> void:
 	if not is_instance_valid(pm):
 		return
 	_ensure_loaded()
+	clear_animated_owner(pm)
 	pm.set_meta("_ink_paper_styled", true)
-	var popup_hover := make_box_style("gold_hover", true, Vector4(10.0, 5.0, 10.0, 5.0))
+	var popup_hover := _make_box_style_raw("gold_hover", true, Vector4(10.0, 5.0, 10.0, 5.0), true, pm, "popup_hover")
 	popup_hover.texture_margin_top = 5.0
 	popup_hover.texture_margin_bottom = 5.0
-	pm.add_theme_stylebox_override("panel", make_box_style("cream", true, Vector4(8.0, 10.0, 8.0, 10.0)))
+	pm.add_theme_stylebox_override("panel", _make_box_style_raw("cream", true, Vector4(8.0, 10.0, 8.0, 10.0), false))
 	pm.add_theme_stylebox_override("hover", popup_hover)
 	pm.add_theme_stylebox_override("separator", make_divider_style(false))
 	pm.add_theme_stylebox_override("labeled_separator_left", make_divider_style(false))
@@ -974,7 +1125,9 @@ static func style_dialogue_balloon(root: Node) -> void:
 		var ctrl := child as Control
 		if not is_instance_valid(ctrl):
 			continue
-		if ctrl.name == "__TextIconsRTL" or ctrl.name == "__InkPaperBackdrop":
+		if ctrl.name.begins_with("__"):
+			continue
+		if ctrl.has_meta("_ink_paper_styled"):
 			continue
 		if ctrl is Panel or ctrl is PanelContainer:
 			if ctrl.name.to_lower().contains("dim") or ctrl.name.to_lower().contains("blur"):
@@ -1138,31 +1291,37 @@ static func _generate_receipt_texture(is_hover: bool, seed_val: int, hover_color
 	var safe_y0 := 60
 	var safe_y1 := h - 60
 
+	if is_hover:
+		img.fill_rect(Rect2i(safe_x0, safe_y0, safe_x1 - safe_x0, safe_y1 - safe_y0), hover_color)
+
 	for y in h:
 		var py := float(y) + 0.5
 		var lx := left_xs[y]
 		var rx := right_xs[y]
 		var thk_l := left_thk[y]
 		var thk_r := right_thk[y]
+		var in_safe_y := y >= safe_y0 and y < safe_y1
 
-		for x in w:
-			if x >= safe_x0 and x < safe_x1 and y >= safe_y0 and y < safe_y1:
+		var x := 0
+		while x < w:
+			if in_safe_y and x >= safe_x0 and x < safe_x1:
 				if is_hover:
-					img.set_pixel(x, y, hover_color)
-				else:
-					var g_in := _hash_float(x, y, seed_val) - 0.5
-					var tone_in := 1.0 + g_in * 0.022
-					var col_in := Color(
-						clampf(PAPER_CREAM.r * tone_in, 0.0, 1.0),
-						clampf(PAPER_CREAM.g * tone_in, 0.0, 1.0),
-						clampf(PAPER_CREAM.b * tone_in, 0.0, 1.0),
-						1.0
-					)
-					var line_dy_in := absf(fposmod(py, 26.0) - 13.0)
-					var rule_a_in := (1.0 - _smoothstep(0.0, 1.2, line_dy_in)) * 0.05
-					if rule_a_in > 0.001:
-						col_in = col_in.lerp(KRAFT_CARD.darkened(0.08), rule_a_in)
-					img.set_pixel(x, y, col_in)
+					x = safe_x1
+					continue
+				var g_in := _hash_float(x, y, seed_val) - 0.5
+				var tone_in := 1.0 + g_in * 0.022
+				var col_in := Color(
+					clampf(PAPER_CREAM.r * tone_in, 0.0, 1.0),
+					clampf(PAPER_CREAM.g * tone_in, 0.0, 1.0),
+					clampf(PAPER_CREAM.b * tone_in, 0.0, 1.0),
+					1.0
+				)
+				var line_dy_in := absf(fposmod(py, 26.0) - 13.0)
+				var rule_a_in := (1.0 - _smoothstep(0.0, 1.2, line_dy_in)) * 0.05
+				if rule_a_in > 0.001:
+					col_in = col_in.lerp(KRAFT_CARD.darkened(0.08), rule_a_in)
+				img.set_pixel(x, y, col_in)
+				x += 1
 				continue
 
 			var px := float(x) + 0.5
@@ -1201,6 +1360,7 @@ static func _generate_receipt_texture(is_hover: bool, seed_val: int, hover_color
 					img.set_pixel(x, y, Color(0.0, 0.0, 0.0, 0.0))
 				else:
 					img.set_pixel(x, y, Color(hover_color.r, hover_color.g, hover_color.b, hover_a))
+				x += 1
 				continue
 
 			var fill_a := 1.0 - _smoothstep(-0.65, 0.65, eff_sdf)
@@ -1208,6 +1368,7 @@ static func _generate_receipt_texture(is_hover: bool, seed_val: int, hover_color
 			var out_a := stroke_a + fill_a * (1.0 - stroke_a)
 			if out_a <= 0.002:
 				img.set_pixel(x, y, Color(0.0, 0.0, 0.0, 0.0))
+				x += 1
 				continue
 
 			var edge_shade := clampf(1.0 - (-sdf) / 22.0, 0.0, 1.0)
@@ -1237,6 +1398,7 @@ static func _generate_receipt_texture(is_hover: bool, seed_val: int, hover_color
 			var out_g := (INK_DARK.g * stroke_a + p_g * fill_a * inv_s) / out_a
 			var out_b := (INK_DARK.b * stroke_a + p_b * fill_a * inv_s) / out_a
 			img.set_pixel(x, y, Color(out_r, out_g, out_b, out_a))
+			x += 1
 
 	return ImageTexture.create_from_image(img)
 
@@ -1706,7 +1868,7 @@ class InkPaperRuntime extends Node:
 			_scan_recursive(tree.root)
 
 	func _process(delta: float) -> void:
-		if InkTheme._animated_styleboxes.is_empty():
+		if InkTheme._animated_entries.is_empty():
 			return
 		var unscaled := delta / maxf(Engine.time_scale, 0.0001)
 		_boil_accum += unscaled
@@ -1722,48 +1884,54 @@ class InkPaperRuntime extends Node:
 	func _on_node_added(node: Node) -> void:
 		if not is_instance_valid(node):
 			return
+		if not (node is Control or node is PopupMenu or node is CanvasLayer):
+			return
+		var n := node.name
+		if n.begins_with("__") or node.has_meta("ink_paper_ignore") or node.has_meta("_ink_paper_styled"):
+			return
+		if node is CanvasLayer and not _is_dialogue_balloon_root(node):
+			return
 		call_deferred("_apply_to_node_deferred", node)
 
 	func _apply_to_node_deferred(node: Node) -> void:
 		if not is_instance_valid(node) or not node.is_inside_tree():
 			return
-		if node is Control and (node as Control).has_meta("ink_paper_ignore"):
+		if node.has_meta("ink_paper_ignore") or node.has_meta("_ink_paper_styled"):
 			return
 		if _is_excluded(node):
 			return
-		if node is Control and "tooltip_text" in node and (node as Control).tooltip_text != "":
-			TooltipManager.adopt_native_tooltip(node as Control)
 
 		if _is_dialogue_balloon_root(node):
 			InkTheme.style_dialogue_balloon(node)
 			return
 
-		if _is_in_dialogue_balloon(node):
-			if node is Button:
-				InkTheme.apply_button_variant(node as Button, "paper", false)
-			elif node is Panel or node is PanelContainer:
-				var pctrl := node as Control
-				if not pctrl.name.to_lower().contains("dim") and pctrl.modulate.a > 0.01 and pctrl.self_modulate.a > 0.01:
-					InkTheme.apply_panel_variant(pctrl, "cream", false, Vector4(16.0, 12.0, 16.0, 12.0))
-			return
+		if node is Control and "tooltip_text" in node and (node as Control).tooltip_text != "":
+			TooltipManager.adopt_native_tooltip(node as Control)
 
 		if node is PopupMenu:
-			if not node.has_meta("_ink_paper_styled"):
-				InkTheme.style_popup_menu(node as PopupMenu, _is_compact_context(node))
+			InkTheme.style_popup_menu(node as PopupMenu, _is_compact_context(node))
 			return
 
 		if not (node is Control):
 			return
 
 		var ctrl := node as Control
-		if ctrl.name == "__TextIconsRTL" or ctrl.name == "__InkPaperBackdrop" or ctrl.name == "__InkDividerLine" or ctrl.name == "__CooldownOverlay" or ctrl.name == "__BeerSliderTrack":
+		if ctrl.name.begins_with("__"):
 			return
 		if ctrl is Slider or ctrl is ColorRect or ctrl is TextureRect or ctrl is TextureProgressBar:
 			return
-		if ctrl.has_meta("_ink_paper_styled"):
-			return
 		if ctrl.modulate.a <= 0.01 or ctrl.self_modulate.a <= 0.01:
 			return
+
+		var is_button := ctrl is BaseButton
+		var is_panel := (ctrl is Panel or ctrl is PanelContainer)
+		if is_button or is_panel:
+			if _is_in_dialogue_balloon(node):
+				if is_button and ctrl is Button:
+					InkTheme.apply_button_variant(ctrl as Button, "paper", false)
+				elif is_panel and not ctrl.name.to_lower().contains("dim"):
+					InkTheme.apply_panel_variant(ctrl, "cream", false, Vector4(16.0, 12.0, 16.0, 12.0))
+				return
 
 		var compact := _is_compact_context(ctrl)
 		if ctrl is CheckButton:
@@ -1790,7 +1958,7 @@ class InkPaperRuntime extends Node:
 			InkTheme.style_divider(ctrl, false)
 		elif ctrl is VSeparator:
 			InkTheme.style_divider(ctrl, true)
-		elif ctrl is Panel or ctrl is PanelContainer:
+		elif is_panel:
 			if ctrl.material == null and not ctrl.has_theme_stylebox_override("panel"):
 				InkTheme.apply_panel_variant(ctrl, "cream", compact)
 
@@ -1798,13 +1966,13 @@ class InkPaperRuntime extends Node:
 		var cur := node
 		while is_instance_valid(cur):
 			var n := cur.name
-			if InkTheme.EXCLUDED_ANCESTORS.has(n):
+			if InkTheme._excluded_ancestor_set.has(n):
 				return true
 			if cur is Control and (cur as Control).has_meta("ink_paper_ignore"):
 				return true
 			if cur is SubViewport:
 				var p := cur.get_parent()
-				if is_instance_valid(p) and (p.name == "Base_viewport" or p.name == "Sprite3D"):
+				if is_instance_valid(p) and (p.name == &"Base_viewport" or p.name == &"Sprite3D"):
 					var gp := p.get_parent()
 					if is_instance_valid(gp) and (gp.name.begins_with("Recipt") or gp.name.begins_with("BaseNpc") or gp.name.begins_with("seat")):
 						return true
@@ -1814,7 +1982,7 @@ class InkPaperRuntime extends Node:
 	func _is_compact_context(node: Node) -> bool:
 		var cur := node
 		while is_instance_valid(cur):
-			if cur.name == "DebugMenu":
+			if cur.name == &"DebugMenu":
 				return true
 			cur = cur.get_parent()
 		if node is Control and (node as Control).custom_minimum_size.y > 0.0 and (node as Control).custom_minimum_size.y <= 34.0:
@@ -1822,7 +1990,7 @@ class InkPaperRuntime extends Node:
 		return false
 
 	func _is_dialogue_balloon_root(node: Node) -> bool:
-		return node.name == "Main_Ballon" or node.name == "ExampleBalloon" or (node is CanvasLayer and node.get_node_or_null("Balloon") != null and node.find_child("DialogueLabel", true, false) != null)
+		return node.name == &"Main_Ballon" or node.name == &"ExampleBalloon" or (node is CanvasLayer and node.get_node_or_null("Balloon") != null and node.find_child("DialogueLabel", true, false) != null)
 
 	func _is_in_dialogue_balloon(node: Node) -> bool:
 		var cur := node.get_parent()
