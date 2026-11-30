@@ -56,6 +56,12 @@ var _last_combo_multiplier: float = 1.0
 var _payment_given: bool = false
 var _locked_frame: int = -1
 
+const PATIENCE_BASE_Y := 1.48
+const PATIENCE_WORLD_GAP := 0.07
+const PATIENCE_WORLD_Z_OFFSET := 0.05
+const PATIENCE_CARD_HALF_HEIGHT_PX := 26.0
+static var _sprite_top_cache: Dictionary = {}
+
 const SATISFACTORY_THRESHOLD := 0.6
 const POSITIVE_SCORE_THRESHOLD := 0.85
 const MID_SCORE_THRESHOLD := 0.6
@@ -121,10 +127,83 @@ func _apply_species_scale() -> void:
 	if patience_sprite and base_scale.x > 0.01:
 		var inv_factor := minf(10.0, 0.5 / base_scale.x)
 		patience_sprite.scale = Vector3.ONE * (inv_factor * p_scale)
-		var base_patience_y := 1.48
-		var p_offset := species_def.get_patience_offset() if species_def and species_def.has_method("get_patience_offset") else Vector3.ZERO
-		patience_sprite.position = Vector3(p_offset.x, base_patience_y + p_offset.y, p_offset.z)
+	_update_patience_transform()
 	_sync_hitbox_to_standard(species_def.get_seat_offset() if species_def else Vector3.ZERO)
+
+func _get_sprite_top_local_y() -> float:
+	if texture == null:
+		return PATIENCE_BASE_Y
+	var dims: Rect2 = get_item_rect()
+	if dims.size.y <= 0.0 or pixel_size <= 0.000001:
+		return PATIENCE_BASE_Y
+
+	var h_cnt := maxi(1, hframes)
+	var v_cnt := maxi(1, vframes)
+	var cache_key := "%d_%d_%d_%s_%s" % [texture.get_rid().get_id(), h_cnt, v_cnt, str(region_enabled), str(region_rect)]
+	var min_y_in_frame: int = 0
+	var max_y_in_frame: int = 0
+	var frame_h: int = maxi(1, roundi(dims.size.y))
+
+	if _sprite_top_cache.has(cache_key):
+		var cached: Dictionary = _sprite_top_cache[cache_key]
+		min_y_in_frame = int(cached["min_y"])
+		max_y_in_frame = int(cached["max_y"])
+		frame_h = int(cached["frame_h"])
+	else:
+		var img: Image = texture.get_image()
+		if img != null and not img.is_empty():
+			if img.is_compressed():
+				img = img.duplicate() as Image
+				img.decompress()
+			var img_w := img.get_width()
+			var img_h := img.get_height()
+			var rx0 := clampi(int(region_rect.position.x), 0, img_w) if region_enabled else 0
+			var ry0 := clampi(int(region_rect.position.y), 0, img_h) if region_enabled else 0
+			var rx1 := clampi(int(region_rect.end.x), rx0, img_w) if region_enabled else img_w
+			var ry1 := clampi(int(region_rect.end.y), ry0, img_h) if region_enabled else img_h
+			frame_h = maxi(1, (ry1 - ry0) / v_cnt)
+			min_y_in_frame = frame_h
+			max_y_in_frame = -1
+			for y in range(ry0, ry1):
+				var y_in_f := (y - ry0) % frame_h
+				for x in range(rx0, rx1):
+					if img.get_pixel(x, y).a > 0.05:
+						if y_in_f < min_y_in_frame:
+							min_y_in_frame = y_in_f
+						if y_in_f > max_y_in_frame:
+							max_y_in_frame = y_in_f
+						break
+			if max_y_in_frame < min_y_in_frame:
+				min_y_in_frame = 0
+				max_y_in_frame = frame_h - 1
+		else:
+			min_y_in_frame = 0
+			max_y_in_frame = frame_h - 1
+		_sprite_top_cache[cache_key] = {
+			"min_y": min_y_in_frame,
+			"max_y": max_y_in_frame,
+			"frame_h": frame_h,
+		}
+
+	var sy: float = dims.size.y / float(maxi(1, frame_h))
+	var pad_top_px: float = float(maxi(0, frame_h - 1 - max_y_in_frame)) if flip_v else float(min_y_in_frame)
+	return (dims.end.y - pad_top_px * sy) * pixel_size
+
+func _update_patience_transform() -> void:
+	var patience_sprite := get_node_or_null("Sprite3D") as Sprite3D
+	if not patience_sprite:
+		return
+	patience_sprite.render_priority = maxi(2, patience_sprite.render_priority)
+	var p_offset := species_def.get_patience_offset() if species_def and species_def.has_method("get_patience_offset") else Vector3.ZERO
+	var eff_scale_y := maxf(absf(scale.y), 0.001)
+	var eff_scale_z := maxf(absf(scale.z), 0.001)
+	var world_gap_local := PATIENCE_WORLD_GAP / eff_scale_y
+	var card_half_local := PATIENCE_CARD_HALF_HEIGHT_PX * patience_sprite.pixel_size * absf(patience_sprite.scale.y)
+	var safe_y := _get_sprite_top_local_y() + world_gap_local + card_half_local
+	var legacy_y := PATIENCE_BASE_Y + p_offset.y
+	var final_y := maxf(legacy_y, safe_y)
+	var final_z := (PATIENCE_WORLD_Z_OFFSET / eff_scale_z) + p_offset.z
+	patience_sprite.position = Vector3(p_offset.x, final_y, final_z)
 
 func _sync_hitbox_to_standard(seat_off: Vector3) -> void:
 	var inv_x: float = 1.0 / maxf(absf(base_scale.x), 0.001)
@@ -156,6 +235,7 @@ func _apply_bounce_scale(factor: float) -> void:
 
 func _refresh_visual_scale() -> void:
 	scale = base_scale * visual_scale_multiplier * Vector3(_bounce_factor, _bounce_factor * 0.998, 1.0)
+	_update_patience_transform()
 
 func _get_active_tool() -> String:
 	if GameState.player and GameState.player.has_method("return_tool"):
@@ -1023,6 +1103,7 @@ func set_sprite_texture(tex_path: Variant) -> void:
 		new_tex = load(str(tex_path)) as Texture2D
 	if new_tex:
 		texture = new_tex
+		_update_patience_transform()
 
 func set_tint(color_val: Variant) -> void:
 	var col := Color.WHITE

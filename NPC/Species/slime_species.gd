@@ -178,3 +178,5 @@ func _keep_patience_readable(target_npc: Sprite3D, target_mult: float) -> void:
 		var effective_x: float = b_scale.x * target_mult
 		var inv_factor: float = minf(2.2, 0.5 / maxf(effective_x, 0.01))
 		patience_sprite.scale = Vector3.ONE * inv_factor
+	if target_npc.has_method("_update_patience_transform"):
+		target_npc._update_patience_transform()
