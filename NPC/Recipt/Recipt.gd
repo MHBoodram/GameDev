@@ -11,31 +11,41 @@ var board_slot_position: Vector3 = Vector3.ZERO
 var board_slot_quaternion: Quaternion = Quaternion.IDENTITY
 var board_slot_scale: Vector3 = Vector3.ONE
 var _move_tween: Tween = null
+var _is_highlighted: bool = false
 
-@export var hold_lift: float = 0.3
-@export var snap_to_glass: bool = true
-@export var snap_offset: Vector3 = Vector3(0, 0.5, 0)
-@export var follow_speed: float = 20.0
+func _init() -> void:
+	hold_lift = 0.3
+	snap_to_glass = true
+	follow_speed = 20.0
 
 func ready() -> void:
 	base_y_position = 1.6
+	_apply_paper_material()
 	if recipt_2d:
 		recipt_2d._set_seat_number(seat_num)
 
+func can_highlight_on_hover() -> bool:
+	return ordered
+
+func set_highlight(enabled: bool) -> void:
+	var next_state := enabled and ordered
+	if _is_highlighted == next_state:
+		return
+	_is_highlighted = next_state
+	if is_instance_valid(recipt_2d) and recipt_2d.has_method("set_hovered"):
+		recipt_2d.set_hovered(_is_highlighted)
+
+func _apply_paper_material() -> void:
+	var paper_mesh := get_node_or_null("PaperMesh") as MeshInstance3D
+	if is_instance_valid(paper_mesh):
+		paper_mesh.visible = false
+	var base_vp := get_node_or_null("Base_viewport") as Sprite3D
+	if is_instance_valid(base_vp):
+		base_vp.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+		base_vp.modulate = Color.WHITE
+
 func _is_drag_blocked() -> bool:
 	return not ordered
-
-func _get_drag_follow_speed() -> float:
-	return follow_speed
-
-func _get_drag_hold_lift() -> float:
-	return hold_lift
-
-func _get_free_drag_target(delta: float) -> Vector3:
-	if snap_to_glass and camera and is_instance_valid(current_hovered_target) and can_interact_with(current_hovered_target):
-		var to_cam := (camera.global_position - current_hovered_target.global_position).normalized()
-		return current_hovered_target.global_position + snap_offset + to_cam * hold_lift
-	return super._get_free_drag_target(delta)
 
 func _process(delta: float) -> void:
 	super._process(delta)
@@ -71,6 +81,15 @@ func get_receipt_dimensions() -> Vector2:
 	var base_dims := get_base_receipt_dimensions()
 	return Vector2(base_dims.x * absf(scale.x), base_dims.y * absf(scale.z))
 
+func get_viewport_aspect_compensation() -> float:
+	var base_vp := get_node_or_null("Base_viewport") as Sprite3D
+	if is_instance_valid(base_vp):
+		var sx := absf(base_vp.scale.x)
+		var sy := absf(base_vp.scale.y)
+		if sx > 0.0001 and sy > 0.0001:
+			return sy / sx
+	return 1.0
+
 func _moving_to_board(target_pos: Vector3, target_basis: Basis, duration: float = 0.5, target_scale: Vector3 = Vector3.ONE) -> void:
 	has_board_slot = true
 	board_slot_position = target_pos
@@ -89,10 +108,13 @@ func _moving_to_board(target_pos: Vector3, target_basis: Basis, duration: float 
 func clear_board_slot() -> void:
 	has_board_slot = false
 	ordered = false
+	set_highlight(false)
 	board_slot_scale = Vector3.ONE
 	if _move_tween and _move_tween.is_valid():
 		_move_tween.kill()
 	scale = Vector3.ONE
+	if recipt_2d and recipt_2d.has_method("clear_drink_order"):
+		recipt_2d.clear_drink_order()
 
 func _moving_to(to: Marker3D) -> void:
 	if _move_tween and _move_tween.is_valid():
@@ -106,6 +128,13 @@ func _write(words: String) -> void:
 	if recipt_2d:
 		recipt_2d._label_change(words)
 		recipt_2d._set_seat_number(seat_num)
+
+func _set_drink_order(order: DrinkOrder, drink_name: String = "", species_def: SpeciesBase = null, modifier: ModifierBase = null) -> void:
+	if recipt_2d:
+		if recipt_2d.has_method("_set_drink_order"):
+			recipt_2d._set_drink_order(order, drink_name, species_def, modifier, get_viewport_aspect_compensation())
+		if recipt_2d.has_method("_set_seat_number"):
+			recipt_2d._set_seat_number(seat_num)
 
 func _set_customer_info(seat: int, race: String = "", icon_texture: Texture2D = null) -> void:
 	seat_num = seat

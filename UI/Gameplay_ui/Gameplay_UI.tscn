@@ -9,10 +9,15 @@
 [ext_resource type="FontFile" uid="uid://b82bj4uglyu75" path="res://Assets/Font/fs-a-pixel-away.otf" id="6_bfal7"]
 [ext_resource type="Texture2D" uid="uid://bxv0tx0mkbbhx" path="res://Assets/UI/peter.png" id="8_ybnoy"]
 [ext_resource type="PackedScene" uid="uid://c4jh4vubhebwg" path="res://UI/Gameplay_ui/tool_circle.tscn" id="9_er0l6"]
+[ext_resource type="Script" uid="uid://ce3sgw4eqky73" path="res://UI/ink_progress_bar.gd" id="10_inkbar"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_dd6x2"]
 shader = ExtResource("2_p43d3")
 shader_parameter/effect_amount = 1.00000016625
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_j21o4"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_rowxd"]
 
 [sub_resource type="Gradient" id="Gradient_ea1ie"]
 colors = PackedColorArray(1, 1, 1, 1, 0, 0, 0, 0)
@@ -115,57 +120,161 @@ grow_vertical = 2
 offset_right = 40.0
 offset_bottom = 40.0
 
-[node name="Left Container" type="VBoxContainer" parent="." unique_id=1974922797]
-offset_left = 27.0
-offset_top = 23.0
-offset_right = 177.0
-offset_bottom = 200.0
+[node name="Left Container" type="HBoxContainer" parent="." unique_id=1974922797]
+offset_left = 14.0
+offset_top = 12.0
+offset_right = 40.0
+offset_bottom = 40.0
 mouse_filter = 2
+theme_override_constants/separation = -6
 
-[node name="Timer" type="TextureProgressBar" parent="Left Container" unique_id=1415814912]
+[node name="TimerCard" type="PanelContainer" parent="Left Container" unique_id=1974922801]
+z_index = 1
 layout_mode = 2
 mouse_filter = 2
-max_value = 300.0
-value = 300.0
+
+[node name="VBox" type="VBoxContainer" parent="Left Container/TimerCard" unique_id=1974922812]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="NightBadge" type="PanelContainer" parent="Left Container/TimerCard/VBox" unique_id=1974922804]
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+
+[node name="NightLabel" type="Label" parent="Left Container/TimerCard/VBox/NightBadge" unique_id=1974922805]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
+theme_override_fonts/font = ExtResource("6_0kmbd")
+theme_override_font_sizes/font_size = 18
+text = "Night 1"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BannerIcons" type="HBoxContainer" parent="Left Container/TimerCard/VBox" unique_id=856991827]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TimerWrap" type="CenterContainer" parent="Left Container/TimerCard/VBox" unique_id=1974922803]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Timer" type="TextureProgressBar" parent="Left Container/TimerCard/VBox/TimerWrap" unique_id=1415814912]
+texture_filter = 1
+custom_minimum_size = Vector2(68, 68)
+layout_mode = 2
+mouse_filter = 2
+max_value = 120.0
+value = 120.0
 fill_mode = 5
+nine_patch_stretch = true
 texture_under = ExtResource("3_xl5tu")
 texture_progress = ExtResource("4_jsh06")
 
-[node name="Label" type="Label" parent="Left Container" unique_id=1938570450]
-visible = false
+[node name="TimeLabel" type="Label" parent="Left Container/TimerCard/VBox/TimerWrap/Timer" unique_id=1974922806]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_colors/font_outline_color = Color(0.980392, 0.960784, 0.894118, 1)
+theme_override_constants/outline_size = 3
+theme_override_fonts/font = ExtResource("6_0kmbd")
+theme_override_font_sizes/font_size = 20
+text = "02:00"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="QuotaCard" type="PanelContainer" parent="Left Container" unique_id=1974922813]
 layout_mode = 2
-text = "Time"
+size_flags_vertical = 0
+mouse_filter = 2
+
+[node name="QuotaRow" type="HBoxContainer" parent="Left Container/QuotaCard" unique_id=1974922809]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="TitleLabel" type="Label" parent="Left Container/QuotaCard/QuotaRow" unique_id=1974922810]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.364706, 0.258824, 0.172549, 1)
+theme_override_constants/outline_size = 0
+theme_override_fonts/font = ExtResource("6_0kmbd")
+theme_override_font_sizes/font_size = 20
+text = "Quota"
+vertical_alignment = 1
+
+[node name="QuotaBar" type="ProgressBar" parent="Left Container/QuotaCard/QuotaRow" unique_id=1974922811]
+texture_filter = 1
+custom_minimum_size = Vector2(168, 24)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxEmpty_j21o4")
+theme_override_styles/fill = SubResource("StyleBoxEmpty_rowxd")
+max_value = 150.0
+value = 150.0
+show_percentage = false
+script = ExtResource("10_inkbar")
+palette_preset = "green"
+custom_gradient_colors = PackedColorArray()
+bar_text = "500 / 150 {coin}"
+text_font_size = 18
+metadata/_ink_paper_styled = true
+
+[node name="Mid Container" type="VBoxContainer" parent="." unique_id=1882053583]
+visible = false
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -155.0
+offset_top = 16.0
+offset_right = 155.0
+offset_bottom = 40.0
+grow_horizontal = 2
+mouse_filter = 2
 
 [node name="Right Container" type="VBoxContainer" parent="." unique_id=2077872928]
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -203.0
-offset_top = 25.0
-offset_right = -29.0
-offset_bottom = 93.0
+offset_left = -256.0
+offset_top = 14.0
+offset_right = -16.0
+offset_bottom = 40.0
 grow_horizontal = 0
 mouse_filter = 2
 
-[node name="Money" type="HBoxContainer" parent="Right Container" unique_id=965083668]
-layout_mode = 2
-
-[node name="TextureRect" type="TextureRect" parent="Right Container/Money" unique_id=877871733]
+[node name="LedgerCard" type="PanelContainer" parent="Right Container" unique_id=2077872931]
 layout_mode = 2
 mouse_filter = 2
-texture = ExtResource("3_ea1ie")
 
-[node name="Label" type="Label" parent="Right Container/Money" unique_id=2003636857]
+[node name="VBox" type="VBoxContainer" parent="Right Container/LedgerCard" unique_id=2077872932]
 layout_mode = 2
-theme_override_colors/font_color = Color(0, 0, 0, 1)
-theme_override_colors/font_outline_color = Color(1, 1, 1, 1)
-theme_override_constants/outline_size = 5
-theme_override_fonts/font = ExtResource("6_0kmbd")
-theme_override_font_sizes/font_size = 100
-text = "500"
+mouse_filter = 2
+theme_override_constants/separation = 5
 
-[node name="CPUParticles2D" type="CPUParticles2D" parent="Right Container/Money" unique_id=189273426]
-position = Vector2(32, 30)
+[node name="Money" type="HBoxContainer" parent="Right Container/LedgerCard/VBox" unique_id=965083668]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="TextureRect" type="TextureRect" parent="Right Container/LedgerCard/VBox/Money" unique_id=877871733]
+texture_filter = 1
+custom_minimum_size = Vector2(26, 26)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("3_ea1ie")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CPUParticles2D" type="CPUParticles2D" parent="Right Container/LedgerCard/VBox/Money/TextureRect" unique_id=189273426]
+position = Vector2(13, 13)
 emitting = false
 amount = 6
 texture = ExtResource("3_ea1ie")
@@ -175,6 +284,64 @@ gravity = Vector2(0, 941.235)
 initial_velocity_min = 148.52
 initial_velocity_max = 148.52
 color_ramp = SubResource("Gradient_ea1ie")
+
+[node name="TitleLabel" type="Label" parent="Right Container/LedgerCard/VBox/Money" unique_id=2077872933]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.364706, 0.258824, 0.172549, 1)
+theme_override_constants/outline_size = 0
+theme_override_fonts/font = ExtResource("6_0kmbd")
+theme_override_font_sizes/font_size = 24
+text = "Coins"
+vertical_alignment = 1
+
+[node name="Label" type="Label" parent="Right Container/LedgerCard/VBox/Money" unique_id=2003636857]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
+theme_override_fonts/font = ExtResource("6_0kmbd")
+theme_override_font_sizes/font_size = 34
+text = "500"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="RightDivider" type="ColorRect" parent="Right Container/LedgerCard/VBox" unique_id=2077872934]
+custom_minimum_size = Vector2(0, 4)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.168627, 0.137255, 0.109804, 0)
+
+[node name="OverallRow" type="HBoxContainer" parent="Right Container/LedgerCard/VBox" unique_id=2077872935]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="TitleLabel" type="Label" parent="Right Container/LedgerCard/VBox/OverallRow" unique_id=2077872936]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.364706, 0.258824, 0.172549, 1)
+theme_override_constants/outline_size = 0
+theme_override_fonts/font = ExtResource("6_0kmbd")
+theme_override_font_sizes/font_size = 22
+text = "Overall Rep"
+vertical_alignment = 1
+
+[node name="ValueLabel" type="Label" parent="Right Container/LedgerCard/VBox/OverallRow" unique_id=2077872937]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
+theme_override_fonts/font = ExtResource("6_0kmbd")
+theme_override_font_sizes/font_size = 26
+text = "0"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="SpeciesGrid" type="GridContainer" parent="Right Container/LedgerCard/VBox" unique_id=2077872938]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 4
+columns = 2
 
 [node name="ColorRect3" type="ColorRect" parent="." unique_id=1524664127]
 offset_left = 248.0
@@ -273,32 +440,6 @@ grow_vertical = 2
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=1530023701]
 libraries/ = SubResource("AnimationLibrary_ybnoy")
-
-[node name="Mid Container" type="VBoxContainer" parent="." unique_id=1882053583]
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = 414.0
-offset_top = 133.0
-offset_right = 626.0
-offset_bottom = 272.0
-grow_horizontal = 2
-mouse_filter = 2
-
-[node name="Money" type="HBoxContainer" parent="Mid Container" unique_id=1160834503]
-layout_mode = 2
-mouse_filter = 2
-
-[node name="Label" type="Label" parent="Mid Container/Money" unique_id=82441954]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0, 0, 1)
-theme_override_colors/font_outline_color = Color(1, 1, 1, 1)
-theme_override_constants/outline_size = 5
-theme_override_fonts/font = ExtResource("6_0kmbd")
-theme_override_font_sizes/font_size = 100
-text = "Quota:
-550"
-horizontal_alignment = 1
 
 [node name="ToolCircle" parent="." unique_id=714600700 instance=ExtResource("9_er0l6")]
 mouse_filter = 2

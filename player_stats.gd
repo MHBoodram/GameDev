@@ -4,32 +4,23 @@ signal money_changed(new_value: float, delta: float)
 signal overall_reputation_changed(new_value: float, delta: float)
 signal species_reputation_changed(species_name: String, new_value: float, delta: float)
 
-var previous_money : float = 0
-var money : float = 0
-var overall_reputation : float = 0.0
-var reputation_species : Dictionary = {}
-var night_species_delta : Dictionary = {}
+const MIN_INGREDIENT_UNLOCK_NIGHT: int = 3
+const INITIAL_MONEY: float = 500.0
 
-var upgrades : Dictionary = {
-	"Drinks":
-		{
-
-		},
-	"Ingredients":
-		{
-
-		},
-	"Marketing":
-		{
-
-		}
+const INGREDIENT_UNLOCK_NIGHTS := {
+	"Hand": 1,
+	"Knife": 2,
+	"Blood": 2,
+	"Garnishes": 3,
+	"Ice": 3,
 }
 
-var overall_marketing : float = 1.0
-var species_marketing : Dictionary = {}
-var species_banners : Dictionary = {}
+const INGREDIENT_BASE_COST: int = 40
+const INGREDIENT_COST_OVERRIDES := {}
+const INGREDIENT_COST_PER_NIGHT_ADD: float = 0.0
+const INGREDIENT_COST_PER_NIGHT_MULT: float = 1.25
 
-var unlocks : Dictionary = {
+const DEFAULT_UNLOCKS := {
 	"Drinks" :{
 		"gin" : true,
 		"rum" : false,
@@ -39,40 +30,79 @@ var unlocks : Dictionary = {
 		"whiskey" : false,
 	},
 	"Ingredients":{
+		"Knife" : false,
 		"Blood" : false,
 		"Fishing_Rod" : false,
-		"Mag" : false
+		"Mag" : false,
+		"Garnishes" : false,
+		"Ice" : false
 	},
-	"Upgrades":{
-		"Jukebox" : false,
-		"Human Banner" : false,
-		"Vampire Banner" : false,
-		"Slime Banner" : false,
-		"Tiny Banner" : false,
-		"Instant Refill" : false,
-		"Drinks Size Increase" : false,
-		"Drinks Auto Increase" : false
+	"Tools":{
+		"Hand" : true,
+		"Knife" : false,
+		"Mag" : false,
+		"Fishing_Rod" : false
 	},
+	"Upgrades":{},
 	"Recipes":{
 		"BLOODY MARY" : false,
 		"Classic Mojito" : false,
 	}
 }
 
-var unlock_passive: Dictionary = {
-	"Drinks Auto Increase" : 0,
-	"Drinks Size Increase" : 0,
-	"Combo Extension Increase" : 0
-}
+var previous_money : float = 0
+var money : float = INITIAL_MONEY
+var overall_reputation : float = 0.0
+var reputation_species : Dictionary = {}
+var night_species_delta : Dictionary = {}
+var overall_marketing : float = 1.0
+var species_marketing : Dictionary = {}
+var species_banners : Dictionary = {}
+
+var unlocks : Dictionary = DEFAULT_UNLOCKS.duplicate(true)
+
+var unlock_passive: Dictionary = {}
 
 
 
 func _ready() -> void:
 	sync_species_registry()
+	sync_upgrade_registry()
+
+func reset_for_new_game() -> void:
+	previous_money = 0.0
+	money = INITIAL_MONEY
+	overall_reputation = 0.0
+	reputation_species.clear()
+	night_species_delta.clear()
+	overall_marketing = 1.0
+	species_marketing.clear()
+	species_banners.clear()
+	unlocks = DEFAULT_UNLOCKS.duplicate(true)
+	unlock_passive.clear()
+	UpgradeRegistry.reset_all_upgrades(self)
+	sync_species_registry()
+	sync_upgrade_registry()
 
 func sync_species_registry() -> void:
 	for sp in SpeciesRegistry.get_all_species():
 		_ensure_species_entry(sp.display_name, sp.default_marketing_weight)
+
+func sync_upgrade_registry() -> void:
+	UpgradeRegistry.sync_with_player_stats(self)
+
+func get_all_upgrades() -> Array[UpgradeDef]:
+	return UpgradeRegistry.get_all_upgrades()
+
+func get_upgrade_level(upgrade_id: String) -> int:
+	return UpgradeRegistry.get_level(upgrade_id, self)
+
+func unlock_upgrade(upgrade_id: String, levels: int = 1) -> bool:
+	return UpgradeRegistry.unlock_upgrade(upgrade_id, self, levels)
+
+func unlock_all_upgrades() -> void:
+	sync_species_registry()
+	UpgradeRegistry.unlock_all_upgrades(self)
 
 func _ensure_species_entry(key: String, default_marketing: float = 0.0) -> void:
 	if not reputation_species.has(key):
@@ -82,7 +112,7 @@ func _ensure_species_entry(key: String, default_marketing: float = 0.0) -> void:
 	if not species_marketing.has(key):
 		species_marketing[key] = default_marketing
 	if not species_banners.has(key):
-		species_banners[key] = false
+		species_banners[key] = 0
 
 func has_unlock(category: String, key: String) -> bool:
 	if not unlocks.has(category):
@@ -96,6 +126,109 @@ func has_unlock(category: String, key: String) -> bool:
 			return bool(cat_dict[k])
 	return false
 
+func is_tool_ingredient(item_id: String) -> bool:
+	var target_lower := item_id.to_lower().strip_edges()
+	if target_lower == "knife" or target_lower == "mag" or target_lower == "fishing_rod" or target_lower == "hand":
+		return true
+	if unlocks.has("Tools"):
+		for k in unlocks["Tools"].keys():
+			if str(k).to_lower().strip_edges() == target_lower:
+				return true
+	return false
+
+func get_ingredient_unlock_night(item_id: String) -> int:
+	var target_lower := item_id.to_lower().strip_edges()
+	for k in INGREDIENT_UNLOCK_NIGHTS.keys():
+		if str(k).to_lower().strip_edges() == target_lower:
+			return int(INGREDIENT_UNLOCK_NIGHTS[k])
+	if is_tool_ingredient(item_id):
+		return 0
+	return MIN_INGREDIENT_UNLOCK_NIGHT
+
+func can_offer_ingredient_free_pick(item_id: String, night_number: int) -> bool:
+	var target_lower := item_id.to_lower().strip_edges()
+	if night_number == 1:
+		return target_lower == "knife"
+	if is_tool_ingredient(item_id):
+		return true
+	if target_lower == "garnishes" or target_lower == "ice":
+		return night_number >= MIN_INGREDIENT_UNLOCK_NIGHT
+	return true
+
+func can_buy_ingredient_in_shop(item_id: String, night_number: int) -> bool:
+	var target_lower := item_id.to_lower().strip_edges()
+	if night_number == 1:
+		return target_lower == "knife"
+	if is_tool_ingredient(item_id):
+		return true
+	if target_lower == "garnishes" or target_lower == "ice":
+		return night_number >= MIN_INGREDIENT_UNLOCK_NIGHT
+	return true
+
+func get_ingredient_shop_cost(item_id: String, night_number: int) -> int:
+	var base_cost := INGREDIENT_BASE_COST
+	var target_lower := item_id.to_lower().strip_edges()
+	for k in INGREDIENT_COST_OVERRIDES.keys():
+		if str(k).to_lower().strip_edges() == target_lower:
+			base_cost = int(INGREDIENT_COST_OVERRIDES[k])
+			break
+	var night_idx := float(maxi(0, night_number - 1))
+	var cost := (float(base_cost) + INGREDIENT_COST_PER_NIGHT_ADD * night_idx) * pow(maxf(INGREDIENT_COST_PER_NIGHT_MULT, 0.01), night_idx)
+	return maxi(1, roundi(cost))
+
+func has_knife_unlock(fallback_when_missing: bool = true) -> bool:
+	if unlocks.has("Ingredients") and unlocks["Ingredients"].has("Knife"):
+		return has_unlock("Ingredients", "Knife")
+	if unlocks.has("Tools") and unlocks["Tools"].has("Knife"):
+		return has_unlock("Tools", "Knife")
+	return fallback_when_missing
+
+func is_tool_unlocked(tool_id: String) -> bool:
+	var clean_id := tool_id.to_lower().strip_edges()
+	if clean_id == "" or clean_id == "hand":
+		return true
+	return has_unlock("Tools", clean_id) or has_unlock("Ingredients", clean_id)
+
+func unlock_tool(tool_id: String) -> void:
+	var clean_id := tool_id.to_lower().strip_edges()
+	if clean_id == "":
+		return
+	if not unlocks.has("Tools"):
+		unlocks["Tools"] = {}
+	var tools_dict: Dictionary = unlocks["Tools"]
+	var matched_key := ""
+	for k in tools_dict.keys():
+		if str(k).to_lower() == clean_id:
+			matched_key = str(k)
+			break
+	if matched_key == "":
+		matched_key = tool_id
+	tools_dict[matched_key] = true
+
+	if unlocks.has("Ingredients"):
+		var ing_dict: Dictionary = unlocks["Ingredients"]
+		for k in ing_dict.keys():
+			if str(k).to_lower() == clean_id:
+				var was_unlocked := bool(ing_dict[k])
+				ing_dict[k] = true
+				if not was_unlocked:
+					SpeciesRegistry.on_ingredient_unlocked(str(k), self)
+		if clean_id == "knife" and ing_dict.has("Blood"):
+			var had_blood := bool(ing_dict["Blood"])
+			ing_dict["Blood"] = true
+			if not had_blood:
+				SpeciesRegistry.on_ingredient_unlocked("Blood", self)
+
+func reset_tool_unlocks() -> void:
+	if unlocks.has("Tools"):
+		for k in unlocks["Tools"].keys():
+			unlocks["Tools"][k] = (str(k).to_lower() == "hand")
+	if unlocks.has("Ingredients"):
+		for tool_key in ["Knife", "Mag", "Fishing_Rod"]:
+			for k in unlocks["Ingredients"].keys():
+				if str(k).to_lower() == tool_key.to_lower():
+					unlocks["Ingredients"][k] = false
+
 func set_species_marketing(species: String, value: float) -> void:
 	var key := _find_species_key(species)
 	species_marketing[key] = value
@@ -105,6 +238,8 @@ func _change_money(new_value: float) -> void:
 	var delta: float = new_value - old_money
 	money = new_value
 	print("[money]: ", money)
+	if GameState.gameplay_ui:
+		GameState.gameplay_ui._change_money(new_value)
 	if not is_zero_approx(delta):
 		money_changed.emit(money, delta)
 
@@ -187,10 +322,24 @@ func get_species_spawn_weight(species: String) -> float:
 	var base_weight: float = sp.base_spawn_weight if sp else 5.0
 
 	var marketing_multiplier: float = float(species_marketing.get(key, 1.0))
-	var banner_multiplier: float = 2.0 if species_banners.get(key, false) else 1.0
+	var banner_val: Variant = species_banners.get(key, 0)
+	var banner_level: int = 0
+	if banner_val is bool:
+		banner_level = 1 if (banner_val as bool) else 0
+	elif banner_val is int or banner_val is float:
+		banner_level = int(banner_val)
+
+	var banner_step: float = 1.0
+	var banner_upgrade_id := key + " Banner"
+	if UpgradeRegistry.get_upgrade(banner_upgrade_id) != null:
+		banner_step = UpgradeRegistry.get_effect_step(banner_upgrade_id, 1.0)
+
+	var banner_multiplier: float = 1.0 + float(banner_level) * banner_step
 	var final_weight: float = base_weight * marketing_multiplier * banner_multiplier
 	print("[species_weight]: ", key, " = ", final_weight)
 	return final_weight
 
-func _check_upgrades(id: String,type: String):
+func _check_upgrades(id: String, type: String):
+	if type == "Upgrades":
+		return has_unlock("Upgrades", id)
 	return unlocks[type][id]

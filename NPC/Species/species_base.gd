@@ -3,6 +3,20 @@ extends RefCounted
 
 # Base class for all customer species definitions, preferences, and gimmicks
 
+const GARNISH_DISPLAY_NAMES := {
+	"herbs": "Herb",
+	"cherries": "Cherry",
+	"olives": "Olive",
+	"lemon_whole": "Lemon Whole",
+	"lemon_half": "Lemon Half",
+	"lemon_sliced": "Lemon Sliced",
+	"lemon whole": "Lemon Whole",
+	"lemon half": "Lemon Half",
+	"lemon sliced": "Lemon Sliced",
+	"ice_ball": "Ice Ball",
+	"ice ball": "Ice Ball",
+}
+
 var species_id: String = "BASE"
 var display_name: String = "Base"
 var sort_order: int = 100
@@ -13,7 +27,11 @@ var fallback_texture_path: String = ""
 var fallback_hframes: int = 1
 var default_patience: float = 90.0
 var npc_scale: Vector3 = Vector3(0.5, 0.5, 0.5)
+var patience_scale: float = 1.0
 var seat_y_offset: float = 0.0
+var seat_offset: Vector3 = Vector3.ZERO
+var patience_y_offset: float = 0.0
+var patience_offset: Vector3 = Vector3.ZERO
 
 var base_spawn_weight: float = 5.0
 var default_marketing_weight: float = 0.0
@@ -21,6 +39,56 @@ var spawn_randomly: bool = true
 var can_be_ghost: bool = true
 var can_be_wanted: bool = true
 var disallowed_modifiers: Array[String] = []
+
+func get_seat_offset() -> Vector3:
+	return Vector3(seat_offset.x, seat_offset.y + seat_y_offset, seat_offset.z)
+
+func get_patience_offset() -> Vector3:
+	return Vector3(patience_offset.x, patience_offset.y + patience_y_offset, patience_offset.z)
+
+func _get_species_constant(const_name: String, fallback: Variant) -> Variant:
+	var script_res := get_script() as Script
+	while script_res != null:
+		var const_map := script_res.get_script_constant_map()
+		if const_map.has(const_name):
+			return const_map[const_name]
+		script_res = script_res.get_base_script()
+	return fallback
+
+func get_liked_drinks() -> Dictionary:
+	var raw_liked: Variant = _get_species_constant("LIKED_DRINKS", {})
+	var cleaned: Dictionary = {}
+	if not (raw_liked is Dictionary):
+		return cleaned
+
+	for k in (raw_liked as Dictionary).keys():
+		var clean_key := str(k).to_lower().strip_edges()
+		if clean_key == "":
+			continue
+		var weight_mult := maxf(0.0, float(raw_liked[k]))
+		cleaned[clean_key] = weight_mult
+
+	return cleaned
+
+func get_required_ingredients() -> Array[String]:
+	var raw_reqs: Variant = _get_species_constant("REQUIRED_INGREDIENTS", [])
+	var cleaned: Array[String] = []
+	if raw_reqs is Array:
+		for item in raw_reqs:
+			var ing_id := str(item).to_lower().strip_edges()
+			if ing_id != "" and not cleaned.has(ing_id):
+				cleaned.append(ing_id)
+	return cleaned
+
+func get_required_drinks() -> Array[String]:
+	var raw_reqs: Variant = _get_species_constant("REQUIRED_DRINKS", [])
+	var cleaned: Array[String] = []
+	if raw_reqs is Array:
+		for item in raw_reqs:
+			var drink_id := str(item).to_lower().strip_edges()
+			if drink_id != "" and not cleaned.has(drink_id):
+				cleaned.append(drink_id)
+	return cleaned
 
 func get_npc_resource() -> NPC:
 	if npc_resource_path != "" and ResourceLoader.exists(npc_resource_path):
@@ -38,19 +106,26 @@ func get_npc_resource() -> NPC:
 	return fallback
 
 func get_fallback_dialogue_resource() -> DialogueResource:
-	var text := get_fallback_dialogue_text()
+	return get_fallback_dialogue_resource_for_name(display_name)
+
+func get_fallback_dialogue_resource_for_name(speaker_name: String) -> DialogueResource:
+	var text := get_fallback_dialogue_text_for_name(speaker_name)
 	if text == "":
 		return null
 	return DialogueManager.create_resource_from_text(text)
 
 func get_fallback_dialogue_text() -> String:
+	return get_fallback_dialogue_text_for_name(display_name)
+
+func get_fallback_dialogue_text_for_name(speaker_name: String) -> String:
+	var s := speaker_name if speaker_name.strip_edges() != "" else display_name
 	return """~ start
-%s: Hi, I want {{_current_order_text()}}
+%s: [[Hi|Hello|Evening]], I want {{_current_order_text()}}
 do _add_recipt()
 set speaking_title = "mid"
 => END
 ~ next_order
-%s: Another one, I want {{_current_order_text()}}
+%s: [[Another one|One more]], I want {{_current_order_text()}}
 do _add_recipt()
 set speaking_title = "mid"
 => END
@@ -71,7 +146,13 @@ set emo = "mad"
 %s: This tastes awful.
 do _give_payment()
 => END
-""" % [display_name, display_name, display_name, display_name, display_name, display_name]
+~ TimeWarning1
+%s: How much longer on that drink?
+=> END
+~ afternight_1
+%s: Good evening.
+=> END
+""" % [s, s, s, s, s, s, s, s]
 
 func can_accept_modifier(modifier_id: String) -> bool:
 	var normalized := modifier_id.to_upper().strip_edges()
@@ -113,32 +194,116 @@ func get_drink_pool(stats: Node = null) -> Array[String]:
 func get_order_count(_npc: Sprite3D, _modifier: RefCounted = null) -> int:
 	return 1
 
+func pick_recipe_for_order(stats: Node = null) -> DrinkRecipe:
+	var req_ingredients := get_required_ingredients()
+	var req_drinks := get_required_drinks()
+	var matching_recipes := DrinkRegistry.get_matching_recipes(req_ingredients, stats, true, species_id, req_drinks)
+	if matching_recipes.is_empty():
+		return null
+
+	var liked_drinks := get_liked_drinks()
+	if liked_drinks.is_empty():
+		return matching_recipes.pick_random() as DrinkRecipe
+
+	var weights: Array[float] = []
+	var total_weight := 0.0
+	for recipe in matching_recipes:
+		var w := 1.0
+		var r_id := recipe.recipe_id.to_lower().strip_edges()
+		var r_name := recipe.display_name.to_lower().strip_edges()
+		if liked_drinks.has(r_id):
+			w = float(liked_drinks[r_id])
+		elif liked_drinks.has(r_name):
+			w = float(liked_drinks[r_name])
+		weights.append(w)
+		total_weight += w
+
+	if total_weight <= 0.0:
+		return matching_recipes.pick_random() as DrinkRecipe
+
+	var roll := randf_range(0.0, total_weight)
+	var acc := 0.0
+	var last_positive: DrinkRecipe = null
+	for i in range(matching_recipes.size()):
+		var w := weights[i]
+		if w <= 0.0:
+			continue
+		last_positive = matching_recipes[i]
+		acc += w
+		if roll <= acc:
+			return last_positive
+
+	return last_positive if last_positive != null else matching_recipes.pick_random() as DrinkRecipe
+
 func generate_orders(npc: Sprite3D, modifier: RefCounted = null, stats: Node = null) -> Array[DrinkOrder]:
 	var orders: Array[DrinkOrder] = []
-	var pool := get_drink_pool(stats)
-	if pool.is_empty():
-		pool.append("gin")
-
 	var count := maxi(1, get_order_count(npc, modifier))
 	if modifier and modifier.has_method("modify_order_count"):
 		count = maxi(1, int(modifier.modify_order_count(npc, count)))
+
+	var req_ingredients := get_required_ingredients()
+	var req_drinks := get_required_drinks()
 	for i in range(count):
-		var drink_name := str(pool.pick_random())
-		var order := DrinkOrder.new()
-		order.species_id = species_id
-		order.ingredients[drink_name] = 1.0
-		orders.append(order)
+		var recipe := pick_recipe_for_order(stats)
+		if recipe:
+			orders.append(DrinkRegistry.create_order_from_recipe(recipe, species_id, true))
+		else:
+			var fallback := DrinkOrder.new()
+			fallback.species_id = species_id
+			if not req_ingredients.is_empty():
+				var share := 1.0 / float(req_ingredients.size())
+				for ing_id in req_ingredients:
+					fallback.ingredients[ing_id] = share
+			elif not req_drinks.is_empty():
+				fallback.ingredients[str(req_drinks.pick_random())] = 1.0
+			else:
+				fallback.ingredients["gin"] = 1.0
+			fallback.ice_preference = DrinkRegistry.roll_ice_preference(DrinkRecipe.IcePreference.DONT_CARE)
+			orders.append(fallback)
 	return orders
 
+func format_garnish_name(garnish_id: String) -> String:
+	var clean_g := garnish_id.to_lower().strip_edges()
+	if GARNISH_DISPLAY_NAMES.has(clean_g):
+		return str(GARNISH_DISPLAY_NAMES[clean_g])
+	return clean_g.replace("_", " ").capitalize()
+
 func format_order_text(order: DrinkOrder, base_text: String) -> String:
-	if order and not order.required_processing.is_empty():
+	if order == null:
+		return base_text
+	var out := base_text
+	if order.recipe_name != "":
+		out += order.recipe_name + "\n"
+	if not order.garnishes.is_empty():
+		var garnish_counts: Dictionary = {}
+		var garnish_order: Array[String] = []
+		for g in order.garnishes:
+			var clean_g := str(g).to_lower().strip_edges()
+			if clean_g == "":
+				continue
+			if not garnish_counts.has(clean_g):
+				garnish_counts[clean_g] = 0
+				garnish_order.append(clean_g)
+			garnish_counts[clean_g] = int(garnish_counts[clean_g]) + 1
+		if not garnish_order.is_empty():
+			var garnish_names := PackedStringArray()
+			for g_key in garnish_order:
+				var count := int(garnish_counts[g_key])
+				garnish_names.append(format_garnish_name(g_key) + " x" + str(count))
+			out += "Garnish: " + ", ".join(garnish_names) + "\n"
+	if order.ice_preference == DrinkRecipe.IcePreference.REQUIRED:
+		out += "Ice\n"
+	if not order.required_processing.is_empty():
 		var tags := PackedStringArray()
 		for tag in order.required_processing:
 			tags.append(str(tag).capitalize())
-		return base_text + "(" + ", ".join(tags) + ")\n"
-	return base_text
+		out += "(" + ", ".join(tags) + ")\n"
+	return out
 
 func modify_receipt_appearance(_receipt: Node, _receipt_2d: Control) -> void:
+	pass
+
+func apply_to_preview_cup(_cup: Area3D, _order: DrinkOrder) -> void:
 	pass
 
 func on_score_drink(_served: DrinkMix, _wanted: DrinkOrder, _score_data: Dictionary) -> void:
@@ -209,4 +374,7 @@ func can_highlight_glass(_tool_id: String, _glass: Area3D) -> int:
 	return -1
 
 func on_tool_counter_action(_tool_id: String, _player: Node3D, _main_node: Node3D) -> bool:
+	return false
+
+func on_tool_world_click(_tool_id: String, _player: Node3D) -> bool:
 	return false

@@ -1,5 +1,9 @@
 extends Control
 
+const SUMMARY_FF_SCOPE := "afternight_summary"
+
+@export var summary_fast_forward_duration: float = FastForward.DEFAULT_DURATION
+
 @onready var item_scene = preload("res://UI/After_night/ItemButton.tscn")
 
 @onready var info_label: Label = $TextureRect/VBoxContainer/InfoLabel
@@ -36,47 +40,113 @@ var shopping_cart: Dictionary = {
 var quota_paid: bool = false
 var ingredient_bought: bool = false
 var marketing_bought: bool = false
+var _owns_summary_scope: bool = false
 
 const MANDATORY_INGREDIENT_COST: float = 50.0
 const MANDATORY_MARKETING_COST: float = 50.0
 
 func _ready() -> void:
+	_apply_ink_theme()
 	pay_quota_button.pressed.connect(_on_pay_quota_pressed)
 	buy_ingredient_button.pressed.connect(_on_buy_ingredient_pressed)
 	buy_marketing_button.pressed.connect(_on_buy_marketing_pressed)
 	restart_button.pressed.connect(_on_restart_pressed)
 	next_night_button.pressed.connect(_on_next_night_pressed)
 	_refresh_display()
-	#_display_recipt()
+
+func _apply_ink_theme() -> void:
+	theme = InkTheme.get_theme()
+	InkTheme.ensure_color_rect_paper($TextureRect, "cream", false)
+	InkTheme.ensure_color_rect_paper($Recipt/Recipt, "cream", false)
+	InkTheme.ensure_color_rect_paper($Marketing/Marketing, "cream", false)
+
+	InkTheme.apply_button_variant(pay_quota_button, "paper", false, 28)
+	InkTheme.apply_button_variant(buy_ingredient_button, "paper", false, 28)
+	InkTheme.apply_button_variant(buy_marketing_button, "paper", false, 28)
+	InkTheme.apply_button_variant(restart_button, "muted", false, 28)
+	InkTheme.apply_button_variant(next_night_button, "primary", false, 28)
+	InkTheme.apply_button_variant($Recipt/Recipt/Reset, "primary", false, 38)
+	InkTheme.apply_button_variant($Marketing/Marketing/VBoxContainer/Last/next_night, "primary", false, 40)
+	InkTheme.apply_button_variant($Stats, "paper", false, 36)
+
+func _exit_tree() -> void:
+	if _owns_summary_scope:
+		_owns_summary_scope = false
+		FastForward.end_scope(SUMMARY_FF_SCOPE)
 
 func _display_recipt() -> void:
+	var owns_scope := not FastForward.has_scope(SUMMARY_FF_SCOPE)
+	if owns_scope:
+		_owns_summary_scope = true
+		FastForward.begin_scope(SUMMARY_FF_SCOPE, {
+			"duration": summary_fast_forward_duration,
+			"allow_when_dialogue_open": true,
+			"priority": 50,
+		})
+
 	_top_speicies_check()
 	await _display_container($Recipt/Recipt/VBoxContainer/Top_species)
+	if not is_inside_tree():
+		_finish_owned_summary_scope(owns_scope)
+		return
 	await _display_container($Recipt/Recipt/VBoxContainer/Earning)
-	await _display_number(earning_number,(PlayerStats.money))
+	if not is_inside_tree():
+		_finish_owned_summary_scope(owns_scope)
+		return
+	await _display_number(earning_number, PlayerStats.money)
+	if not is_inside_tree():
+		_finish_owned_summary_scope(owns_scope)
+		return
 	await _display_container($Recipt/Recipt/VBoxContainer/Quota)
-	await _display_number(quota_number,(GameState.get_night_quota(GameState.night)))
-	await get_tree().create_timer(0.5).timeout
+	if not is_inside_tree():
+		_finish_owned_summary_scope(owns_scope)
+		return
+	await _display_number(quota_number, GameState.get_night_quota(GameState.night))
+	if not is_inside_tree():
+		_finish_owned_summary_scope(owns_scope)
+		return
+	await FastForward.wait(0.5, self, SUMMARY_FF_SCOPE)
+	if not is_inside_tree():
+		_finish_owned_summary_scope(owns_scope)
+		return
 	await _display_container($Recipt/Recipt/VBoxContainer/Profits)
-	await _display_container($Recipt/Recipt/VBoxContainer/Profit_number)
-	if(PlayerStats.money - GameState.get_night_quota(GameState.night) < 0):
-		proft_number.add_theme_color_override("font_color",Color(1.0, 0.0, 0.0, 1.0))
+	if not is_inside_tree():
+		_finish_owned_summary_scope(owns_scope)
+		return
+	var net_profit: float = PlayerStats.money - GameState.get_night_quota(GameState.night)
+	if net_profit < 0:
+		proft_number.add_theme_color_override("font_color", Color(0.82, 0.14, 0.12, 1.0))
 	else:
-		proft_number.add_theme_color_override("font_color",Color(0.424, 0.91, 0.0, 1.0))
-	await _display_number(proft_number,(PlayerStats.money - GameState.get_night_quota(GameState.night)),PlayerStats.money)
-	await get_tree().create_timer(1).timeout
-	if(PlayerStats.money - GameState.get_night_quota(GameState.night) < 0):
-		PlayerStats._change_money(PlayerStats.money - GameState.get_night_quota(GameState.night))
-		
-		#$Animation.play("failed_night")
+		proft_number.add_theme_color_override("font_color", Color(0.24, 0.65, 0.12, 1.0))
+	NumberInterpolator.set_number(proft_number, PlayerStats.money, " {coin}")
+	await _display_container($Recipt/Recipt/VBoxContainer/Profit_number)
+	if not is_inside_tree():
+		_finish_owned_summary_scope(owns_scope)
+		return
+	await _display_number(proft_number, net_profit, PlayerStats.money)
+	if not is_inside_tree():
+		_finish_owned_summary_scope(owns_scope)
+		return
+	await FastForward.wait(1.0, self, SUMMARY_FF_SCOPE)
+	if not is_inside_tree():
+		_finish_owned_summary_scope(owns_scope)
+		return
+	if net_profit < 0:
+		PlayerStats._change_money(net_profit)
+		_finish_owned_summary_scope(owns_scope)
 		return
 	else:
-		PlayerStats._change_money(PlayerStats.money - GameState.get_night_quota(GameState.night))
+		PlayerStats._change_money(net_profit)
 		#await get_tree().create_timer(1).timeout
 		#_move_to_out($Recipt,false)
 		#_move_to_in($Marketing,true)
 		#_populate_grid_container_pick_3("Drinks",$Marketing/Marketing/VBoxContainer/HBoxContainer/Drinks/GridContainer)
+	_finish_owned_summary_scope(owns_scope)
 
+func _finish_owned_summary_scope(owns_scope: bool) -> void:
+	if owns_scope:
+		_owns_summary_scope = false
+		FastForward.end_scope(SUMMARY_FF_SCOPE)
 
 func _move_to_in(node: ColorRect,big: bool = false):
 	var tween = get_tree().create_tween()
@@ -165,6 +235,8 @@ func _produce_unlocks_pick_3_ingrediants() -> Array:
 			#temp_array.push_back(x)
 	for x in PlayerStats.unlocks["Ingredients"]:
 		if(!PlayerStats.unlocks["Ingredients"][x]):
+			if not PlayerStats.can_offer_ingredient_free_pick(str(x), GameState.night):
+				continue
 			temp_array.push_back(x)
 		if(temp_array.size() >= 3):
 			break
@@ -187,9 +259,11 @@ func _populate_grid_container(type: String, container: GridContainer):
 			item_slot.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_FILL
 			target_container.add_child(item_slot)
 
-func _display_container(container: Control) -> void:
+func _display_container(container: Control, fast_forward_duration: float = -1.0) -> void:
 	container.show()
 	await get_tree().process_frame
+	if not is_instance_valid(container) or not is_inside_tree():
+		return
 	container.pivot_offset = container.size / 2
 	container.scale = Vector2(2.0, 2.0)
 	container.rotation_degrees = 0.0
@@ -197,17 +271,15 @@ func _display_container(container: Control) -> void:
 	tween.tween_property(container, "scale", Vector2.ONE, 1.0)
 	#tween.tween_property(container, "rotation_degrees", 360.0, 1.0)
 	tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var ff_opts := {"duration": fast_forward_duration} if fast_forward_duration >= 0.0 else {}
+	FastForward.track_tween(tween, 1.0, SUMMARY_FF_SCOPE, ff_opts)
 
-func _display_number(label: Label, to: float,from: float = 0) -> void:
+func _display_number(label: Label, to: float, from: float = 0.0, duration: float = NumberInterpolator.DEFAULT_SUMMARY_DURATION, fast_forward_duration: float = -1.0) -> void:
 	label.show()
-	var tween := create_tween()
-	var duration = min(to/150,3)
-	print(duration)
-	tween.tween_method(
-		func(value): label.text = str(int(value)),
-		float(from), float(to), duration
-	)
-	await tween.finished
+	var ff_opts := {"duration": fast_forward_duration} if fast_forward_duration >= 0.0 else {}
+	var tween := NumberInterpolator.interpolate(label, to, from, duration, " {coin}", "", 0, SUMMARY_FF_SCOPE, ff_opts)
+	if tween and tween.is_valid():
+		await tween.finished
 	#while not Input.is_action_just_pressed("Left_click"):
 		#await get_tree().process_frame
 
@@ -218,15 +290,23 @@ func _top_speicies_check() -> void:
 
 func _refresh_display() -> void:
 	var top_species: String = PlayerStats.get_highest_gaining_species()
-	top_species_label.text = "Representative Visitor Tonight: " + top_species
+	var sp_icon := ""
+	if TextIcons.has_icon(top_species.to_lower()):
+		sp_icon = " {" + top_species.to_lower() + "}"
+	top_species_label.text = "Representative Visitor Tonight: " + top_species + sp_icon
 	var target_quota: float = GameState.get_night_quota(GameState.night)
-	info_label.text = "Night: " + str(GameState.night) + " / " + str(GameState.max_nights) + "\nMoney: $" + str(int(PlayerStats.money)) + "\nQuota Due: $" + str(int(target_quota))
-	pay_quota_button.text = "Paid Quota" if quota_paid else "Pay Quota ($" + str(int(target_quota)) + ")"
+	info_label.text = "Night: " + str(GameState.night) + " / " + str(GameState.max_nights) + "\nMoney: " + str(int(PlayerStats.money)) + " {coin}\nQuota Due: " + str(int(target_quota)) + " {coin}"
+	pay_quota_button.text = "Paid Quota" if quota_paid else "Pay Quota (" + str(int(target_quota)) + " {coin})"
 	pay_quota_button.disabled = quota_paid
+	buy_ingredient_button.text = "Ingredient Purchased" if ingredient_bought else "Buy Ingredient (" + str(int(MANDATORY_INGREDIENT_COST)) + " {coin})"
+	buy_marketing_button.text = "Marketing Active" if marketing_bought else "Buy Marketing (" + str(int(MANDATORY_MARKETING_COST)) + " {coin})"
 	restart_button.text = "Restart Night (" + str(GameState.restarts_left) + " left)"
 	restart_button.disabled = GameState.restarts_left <= 0
-
-
+	TextIcons.apply_to_control(top_species_label)
+	TextIcons.apply_to_control(info_label)
+	TextIcons.apply_to_control(pay_quota_button)
+	TextIcons.apply_to_control(buy_ingredient_button)
+	TextIcons.apply_to_control(buy_marketing_button)
 
 # Deducts quota from balance
 func _on_pay_quota_pressed() -> void:
@@ -295,7 +375,6 @@ func _on_next_night_pressed() -> void:
 					PlayerStats.unlocks[main_key][sub_key] = true
 					print("Main_key ",main_key)
 					print("Sub_key ",sub_key)
-	#print(PlayerStats.unlocks)
 	if GameState.night >= GameState.max_nights:
 		status_label.text = "VICTORY! You survived all 7 nights"
 		next_night_button.disabled = true
@@ -304,4 +383,3 @@ func _on_next_night_pressed() -> void:
 	GameState.advance_night()
 	PlayerStats.reset_night_reputation_gains()
 	Transition._changing_scene("res://Main3D.tscn")
-	

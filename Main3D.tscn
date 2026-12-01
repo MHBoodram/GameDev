@@ -4,9 +4,9 @@
 [ext_resource type="PackedScene" uid="uid://hpxbjx0xsej2" path="res://Map/bar_setting.tscn" id="2_qgfr0"]
 [ext_resource type="PackedScene" uid="uid://c8eh6cyj26twd" path="res://Player/Player.tscn" id="3_c30fp"]
 [ext_resource type="PackedScene" uid="uid://bgsic7kmppbed" path="res://NPC/Recipt/recipt_scene.tscn" id="3_n776p"]
-[ext_resource type="PackedScene" uid="uid://sx4hrn3cgwy1" path="res://Player/Coutner.tscn" id="4_5ujjy"]
+[ext_resource type="PackedScene" uid="uid://sx4hrn3cgwy1" path="res://Map/Coutner.tscn" id="4_5ujjy"]
 [ext_resource type="Texture2D" uid="uid://dmfxc6txg3mkt" path="res://icon.svg" id="5_g6ul3"]
-[ext_resource type="Script" uid="uid://kofwuslr42fm" path="res://Player/Beer_Pour.gd" id="6_n776p"]
+[ext_resource type="Script" uid="uid://kofwuslr42fm" path="res://Player/areaInteracts/Beer_Pour.gd" id="6_n776p"]
 [ext_resource type="Texture2D" uid="uid://1yul4dtngbg4" path="res://Assets/Items/beer.png" id="6_p0p6f"]
 [ext_resource type="Texture2D" uid="uid://d1lg7pdai3jyu" path="res://Assets/Items/beer_outside.png" id="6_ris41"]
 [ext_resource type="Texture2D" uid="uid://b5l0yoj3yjcmf" path="res://Assets/Items/inside_shot_glass.png" id="7_ris41"]
@@ -173,7 +173,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 2.188253, -0.8089119)
 transform = Transform3D(-1, 0, 1.509958e-07, 0, 1, 0, -1.509958e-07, 0, -1, 0.29699588, 1.109501, 3.1713862)
 
 [node name="BeerGlass Button" type="Area3D" parent="Coutner" unique_id=2100852152]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -0.6652439, 1.8346125, -0.4186132)
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -0.22297424, 1.8346125, -0.4186132)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Coutner/BeerGlass Button" unique_id=1985639721]
 shape = SubResource("SphereShape3D_v88eg")
@@ -300,7 +300,7 @@ spawn_y = 1.8
 visible = false
 
 [node name="Night_Time" type="Timer" parent="." unique_id=1785817623]
-wait_time = 300.0
+wait_time = 120.0
 one_shot = true
 
 [node name="Keys" parent="." unique_id=394097111 instance=ExtResource("14_nmhfw")]
@@ -324,6 +324,21 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5346204, 2.5651095, 2.93907
 
 [node name="sink_camera_marker" type="Marker3D" parent="." unique_id=1047419930]
 transform = Transform3D(-1, 0, 1.509958e-07, 0, 1, 0, -1.509958e-07, 0, -1, -0.66992426, 2.432033, 2.8795245)
+
+[node name="ice_machine_marker" type="Marker3D" parent="." unique_id=1005701114]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.93642676, 2.4161477, 3.4938679)
+
+[node name="lemons_marker" type="Marker3D" parent="." unique_id=1561306925]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.7024412, 3.0395026, 3.4938679)
+
+[node name="herbs_marker" type="Marker3D" parent="." unique_id=1759742879]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.3926872, 3.0395026, 3.4938679)
+
+[node name="olives_marker" type="Marker3D" parent="." unique_id=1469715584]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.0701723, 3.0395026, 3.4938679)
+
+[node name="cherries_marker" type="Marker3D" parent="." unique_id=136390265]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7576336, 3.0395026, 3.4938679)
 
 [connection signal="input_event" from="Coutner/BeerGlass Button" to="Player" method="_on_beer_glass_button_input_event"]
 [connection signal="mouse_entered" from="Coutner/BeerGlass Button" to="." method="_on_beer_glass_button_mouse_entered"]

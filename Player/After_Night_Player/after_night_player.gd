@@ -11,9 +11,14 @@ extends Node3D
 @export var counter: Node3D
 var summoning: bool = false
 var in_game: bool = false
+var _pour_tween: Tween = null
 var in_shop: bool = false
 var tool_controller: ToolController = ToolController.new()
-var station_focus: StationFocusController = null
+
+var in_game_drinks: Dictionary = {
+	"Drink": {"Node": Node3D, "position": Vector3.ZERO},
+	"Glass": {"Node": Node3D, "position": Vector3.ZERO}
+}
 
 @export var counter_min_x: float = -1.0
 @export var counter_max_x: float = 1.184
@@ -28,23 +33,10 @@ var cup_offsets := {
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
-	ToolController.current = tool_controller
-	station_focus = get_node_or_null("StationFocusController") as StationFocusController
-	if not station_focus:
-		station_focus = StationFocusController.new()
-		station_focus.name = "StationFocusController"
-		add_child(station_focus)
-	station_focus.setup(self, camera_rig)
-	if not GameEvents.hand_cursor_changed.is_connected(_update_hand):
-		GameEvents.hand_cursor_changed.connect(_update_hand)
+	ToolController.align_hand_hotspot(hand_sprite)
 	_update_hand("idle")
+	print(global_position)
 	global_position.x = -0.2
-
-func _exit_tree() -> void:
-	if ToolController.current == tool_controller:
-		ToolController.current = null
-	if GameEvents._bus and GameEvents.hand_cursor_changed.is_connected(_update_hand):
-		GameEvents.hand_cursor_changed.disconnect(_update_hand)
 
 func _process(_delta: float) -> void:
 	if hand_sprite:
@@ -58,19 +50,18 @@ func _force_mouse(move_to: Vector3) -> void:
 	if camera_rig:
 		get_viewport().warp_mouse(camera_rig.unproject_position(move_to))
 
-func _change_tool(change: String) -> void:
-	tool_controller.set_tool(change)
-	_update_hand("idle")
+func _change_tool(_change: String) -> void:
+	pass
 
 func return_tool() -> String:
-	return tool_controller.get_tool()
+	return "hand"
 
 func _update_hand(change: String) -> void:
 	var anim_player: AnimationPlayer = $GameplayUi/Hand/AnimationPlayer
 	tool_controller.update_hand_visual(anim_player, change)
 
 func handle_counter_edge_action() -> bool:
-	return tool_controller.handle_counter_edge_click(self, GameState.main_node)
+	return false
 
 func get_mouse_world_position(cam: Camera3D, plane_y: float) -> Vector3:
 	var mouse_pos := get_viewport().get_mouse_position()
@@ -79,86 +70,20 @@ func get_mouse_world_position(cam: Camera3D, plane_y: float) -> Vector3:
 	var hit = Plane(Vector3.UP, plane_y).intersects_ray(ray_origin, ray_dir)
 	return hit if hit != null else global_position
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.is_action_pressed("Up") or event.is_action_pressed("Down"):
-			if gameplay_ui and gameplay_ui.has_method("bendover") and in_shop:
-				gameplay_ui.bendover()
-		elif event.keycode == KEY_SPACE or event.physical_keycode == KEY_SPACE:
-			_handle_dialogue_input()
-	elif event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			if gameplay_ui and gameplay_ui.has_method("bendover") and in_shop:
-				gameplay_ui.bendover()
+func _spawn_and_begin_drag(_scene: PackedScene, _cup_name: String, _spawn_world_pos: Variant = null) -> void:
+	pass
 
-func _handle_dialogue_input() -> void:
-	if GameState.is_dialogue_open or (gameplay_ui and gameplay_ui.down) or not GameState.seat_manager:
-		return
-	var seat_num: int = 4 - gameplay_ui.current_position
-	var npc = GameState.seat_manager.get_customer_at_seat(seat_num)
-	if npc and is_instance_valid(npc) and npc.has_method("talk"):
-		npc.talk()
-
-func _input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.is_pressed() and event.button_index == MOUSE_BUTTON_RIGHT:
-		summoning = false
-		if in_game and station_focus and station_focus.is_bottle_pour_active():
-			_out_of_game()
-
-func _spawn_and_begin_drag(scene: PackedScene, cup_name: String, spawn_world_pos: Variant = null) -> void:
-	var new_instance = scene.instantiate()
-	new_instance.scale = spawn_scale
-	if new_instance.has_method("_instiate"):
-		new_instance._instiate(counter)
-	var offset: Vector3 = cup_offsets.get(cup_name, Vector3.ZERO)
-	if spawn_world_pos is Vector3 and "_skip_initial_snap" in new_instance:
-		new_instance._skip_initial_snap = true
-	get_parent().add_child(new_instance)
-
-	if spawn_world_pos is Vector3:
-		new_instance.global_position = (spawn_world_pos as Vector3) + offset
-	else:
-		var working_area_bounds = WorkingAreaService.get_working_area_bounds(self)
-		if working_area_bounds is AABB:
-			var surface_center: Vector3 = (working_area_bounds as AABB).get_center()
-			new_instance.global_position = Vector3(surface_center.x, (working_area_bounds as AABB).end.y, surface_center.z) + offset
-			if new_instance.has_method("_snap_to_working_area"):
-				new_instance._snap_to_working_area()
-		else:
-			var center_x: float = counter.global_position.x + 0.335 if counter else global_position.x
-			var center_z: float = counter.global_position.z + 0.015 if counter else global_position.z
-			new_instance.global_position = Vector3(center_x, 1.6, center_z) + offset
-
-	if new_instance.has_method("start_drag_from_spawn"):
-		new_instance.start_drag_from_spawn(get_viewport().get_mouse_position(), spawn_world_pos is Vector3)
-
-func _perfect_pour(drink: Drinks, glass: Glasses) -> void:
-	if station_focus:
-		station_focus.begin_bottle_pour(drink, glass)
+func _perfect_pour(_drink: Drinks, _glass: Glasses) -> void:
+	pass
 
 func _out_of_game() -> void:
-	if station_focus:
-		station_focus.end_bottle_pour()
+	pass
 
-func _on_shot_glass_button_input_event(_cam: Node, event: InputEvent, _pos: Vector3, _norm: Vector3, _shape_idx: int) -> void:
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		var spawn_pos: Variant = null
-		if counter:
-			var btn := counter.get_node_or_null("ShotGlass Button") as Node3D
-			if btn:
-				spawn_pos = btn.global_position
-		GameEvents.sfx_requested.emit("mugpickup")
-		_spawn_and_begin_drag(shot_glass, "shot_glass", spawn_pos)
+func _on_shot_glass_button_input_event(_cam: Node, _event: InputEvent, _pos: Vector3, _norm: Vector3, _shape_idx: int) -> void:
+	pass
 
-func _on_beer_glass_button_input_event(_cam: Node, event: InputEvent, _pos: Vector3, _norm: Vector3, _shape_idx: int) -> void:
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		var spawn_pos: Variant = null
-		if counter:
-			var btn := counter.get_node_or_null("BeerGlass Button") as Node3D
-			if btn:
-				spawn_pos = btn.global_position
-		GameEvents.sfx_requested.emit("mugpickup")
-		_spawn_and_begin_drag(beer_glass, "beer_glass", spawn_pos)
+func _on_beer_glass_button_input_event(_cam: Node, _event: InputEvent, _pos: Vector3, _norm: Vector3, _shape_idx: int) -> void:
+	pass
 
 func _on_trash_area_entered(_area: Area3D) -> void:
 	pass

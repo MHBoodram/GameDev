@@ -2,12 +2,43 @@ extends CanvasLayer
 
 # hud
 
+const QUOTA_MET_TEXT_COLOR := Color("#E9FFD9")
+const TIMER_LOW_COLOR := Color("#B82923")
+
 @export var camera_movement_rotation: int = 10
 @export var player: Node3D
 
 var camera_rig: Camera = null
 var tutorial_director: TutorialManager = TutorialManager.new()
 var hud_indicators: HudIndicators = null
+
+var _current_quota: float = 150.0
+var _displayed_quota_coins: float = 0.0
+var _quota_bar_tween: Tween = null
+var _species_rep_entries: Dictionary = {}
+
+@onready var left_container: HBoxContainer = $"Left Container"
+@onready var timer_card: PanelContainer = $"Left Container/TimerCard"
+@onready var night_badge: PanelContainer = $"Left Container/TimerCard/VBox/NightBadge"
+@onready var night_label: Label = $"Left Container/TimerCard/VBox/NightBadge/NightLabel"
+@onready var banner_icons: HBoxContainer = $"Left Container/TimerCard/VBox/BannerIcons"
+@onready var timer_bar: TextureProgressBar = $"Left Container/TimerCard/VBox/TimerWrap/Timer"
+@onready var time_label: Label = $"Left Container/TimerCard/VBox/TimerWrap/Timer/TimeLabel"
+@onready var quota_card: PanelContainer = $"Left Container/QuotaCard"
+@onready var quota_title_label: Label = $"Left Container/QuotaCard/QuotaRow/TitleLabel"
+@onready var quota_bar: InkProgressBar = $"Left Container/QuotaCard/QuotaRow/QuotaBar"
+
+@onready var mid_container: VBoxContainer = $"Mid Container"
+
+@onready var right_container: VBoxContainer = $"Right Container"
+@onready var ledger_card: PanelContainer = $"Right Container/LedgerCard"
+@onready var money_title_label: Label = $"Right Container/LedgerCard/VBox/Money/TitleLabel"
+@onready var money_label: Label = $"Right Container/LedgerCard/VBox/Money/Label"
+@onready var money_particles: CPUParticles2D = $"Right Container/LedgerCard/VBox/Money/TextureRect/CPUParticles2D"
+@onready var right_divider: ColorRect = $"Right Container/LedgerCard/VBox/RightDivider"
+@onready var overall_rep_title: Label = $"Right Container/LedgerCard/VBox/OverallRow/TitleLabel"
+@onready var overall_rep_value: Label = $"Right Container/LedgerCard/VBox/OverallRow/ValueLabel"
+@onready var species_grid: GridContainer = $"Right Container/LedgerCard/VBox/SpeciesGrid"
 
 # patch to camera rig so existing scripts don't break
 var down: bool:
@@ -28,41 +59,212 @@ func _ready() -> void:
 		camera_rig = cam as Camera
 	$FishEye.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	GameState.gameplay_ui = self
+	_apply_ink_theme()
+	_setup_reputation_hud()
+	_displayed_quota_coins = PlayerStats.money
 	_sync_money_display(PlayerStats.money)
+	_update_quota(GameState.get_night_quota(GameState.night))
+	_update_night_display(GameState.night)
+	_refresh_banner_icons()
+	if is_instance_valid(timer_bar):
+		_set_max_time(GameState.night_duration)
 	set_shift_hud_visible(false)
 	_setup_hud_indicators()
-	if PlayerStats and not PlayerStats.money_changed.is_connected(_on_money_changed):
-		PlayerStats.money_changed.connect(_on_money_changed)
-	if not GameEvents.night_title_requested.is_connected(_on_night_title_requested):
-		GameEvents.night_title_requested.connect(_on_night_title_requested)
-	if not GameEvents.minigame_lock_changed.is_connected(_on_minigame_lock_changed):
-		GameEvents.minigame_lock_changed.connect(_on_minigame_lock_changed)
 
 func _exit_tree() -> void:
-	if is_instance_valid(PlayerStats) and PlayerStats.money_changed.is_connected(_on_money_changed):
-		PlayerStats.money_changed.disconnect(_on_money_changed)
-	if GameEvents._bus:
-		if GameEvents.night_title_requested.is_connected(_on_night_title_requested):
-			GameEvents.night_title_requested.disconnect(_on_night_title_requested)
-		if GameEvents.minigame_lock_changed.is_connected(_on_minigame_lock_changed):
-			GameEvents.minigame_lock_changed.disconnect(_on_minigame_lock_changed)
+	_disconnect_reputation_signals()
 
-func _on_minigame_lock_changed(locked: bool) -> void:
-	if locked:
-		_in_down_minigame()
-	else:
-		_out_down_minigame()
+func _process(_delta: float) -> void:
+	_refresh_species_unlock_states()
 
-func _on_money_changed(new_value: float, _delta: float) -> void:
-	_change_money(new_value)
+func _apply_ink_theme() -> void:
+	var ink_font := InkTheme.get_font()
+	if is_instance_valid(timer_card):
+		InkTheme.apply_panel_variant(timer_card, "cream", true, Vector4(9.0, 7.0, 9.0, 8.0))
+	if is_instance_valid(night_badge):
+		InkTheme.apply_panel_variant(night_badge, "gold", true, Vector4(7.0, 1.0, 7.0, 1.0))
+	if is_instance_valid(night_label):
+		night_label.add_theme_font_override("font", ink_font)
+		night_label.add_theme_color_override("font_color", InkTheme.INK_DARK)
+		night_label.add_theme_constant_override("outline_size", 0)
+	if is_instance_valid(time_label):
+		time_label.add_theme_font_override("font", ink_font)
+		time_label.add_theme_color_override("font_color", InkTheme.INK_DARK)
+		time_label.add_theme_color_override("font_outline_color", InkTheme.PAPER_CREAM)
+		time_label.add_theme_constant_override("outline_size", 3)
 
-func _on_night_title_requested(text: String) -> void:
-	if text == "":
-		_night_title_popup()
-	else:
-		$ColorRect3/Night/HeyPeter.hide()
-		$ColorRect3/Night.text = text
-		$AnimationPlayer.play("Night_Animation")
+	if is_instance_valid(quota_card):
+		InkTheme.apply_panel_variant(quota_card, "cream", true, Vector4(13.0, 6.0, 10.0, 6.0))
+	if is_instance_valid(quota_title_label):
+		quota_title_label.add_theme_font_override("font", ink_font)
+		quota_title_label.add_theme_color_override("font_color", InkTheme.INK_SEPIA_TITLE)
+		quota_title_label.add_theme_constant_override("outline_size", 0)
+
+	if is_instance_valid(ledger_card):
+		InkTheme.apply_panel_variant(ledger_card, "cream", false, Vector4(12.0, 9.0, 12.0, 10.0))
+	if is_instance_valid(money_title_label):
+		money_title_label.add_theme_font_override("font", ink_font)
+		money_title_label.add_theme_color_override("font_color", InkTheme.INK_SEPIA_TITLE)
+		money_title_label.add_theme_constant_override("outline_size", 0)
+	if is_instance_valid(money_label):
+		money_label.add_theme_font_override("font", ink_font)
+		money_label.add_theme_color_override("font_color", InkTheme.INK_DARK)
+		money_label.add_theme_constant_override("outline_size", 0)
+	if is_instance_valid(right_divider):
+		InkTheme.style_divider(right_divider, false)
+	if is_instance_valid(overall_rep_title):
+		overall_rep_title.add_theme_font_override("font", ink_font)
+		overall_rep_title.add_theme_color_override("font_color", InkTheme.INK_SEPIA_TITLE)
+		overall_rep_title.add_theme_constant_override("outline_size", 0)
+	if is_instance_valid(overall_rep_value):
+		overall_rep_value.add_theme_font_override("font", ink_font)
+		overall_rep_value.add_theme_color_override("font_color", InkTheme.INK_DARK)
+		overall_rep_value.add_theme_constant_override("outline_size", 0)
+
+	var tut_lbl := get_node_or_null("Tutorial Label") as Label
+	if is_instance_valid(tut_lbl):
+		tut_lbl.add_theme_font_override("font", ink_font)
+		tut_lbl.add_theme_color_override("font_color", InkTheme.PAPER_LIGHT)
+		tut_lbl.add_theme_color_override("font_outline_color", InkTheme.INK_DARK)
+		tut_lbl.add_theme_constant_override("outline_size", 6)
+
+func _setup_reputation_hud() -> void:
+	if not is_instance_valid(species_grid):
+		return
+	for child in species_grid.get_children():
+		species_grid.remove_child(child)
+		child.queue_free()
+	_species_rep_entries.clear()
+
+	PlayerStats.sync_species_registry()
+	var ink_font := InkTheme.get_font()
+
+	var chip_style := StyleBoxFlat.new()
+	chip_style.bg_color = InkTheme.KRAFT_CARD
+	chip_style.set_border_width_all(0)
+	chip_style.set_corner_radius_all(5)
+	chip_style.content_margin_left = 7.0
+	chip_style.content_margin_top = 3.0
+	chip_style.content_margin_right = 7.0
+	chip_style.content_margin_bottom = 3.0
+	chip_style.anti_aliasing = false
+
+	for sp in SpeciesRegistry.get_all_species():
+		var chip := PanelContainer.new()
+		chip.name = "Rep_" + sp.species_id
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip.set_meta("_ink_paper_styled", true)
+		chip.add_theme_stylebox_override("panel", chip_style)
+
+		var hbox := HBoxContainer.new()
+		hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hbox.add_theme_constant_override("separation", 4)
+		chip.add_child(hbox)
+
+		var icon_tex := TextIcons.get_icon_texture(sp.species_id.to_lower())
+		if icon_tex != null:
+			var icon_rect := TextureRect.new()
+			icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			icon_rect.texture = icon_tex
+			icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			icon_rect.custom_minimum_size = Vector2(20.0, 20.0)
+			icon_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			hbox.add_child(icon_rect)
+		else:
+			var sp_lbl := Label.new()
+			sp_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			sp_lbl.text = sp.display_name.left(3)
+			sp_lbl.add_theme_font_override("font", ink_font)
+			sp_lbl.add_theme_font_size_override("font_size", 20)
+			sp_lbl.add_theme_color_override("font_color", InkTheme.INK_SEPIA_TITLE)
+			sp_lbl.add_theme_constant_override("outline_size", 0)
+			hbox.add_child(sp_lbl)
+
+		var val_lbl := Label.new()
+		val_lbl.name = "Value"
+		val_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		val_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		val_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		val_lbl.add_theme_font_override("font", ink_font)
+		val_lbl.add_theme_font_size_override("font_size", 22)
+		val_lbl.add_theme_color_override("font_color", InkTheme.INK_DARK)
+		val_lbl.add_theme_constant_override("outline_size", 0)
+		hbox.add_child(val_lbl)
+
+		species_grid.add_child(chip)
+		_species_rep_entries[sp.display_name.to_lower()] = {
+			"species": sp,
+			"chip": chip,
+			"label": val_lbl,
+		}
+
+	_connect_reputation_signals()
+	_sync_reputation_display()
+
+func _connect_reputation_signals() -> void:
+	if not PlayerStats:
+		return
+	if not PlayerStats.overall_reputation_changed.is_connected(_on_overall_reputation_changed):
+		PlayerStats.overall_reputation_changed.connect(_on_overall_reputation_changed)
+	if not PlayerStats.species_reputation_changed.is_connected(_on_species_reputation_changed):
+		PlayerStats.species_reputation_changed.connect(_on_species_reputation_changed)
+
+func _disconnect_reputation_signals() -> void:
+	if not PlayerStats:
+		return
+	if PlayerStats.overall_reputation_changed.is_connected(_on_overall_reputation_changed):
+		PlayerStats.overall_reputation_changed.disconnect(_on_overall_reputation_changed)
+	if PlayerStats.species_reputation_changed.is_connected(_on_species_reputation_changed):
+		PlayerStats.species_reputation_changed.disconnect(_on_species_reputation_changed)
+
+func _rep_decimals(val: float) -> int:
+	return 1 if absf(val - roundf(val)) >= 0.05 else 0
+
+func _sync_reputation_display() -> void:
+	if is_instance_valid(overall_rep_value):
+		var ov := PlayerStats.overall_reputation
+		NumberInterpolator.set_number(overall_rep_value, ov, "", "", _rep_decimals(ov))
+	for key in _species_rep_entries.keys():
+		var entry: Dictionary = _species_rep_entries[key]
+		var sp := entry["species"] as SpeciesBase
+		var lbl := entry["label"] as Label
+		if sp and is_instance_valid(lbl):
+			var sp_rep := PlayerStats.get_species_reputation(sp.display_name)
+			NumberInterpolator.set_number(lbl, sp_rep, "", "", _rep_decimals(sp_rep))
+	_refresh_species_unlock_states()
+
+func _refresh_species_unlock_states() -> void:
+	for key in _species_rep_entries.keys():
+		var entry: Dictionary = _species_rep_entries[key]
+		var sp := entry["species"] as SpeciesBase
+		var chip := entry["chip"] as PanelContainer
+		if not sp or not is_instance_valid(chip):
+			continue
+		var unlocked := sp.is_unlocked(PlayerStats) or PlayerStats.get_species_reputation(sp.display_name) > 0.001
+		var target_alpha := 1.0 if unlocked else 0.48
+		if not is_equal_approx(chip.modulate.a, target_alpha):
+			chip.modulate.a = target_alpha
+
+func _on_overall_reputation_changed(new_value: float, _delta: float) -> void:
+	if is_instance_valid(overall_rep_value):
+		NumberInterpolator.interpolate(overall_rep_value, new_value, null, 0.45, "", "", _rep_decimals(new_value))
+
+func _on_species_reputation_changed(species_name: String, new_value: float, _delta: float) -> void:
+	var key := species_name.to_lower().strip_edges()
+	if not _species_rep_entries.has(key):
+		var sp := SpeciesRegistry.get_species(species_name)
+		if sp:
+			key = sp.display_name.to_lower()
+	if _species_rep_entries.has(key):
+		var entry: Dictionary = _species_rep_entries[key]
+		var lbl := entry["label"] as Label
+		if is_instance_valid(lbl):
+			NumberInterpolator.interpolate(lbl, new_value, null, 0.45, "", "", _rep_decimals(new_value))
+		_refresh_species_unlock_states()
 
 func _setup_hud_indicators() -> void:
 	if hud_indicators and is_instance_valid(hud_indicators):
@@ -79,17 +281,51 @@ func _order_hud_indicators() -> void:
 		move_child(hud_indicators, hand_node.get_index())
 
 func _sync_money_display(value: float) -> void:
-	$"Right Container/Money/Label".text = str(int(value))
+	if is_instance_valid(money_label):
+		NumberInterpolator.set_number(money_label, value)
+	_refresh_quota_visuals(false, value)
 
 func set_shift_hud_visible(is_visible: bool) -> void:
-	$"Left Container".visible = is_visible
-	$"Mid Container".visible = is_visible
+	if is_instance_valid(left_container):
+		left_container.visible = is_visible
+	if is_instance_valid(mid_container):
+		mid_container.visible = false
 
 func _update_quota(quota_value: float) -> void:
-	$"Mid Container/Money/Label".text = "Quota:\n" + str(int(quota_value))
+	_current_quota = maxf(1.0, quota_value)
+	if is_instance_valid(quota_bar):
+		quota_bar.max_value = _current_quota
+	_refresh_quota_visuals(false, PlayerStats.money)
+
+func _apply_quota_state(shown_coins: float) -> void:
+	_displayed_quota_coins = shown_coins
+	var clamped_bar := clampf(shown_coins, 0.0, _current_quota)
+	var ratio := shown_coins / maxf(_current_quota, 1.0)
+	if is_instance_valid(quota_bar):
+		quota_bar.set_preset("green" if ratio >= 1.0 else "beer")
+		quota_bar.set_text_colors(QUOTA_MET_TEXT_COLOR if ratio >= 1.0 else InkTheme.PAPER_LIGHT, InkTheme.INK_DARK)
+		quota_bar.set_progress_values(clamped_bar, _current_quota, "%d / %d {coin}" % [roundi(shown_coins), roundi(_current_quota)])
+
+func _refresh_quota_visuals(animate: bool = false, target_money: float = -INF) -> void:
+	var goal_coins := PlayerStats.money if target_money == -INF else target_money
+	if _quota_bar_tween and _quota_bar_tween.is_valid():
+		_quota_bar_tween.kill()
+		_quota_bar_tween = null
+	if not animate or not is_inside_tree() or is_equal_approx(_displayed_quota_coins, goal_coins):
+		_apply_quota_state(goal_coins)
+		return
+	var start_coins := _displayed_quota_coins
+	_quota_bar_tween = create_tween()
+	_quota_bar_tween.set_trans(Tween.TRANS_CUBIC)
+	_quota_bar_tween.set_ease(Tween.EASE_OUT)
+	_quota_bar_tween.tween_method(_apply_quota_state, start_coins, goal_coins, NumberInterpolator.DEFAULT_HUD_DURATION)
 
 func _update_night_display(night_number: int) -> void:
-	$ColorRect3/Night.text = "Night " + str(night_number)
+	var night_text := "Night " + str(night_number)
+	if has_node("ColorRect3/Night"):
+		$ColorRect3/Night.text = night_text
+	if is_instance_valid(night_label):
+		night_label.text = night_text
 
 # toggle for camera rig
 func bendover() -> void:
@@ -157,12 +393,16 @@ func _in_down_minigame() -> void:
 	$Up_button.disabled = true
 	$Bottom_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	$Up_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	$Left_Button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	$Right_Button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func _out_down_minigame() -> void:
 	$Bottom_button.disabled = false
 	$Up_button.disabled = false
 	$Bottom_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	$Up_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	$Left_Button.mouse_filter = Control.MOUSE_FILTER_STOP
+	$Right_Button.mouse_filter = Control.MOUSE_FILTER_STOP
 
 func _on_bottom_button_mouse_entered() -> void:
 	if GameState.player:
@@ -183,18 +423,49 @@ func _night_title_finish() -> void:
 	$AnimationPlayer.play("Night_Animation")
 
 func _change_money(new_value: float) -> void:
-	var old_value := float($"Right Container/Money/Label".text)
-	$"Right Container/Money/Label".text = str(int(new_value))
+	if not is_instance_valid(money_label):
+		return
+	var old_value := NumberInterpolator.get_target_value(money_label, 0.0)
+	_refresh_quota_visuals(true, new_value)
 	if is_equal_approx(new_value, old_value):
 		return
-	$"Right Container/Money/CPUParticles2D".color = Color.RED if new_value < old_value else Color.WHITE
-	$"Right Container/Money/CPUParticles2D".emitting = true
-	await get_tree().create_timer(0.5).timeout
-	if is_inside_tree():
-		$"Right Container/Money/CPUParticles2D".emitting = false
+	NumberInterpolator.interpolate(money_label, new_value, null, NumberInterpolator.DEFAULT_HUD_DURATION)
+	if is_instance_valid(money_particles):
+		money_particles.color = Color.RED if new_value < old_value else Color.WHITE
+		money_particles.emitting = true
+		await get_tree().create_timer(0.5).timeout
+		if is_inside_tree() and is_instance_valid(money_particles):
+			money_particles.emitting = false
+
+func _format_clock(seconds: float) -> String:
+	var total_sec: int = maxi(0, ceili(seconds))
+	var mins: int = total_sec / 60
+	var secs: int = total_sec % 60
+	return "%02d:%02d" % [mins, secs]
+
+func _set_max_time(new_max: float) -> void:
+	var safe_max := maxf(new_max, 0.001)
+	if is_instance_valid(timer_bar):
+		timer_bar.max_value = safe_max
+		timer_bar.value = new_max
+	_update_time_label(new_max)
 
 func _change_time(new_value: float) -> void:
-	$"Left Container/Timer".value = new_value
+	if is_instance_valid(timer_bar):
+		timer_bar.value = new_value
+	_update_time_label(new_value)
+
+func _update_time_label(seconds: float) -> void:
+	if not is_instance_valid(time_label):
+		return
+	time_label.text = _format_clock(seconds)
+	var ratio: float = (seconds / maxf(timer_bar.max_value, 0.001)) if is_instance_valid(timer_bar) else 1.0
+	if seconds <= 10.0 or ratio <= 0.10:
+		time_label.add_theme_color_override("font_color", TIMER_LOW_COLOR)
+	elif seconds <= 30.0 or ratio <= 0.25:
+		time_label.add_theme_color_override("font_color", InkTheme.CORAL_PRIMARY)
+	else:
+		time_label.add_theme_color_override("font_color", InkTheme.INK_DARK)
 
 # tutorial methods go to the tutorial helper
 func start_tutorial(keys_node: Control = null) -> void:
@@ -205,3 +476,33 @@ func _tutorial_find_shark() -> Base_NPC:
 
 func _tutorial_start_drink() -> void:
 	tutorial_director.start_drink_tutorial(self)
+
+func _refresh_banner_icons() -> void:
+	for child in banner_icons.get_children():
+		child.queue_free()
+	for upgrade in PlayerStats.get_all_upgrades():
+		if upgrade.banner_species == "":
+			continue
+		var level := upgrade.get_level(PlayerStats)
+		if level <= 0:
+			continue
+
+		var icon_texture := upgrade.get_icon()
+		if icon_texture == null:
+			continue
+
+		var icon := TextureRect.new()
+		icon.texture = icon_texture
+		icon.custom_minimum_size = Vector2(32.0,32.0)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.mouse_filter = Control.MOUSE_FILTER_STOP
+		banner_icons.add_child(icon)
+
+		var bonus_percent := roundi(upgrade.effect_per_level * float(level) * 100.0)
+		TooltipManager.set_tooltip_data(icon, {
+			"title": upgrade.get_display_name(),
+			"body": "%s spawn weight increased by %d%%."
+			% [upgrade.banner_species, bonus_percent],
+			})

@@ -11,6 +11,11 @@ var ice_preference: int = DrinkRecipe.IcePreference.DONT_CARE
 var required_processing: Array[String] = [] # "shaken", "spectral", etc
 var required_glass: String = ""
 var is_tiny: bool = false
+var ideal_fill_ratio: float = -1.0 # < 0.0 falls back to DrinkScorer.IDEAL_FILL_RATIO
+var underfill_exponent: float = -1.0 # < 0.0 falls back to DrinkScorer.UNDERFILL_EXPONENT
+var proportion_tolerance: float = -1.0 # < 0.0 falls back to DrinkScorer.MAX_DIFF
+var penalty_scale: float = 1.0
+var require_ingredient_match: bool = true
 var extra_requirements: Dictionary = {}
 
 func get_normalized_ingredients() -> Dictionary:
@@ -23,6 +28,14 @@ func get_normalized_ingredients() -> Dictionary:
 	for id in ingredients.keys():
 		result[id] = float(ingredients[id]) / total
 	return result
+
+func get_garnish_counts() -> Dictionary:
+	var counts: Dictionary = {}
+	for g in garnishes:
+		var clean_id := str(g).to_lower().strip_edges()
+		if clean_id != "":
+			counts[clean_id] = int(counts.get(clean_id, 0)) + 1
+	return counts
 
 # converts the older [["beer", 1.0]] or [["gin", 0.5], ["vermouth", 0.5]] format
 static func from_legacy_want(want: Array) -> DrinkOrder:
@@ -51,7 +64,7 @@ static func from_recipe(recipe: DrinkRecipe) -> DrinkOrder:
 	order.required_glass = recipe.required_glass
 	order.garnishes = recipe.garnishes.duplicate()
 	order.required_processing = recipe.processing.duplicate()
-	order.accepted_garnishes = recipe.accepted_garnishes
+	order.accepted_garnishes = recipe.accepted_garnishes.duplicate()
 	order.ice_preference = recipe.ice_preference
 
 	# normalize recipe ingredients

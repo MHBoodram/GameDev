@@ -7,35 +7,169 @@ extends Node
 const BASE_NPC_SCENE := preload("res://NPC/base npc.tscn")
 const RECEIPT_SCENE := preload("res://NPC/Recipt/recipt_scene.tscn")
 
+const SERVE_COMBO_GRACE_PERIOD := 8.0
+const SERVE_COMBO_PER_ORDER := 0.20
+
+@export_group("Customer Ramp")
+@export var enable_customer_ramp: bool = true
+@export var initial_spawn_delay: float = 0.0
+@export var start_spawn_interval: float = 15.0
+@export var end_spawn_interval: float = 2.0
+@export var min_spawn_interval: float = 2.0
+@export_range(0.0, 50.0, 0.5) var log_curve_strength: float = 9.0 # 0 = linear, higher = log curve
+@export var empty_bar_max_wait: float = 5.0 # Max wait when 0 seats are occupied (<= 0 disables)
+@export var per_night_ramp_bonus: float = 0.0
+
 var seats: Array[Base_NPC] = [null, null, null]
 var receipt_board: ReceiptBoard = ReceiptBoard.new()
 var main_root: Node3D
 
 var is_spawning_allowed: bool = false
 var spawn_timer_acc: float = 0.0
+var _initial_spawn_done: bool = false
+var _initial_spawn_elapsed: float = 0.0
+var serve_combo_streak: int = 0
+var serve_combo_grace_left: float = 0.0
+
+func _exit_tree() -> void:
+	reset_serve_combo(true)
 
 func setup(host: Node3D) -> void:
 	main_root = host
+	_sync_seat_capacity(host)
 	receipt_board.setup(host)
+	if not DialogueManager.dialogue_started.is_connected(_on_dialogue_started):
+		DialogueManager.dialogue_started.connect(_on_dialogue_started)
+	if not DialogueManager.dialogue_ended.is_connected(_on_dialogue_ended):
+		DialogueManager.dialogue_ended.connect(_on_dialogue_ended)
+
+func _sync_seat_capacity(host: Node3D) -> void:
+	var max_seat: int = 3
+	if is_instance_valid(host):
+		for child in host.get_children():
+			var cname := str(child.name)
+			if cname.begins_with("Seat") and not cname.begins_with("SeatDrink"):
+				var suffix := cname.substr(4)
+				if suffix.is_valid_int():
+					max_seat = maxi(max_seat, suffix.to_int())
+	if seats.size() != max_seat:
+		seats.resize(max_seat)
 
 func start_spawning() -> void:
 	is_spawning_allowed = true
-	spawn_timer_acc = 16.0
+	spawn_timer_acc = 0.0
+	_initial_spawn_done = false
+	_initial_spawn_elapsed = 0.0
+	reset_serve_combo(true)
 
 func stop_spawning() -> void:
 	is_spawning_allowed = false
 
+func get_night_progress() -> float:
+	if not GameState or not is_instance_valid(GameState.night_manager):
+		return 0.0
+	var nm := GameState.night_manager
+	if not nm.is_shift_active or not nm.night_timer or nm.night_timer.wait_time <= 0.0:
+		return 0.0
+	var elapsed: float = maxf(0.0, nm.night_timer.wait_time - nm.night_timer.time_left)
+	return clampf(elapsed / nm.night_timer.wait_time, 0.0, 1.0)
+
+func get_log_ramp_factor(progress: float) -> float:
+	var p: float = clampf(progress, 0.0, 1.0)
+	if log_curve_strength <= 0.001:
+		return p
+	return log(1.0 + log_curve_strength * p) / log(1.0 + log_curve_strength)
+
+func get_current_spawn_interval() -> float:
+	var base_interval: float = start_spawn_interval
+	if enable_customer_ramp:
+		var curved_progress: float = get_log_ramp_factor(get_night_progress())
+		base_interval = lerpf(start_spawn_interval, end_spawn_interval, curved_progress)
+	var night_mult: float = 1.0 + maxf(0.0, float(maxi(1, GameState.night) - 1) * per_night_ramp_bonus)
+	var effective_rate: float = maxf(PlayerStats.get_spawn_rate() * night_mult, 0.01)
+	return maxf(min_spawn_interval, base_interval / effective_rate)
+
 func _process(delta: float) -> void:
+	_update_serve_combo_timer(delta)
 	if not is_spawning_allowed or GameState.special_state or GameState.night_paused:
 		return
 	if get_empty_seat_count() <= 0:
 		return
 
-	var spawn_interval := maxf(4.0, 16.0 / PlayerStats.get_spawn_rate())
+	if not _initial_spawn_done:
+		_initial_spawn_elapsed += delta
+		if _initial_spawn_elapsed >= maxf(0.0, initial_spawn_delay):
+			_initial_spawn_done = true
+			spawn_timer_acc = 0.0
+			spawn_random_customer()
+		return
+
+	var spawn_interval := get_current_spawn_interval()
+	if not has_any_customers() and empty_bar_max_wait > 0.0:
+		spawn_interval = minf(spawn_interval, empty_bar_max_wait)
+
 	spawn_timer_acc += delta
 	if spawn_timer_acc >= spawn_interval:
 		spawn_timer_acc = 0.0
 		spawn_random_customer()
+
+func _update_serve_combo_timer(delta: float) -> void:
+	if serve_combo_grace_left <= 0.0:
+		return
+	if GameState.is_dialogue_open:
+		return
+	serve_combo_grace_left = maxf(0.0, serve_combo_grace_left - delta)
+	if serve_combo_grace_left <= 0.0:
+		reset_serve_combo()
+	else:
+		_sync_serve_combo_hud()
+
+func register_order_served(is_satisfactory: bool) -> Dictionary:
+	if not is_satisfactory:
+		reset_serve_combo()
+		return {
+			"streak": 0,
+			"stacks": 0,
+			"bonus": 0.0,
+			"grace_left": 0.0
+		}
+
+	if serve_combo_grace_left > 0.0 and serve_combo_streak > 0:
+		serve_combo_streak += 1
+	else:
+		serve_combo_streak = 1
+
+	serve_combo_grace_left = SERVE_COMBO_GRACE_PERIOD
+	var stacks := maxi(0, serve_combo_streak - 1)
+	var bonus := snappedf(float(stacks) * SERVE_COMBO_PER_ORDER, 0.0001)
+	_sync_serve_combo_hud()
+	return {
+		"streak": serve_combo_streak,
+		"stacks": stacks,
+		"bonus": bonus,
+		"grace_left": serve_combo_grace_left
+	}
+
+func reset_serve_combo(immediate: bool = false) -> void:
+	serve_combo_streak = 0
+	serve_combo_grace_left = 0.0
+	var hud := HudIndicators.get_current()
+	if hud and hud.has_method("hide_serve_combo_indicator"):
+		hud.hide_serve_combo_indicator(immediate)
+
+func _sync_serve_combo_hud() -> void:
+	var hud := HudIndicators.get_current()
+	if hud and hud.has_method("update_serve_combo_indicator"):
+		var stacks := maxi(0, serve_combo_streak - 1)
+		var current_bonus := snappedf(float(stacks) * SERVE_COMBO_PER_ORDER, 0.0001)
+		hud.update_serve_combo_indicator(serve_combo_streak, serve_combo_grace_left, SERVE_COMBO_GRACE_PERIOD, current_bonus, SERVE_COMBO_PER_ORDER)
+
+func _on_dialogue_started(_resource) -> void:
+	GameState.is_dialogue_open = true
+
+func _on_dialogue_ended(_resource) -> void:
+	GameState.is_dialogue_open = false
+	GameState.character_talking = null
 
 func get_empty_seat_count() -> int:
 	return seats.count(null)
@@ -101,7 +235,11 @@ func spawn_customer(npc_source: Variant, patience: float = 90.0, dialogue_title:
 	if target_seat:
 		npc._moving_to(target_seat)
 
-	npc._want_drink()
+	var order := npc._want_drink()
+	match free_seat:
+		0: GameState.seat1_order = order
+		1: GameState.seat2_order = order
+		2: GameState.seat3_order = order
 
 	return npc
 
@@ -111,16 +249,12 @@ func spawn_customer_by_species(sp: SpeciesBase, patience: float = -1.0, dialogue
 	var effective_patience := patience if patience > 0.0 else sp.default_patience
 	return spawn_customer(sp.get_npc_resource(), effective_patience, dialogue_title, forced_modifier)
 
-func spawn_random_customer() -> Base_NPC:
-	var weighted_entries := SpeciesRegistry.get_spawnable_species_weights(PlayerStats)
+func _pick_weighted_species(weighted_entries: Array[Dictionary]) -> SpeciesBase:
 	if weighted_entries.is_empty():
-		var fallback := SpeciesRegistry.get_species_or_default("HUMAN")
-		return spawn_customer_by_species(fallback)
-
+		return null
 	var total_weight: float = 0.0
 	for entry in weighted_entries:
 		total_weight += float(entry["weight"])
-
 	var roll := randf_range(0.0, total_weight)
 	var acc: float = 0.0
 	var chosen: SpeciesBase = weighted_entries[0]["species"]
@@ -129,7 +263,12 @@ func spawn_random_customer() -> Base_NPC:
 		if roll <= acc:
 			chosen = entry["species"]
 			break
+	return chosen
 
+func spawn_random_customer() -> Base_NPC:
+	var chosen := _pick_weighted_species(SpeciesRegistry.get_spawnable_species_weights(PlayerStats))
+	if chosen == null:
+		chosen = SpeciesRegistry.get_species_or_default("HUMAN")
 	return spawn_customer_by_species(chosen)
 
 func spawn_specific_species(species_name: String) -> Base_NPC:
@@ -137,7 +276,7 @@ func spawn_specific_species(species_name: String) -> Base_NPC:
 	return spawn_customer_by_species(sp)
 
 func spawn_specific_with_modifier(modifier_name: String, species_name: String = "") -> Base_NPC:
-	var mod_proto := ModifierRegistry.get_modifier(modifier_name)
+	var mod_proto := SpeciesRegistry.get_modifier(modifier_name)
 	var chosen: SpeciesBase = null
 
 	if species_name != "":
@@ -147,22 +286,11 @@ func spawn_specific_with_modifier(modifier_name: String, species_name: String = 
 
 	if chosen == null:
 		var eligible_entries: Array[Dictionary] = []
-		var total_weight: float = 0.0
 		for entry in SpeciesRegistry.get_spawnable_species_weights(PlayerStats):
 			var sp: SpeciesBase = entry["species"]
 			if sp and (mod_proto == null or mod_proto.can_apply_to_species(sp.species_id, false, PlayerStats)):
 				eligible_entries.append(entry)
-				total_weight += float(entry["weight"])
-
-		if not eligible_entries.is_empty():
-			var roll := randf_range(0.0, total_weight)
-			var acc: float = 0.0
-			chosen = eligible_entries[0]["species"]
-			for entry in eligible_entries:
-				acc += float(entry["weight"])
-				if roll <= acc:
-					chosen = entry["species"]
-					break
+		chosen = _pick_weighted_species(eligible_entries)
 
 	if chosen == null:
 		for sp in SpeciesRegistry.get_all_species():
@@ -191,20 +319,8 @@ func spawn_custom_customer(species_id: String = "", modifier_id: String = "__NAT
 		if clean_sp != "":
 			chosen = SpeciesRegistry.get_species_or_default(clean_sp)
 		else:
-			var weighted_entries := SpeciesRegistry.get_spawnable_species_weights(PlayerStats)
-			if not weighted_entries.is_empty():
-				var total_weight: float = 0.0
-				for entry in weighted_entries:
-					total_weight += float(entry["weight"])
-				var roll := randf_range(0.0, total_weight)
-				var acc: float = 0.0
-				chosen = weighted_entries[0]["species"]
-				for entry in weighted_entries:
-					acc += float(entry["weight"])
-					if roll <= acc:
-						chosen = entry["species"]
-						break
-			else:
+			chosen = _pick_weighted_species(SpeciesRegistry.get_spawnable_species_weights(PlayerStats))
+			if chosen == null:
 				chosen = SpeciesRegistry.get_species_or_default("HUMAN")
 		return spawn_customer_by_species(chosen, -1.0, "start", "NONE")
 
@@ -254,13 +370,36 @@ func free_seat(seat_number: int) -> void:
 	if is_completely_empty() and GameState.night_manager:
 		GameState.night_manager.check_night_concluded(true)
 
-func clear_all_customers() -> void:
+func clear_all_customers(immediate: bool = false, unique_only: bool = false) -> void:
 	for seat_idx in seats.size():
 		var npc := seats[seat_idx]
-		if npc:
+		if not is_instance_valid(npc):
 			seats[seat_idx] = null
-			clear_receipt_for_seat(seat_idx + 1)
+			continue
+		if unique_only and not npc.unique_talk:
+			continue
+		seats[seat_idx] = null
+		clear_receipt_for_seat(npc.seat_num if npc.seat_num > 0 else (seat_idx + 1))
+		if immediate:
+			if npc.patience_timer:
+				npc.patience_timer.stop()
+			if npc._bounce_tween and npc._bounce_tween.is_valid():
+				npc._bounce_tween.kill()
+			npc.queue_free()
+		else:
 			npc._leaving()
+	if not unique_only:
+		reset_serve_combo(immediate)
+
+func _resolve_npc_active_order(npc: Base_NPC) -> DrinkOrder:
+	if not is_instance_valid(npc) or npc.drink_list.is_empty():
+		return null
+	var raw_want: Variant = npc.drink_list[0]
+	if raw_want is DrinkOrder:
+		return raw_want as DrinkOrder
+	if raw_want is Array:
+		return DrinkOrder.from_legacy_want(raw_want as Array)
+	return null
 
 func add_receipt(seat: int, order_text: String, customer_race: String = "", customer_icon: Texture2D = null) -> void:
 	if not main_root:
@@ -289,7 +428,13 @@ func add_receipt(seat: int, order_text: String, customer_race: String = "", cust
 		)
 	elif recipt_node.has_method("apply_modifier_visuals"):
 		recipt_node.apply_modifier_visuals(npc.modifier if is_instance_valid(npc) else null)
-	recipt_node._write(order_text)
+
+	var active_order: DrinkOrder = _resolve_npc_active_order(npc)
+	if active_order != null and recipt_node.has_method("_set_drink_order"):
+		var drink_title: String = npc._current_order_text() if is_instance_valid(npc) else ""
+		recipt_node._set_drink_order(active_order, drink_title, npc.species_def, npc.modifier)
+	else:
+		recipt_node._write(order_text)
 	recipt_node.ordered = true
 
 	var player = GameState.player
@@ -301,6 +446,20 @@ func add_receipt(seat: int, order_text: String, customer_race: String = "", cust
 		if marker_node:
 			var tween := main_root.get_tree().create_tween()
 			tween.tween_property(recipt_node, "global_position", marker_node.global_position, 0.5)
+
+func update_receipt(seat: int, order_text: String) -> void:
+	if not main_root:
+		return
+	var recipt_node := main_root.get_node_or_null("ReciptPaper" + str(seat))
+	if not recipt_node:
+		return
+	var npc: Base_NPC = get_customer_at_seat(seat)
+	var active_order: DrinkOrder = _resolve_npc_active_order(npc)
+	if active_order != null and recipt_node.has_method("_set_drink_order"):
+		var drink_title: String = npc._current_order_text() if is_instance_valid(npc) else ""
+		recipt_node._set_drink_order(active_order, drink_title, npc.species_def, npc.modifier)
+	elif recipt_node.has_method("_write"):
+		recipt_node._write(order_text)
 
 func clear_receipt_for_seat(seat_number: int) -> void:
 	if not main_root:
@@ -333,17 +492,7 @@ func serve_cup_to_npc(drink: Glasses, npc: Base_NPC) -> void:
 		drink.is_delivering = false
 
 	if is_instance_valid(drink) and not drink.is_consumed and is_instance_valid(npc):
-		if npc.has_method("receive_drink"):
-			npc.receive_drink(drink.drink_mix)
-		else:
-			npc._obtain_drink(drink._return_drink())
-		var handled := false
-		if npc.modifier and npc.modifier.consume_delivered_cup(npc, drink):
-			handled = true
-		elif npc.species_def and npc.species_def.consume_delivered_cup(npc, drink):
-			handled = true
-		if not handled:
-			drink._dranked()
+		npc.deliver_cup(drink)
 
 func on_patience_ended(seat_num: int) -> void:
 	if not main_root:
@@ -377,12 +526,21 @@ func debug_serve_all(score_type: String = "good") -> void:
 				if want is DrinkOrder:
 					var order := want as DrinkOrder
 					var mix := DrinkMix.new()
-					for ing_id in order.ingredients:
-						mix.add_liquid(str(ing_id), float(order.ingredients[ing_id]))
+					if order.ingredients.is_empty() and not order.require_ingredient_match:
+						var pool := npc.species_def.get_drink_pool(PlayerStats) if npc.species_def else (["gin"] as Array[String])
+						var fallback_ing := str(pool.pick_random()) if not pool.is_empty() else "gin"
+						var fill_amt := order.ideal_fill_ratio if order.ideal_fill_ratio > 0.0 else 1.0
+						mix.cup_capacity = 1.0
+						mix.add_liquid(fallback_ing, fill_amt)
+					else:
+						for ing_id in order.ingredients:
+							mix.add_liquid(str(ing_id), float(order.ingredients[ing_id]))
 					for tag in order.required_processing:
 						mix.add_processing(str(tag))
 					for g in order.garnishes:
 						mix.add_garnish(str(g))
+					if order.ice_preference == DrinkRecipe.IcePreference.REQUIRED:
+						mix.add_ice()
 					mix.glass_type = order.required_glass
 					mix.is_tiny = order.is_tiny
 					npc.receive_drink(mix)

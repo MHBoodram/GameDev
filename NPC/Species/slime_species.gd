@@ -1,8 +1,15 @@
 class_name SlimeSpecies
 extends SpeciesBase
 
-const SLIME_SFX_PATH := "res://Assets/Audio/SFX/Slime.wav"
+const LIKED_DRINKS: Dictionary = {
+	"the_king_slime": 30,
+}
+const REQUIRED_INGREDIENTS: Array[String] = []
+const REQUIRED_DRINKS: Array[String] = []
+
 const SPLIT_SCALE_MULTIPLIER := 0.75
+const SATISFACTORY_BONUS_MULTIPLIER := 1.0
+const UNSATISFACTORY_BONUS_MULTIPLIER := 0.0
 
 func _init() -> void:
 	species_id = "SLIME"
@@ -34,9 +41,10 @@ func get_drink_pool(stats: Node = null) -> Array[String]:
 	return super.get_drink_pool(stats)
 
 func modify_payout(_npc: Sprite3D, base_price: float, is_satisfactory: bool, _drink_score: float, current_payment: float) -> float:
-	if is_satisfactory:
-		return current_payment + base_price
-	return current_payment
+	var mult := SATISFACTORY_BONUS_MULTIPLIER if is_satisfactory else UNSATISFACTORY_BONUS_MULTIPLIER
+	var bonus := base_price * mult
+	print("  [SlimePayout] bonus: $%.2f (base_price=$%.2f * mult=%.2f)" % [bonus, base_price, mult])
+	return current_payment + bonus
 
 func on_npc_setup(npc: Sprite3D) -> void:
 	if not is_instance_valid(npc):
@@ -79,18 +87,18 @@ func on_npc_tool_click(npc: Sprite3D, tool_id: String, player: Node3D) -> bool:
 
 	if state.get("is_split_child", false):
 		if npc.has_method("show_floating_feedback"):
-			npc.show_floating_feedback("slime_too_small")
+			npc.show_floating_feedback("Too small to slice!")
 		return true
 	if state.get("sliced", false):
 		if npc.has_method("show_floating_feedback"):
-			npc.show_floating_feedback("slime_already_sliced")
+			npc.show_floating_feedback("Already sliced!")
 		return true
 
 	if not GameState.seat_manager:
 		return false
 	if GameState.seat_manager.get_empty_seat_count() <= 0:
 		if npc.has_method("show_floating_feedback"):
-			npc.show_floating_feedback("slime_no_seats")
+			npc.show_floating_feedback("No empty seats!")
 		return true
 
 	state["sliced"] = true
@@ -128,22 +136,9 @@ func _can_slice(npc: Sprite3D) -> bool:
 	var state: Dictionary = raw_state
 	return not state.get("sliced", false) and not state.get("is_split_child", false)
 
-func _play_slime_sfx(context_node: Node) -> void:
-	GameEvents.sfx_requested.emit("stab")
-	if not ResourceLoader.exists(SLIME_SFX_PATH):
-		return
-	var stream := load(SLIME_SFX_PATH) as AudioStream
-	if stream == null or not is_instance_valid(context_node) or not context_node.is_inside_tree():
-		return
-	var host: Node = context_node.get_tree().current_scene
-	if host == null:
-		host = context_node
-	var audio_player := AudioStreamPlayer.new()
-	audio_player.stream = stream
-	audio_player.bus = &"SFX" if AudioServer.get_bus_index(&"SFX") != -1 else &"Master"
-	host.add_child(audio_player)
-	audio_player.finished.connect(audio_player.queue_free)
-	audio_player.play()
+func _play_slime_sfx(_context_node: Node = null) -> void:
+	GameState.play_sfx("play_stab")
+	GameState.play_sfx("play_slime")
 
 func _animate_split(parent_npc: Sprite3D, child_npc: Base_NPC) -> void:
 	if is_instance_valid(parent_npc):
@@ -183,3 +178,5 @@ func _keep_patience_readable(target_npc: Sprite3D, target_mult: float) -> void:
 		var effective_x: float = b_scale.x * target_mult
 		var inv_factor: float = minf(2.2, 0.5 / maxf(effective_x, 0.01))
 		patience_sprite.scale = Vector3.ONE * inv_factor
+	if target_npc.has_method("_update_patience_transform"):
+		target_npc._update_patience_transform()

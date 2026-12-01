@@ -13,7 +13,6 @@ var _cursor_over_debug: bool = false
 @onready var skip_tutorial_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/Skip_Tutorial
 @onready var speed_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/FlowRow/Speed
 @onready var skip_time_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/FlowRow/Skip_Time
-@onready var end_shift_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/NightEndRow/End_Shift
 @onready var end_night_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/NightEndRow/End_Night
 @onready var jump_night_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/JumpNightRow/Jump_Night
 @onready var night_option: OptionButton = $TextureRect/VBoxContainer/HBoxContainer/JumpNightRow/NightOption
@@ -29,16 +28,17 @@ var _cursor_over_debug: bool = false
 @onready var unlock_all_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/ItemsRow/Unlock_All
 @onready var refill_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/ItemsRow/Refill_Bottles
 @onready var blood_game_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/ItemsRow/Blood_Game
+@onready var unlock_tools_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/UnlocksRow/Unlock_Tools
+@onready var unlock_ingredients_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/UnlocksRow/Unlock_Ingredients
+@onready var unlock_upgrades_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/UpgradesRow/Unlock_Upgrades
 @onready var add_money_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/MoneyRow/Add_Money
-@onready var add_quota_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/MoneyRow/Add_Quota
-@onready var zero_money_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/MoneyRow/Zero_Money
+@onready var sub_money_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/MoneyRow/Sub_Money
 @onready var add_rep_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/RepRow/Add_Rep
 @onready var add_species_rep_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/RepRow/Add_Species_Rep
-@onready var remove_npc_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/MiscRow/Remove_NPC
-@onready var shake_btn: Button = $"TextureRect/VBoxContainer/HBoxContainer/MiscRow/Camera Shake"
 
 func _ready() -> void:
 	camera = get_viewport().get_camera_3d()
+	_apply_ink_theme()
 	_disable_focus_recursive(box_root)
 	_populate_night_dropdown()
 	_populate_species_dropdown()
@@ -47,7 +47,6 @@ func _ready() -> void:
 	skip_tutorial_btn.pressed.connect(_on_skip_tutorial_pressed)
 	speed_btn.pressed.connect(_on_speed_pressed)
 	skip_time_btn.pressed.connect(_on_skip_time_pressed)
-	end_shift_btn.pressed.connect(_on_end_shift_pressed)
 	end_night_btn.pressed.connect(_on_end_night_pressed)
 	jump_night_btn.pressed.connect(_on_jump_night_pressed)
 	serve_good_btn.pressed.connect(_on_serve_good_pressed)
@@ -56,18 +55,51 @@ func _ready() -> void:
 	take_orders_btn.pressed.connect(_on_take_orders_pressed)
 	low_patience_btn.pressed.connect(_on_low_patience_pressed)
 	spawn_btn.pressed.connect(_on_spawn_pressed)
+	species_option.item_selected.connect(_on_species_option_selected)
 	unlock_all_btn.pressed.connect(_on_unlock_all_pressed)
 	refill_btn.pressed.connect(_on_refill_pressed)
 	blood_game_btn.pressed.connect(_on_blood_game_pressed)
+	unlock_tools_btn.pressed.connect(_on_unlock_tools_pressed)
+	unlock_ingredients_btn.pressed.connect(_on_unlock_ingredients_pressed)
+	unlock_upgrades_btn.pressed.connect(_on_unlock_upgrades_pressed)
 	add_money_btn.pressed.connect(_on_add_money_pressed)
-	add_quota_btn.pressed.connect(_on_add_quota_pressed)
-	zero_money_btn.pressed.connect(_on_zero_money_pressed)
+	sub_money_btn.pressed.connect(_on_sub_money_pressed)
 	add_rep_btn.pressed.connect(_on_add_rep_pressed)
 	add_species_rep_btn.pressed.connect(_on_add_species_rep_pressed)
-	remove_npc_btn.pressed.connect(_on_remove_npc_pressed)
-	shake_btn.pressed.connect(_on_camera_shake_pressed)
 
 	visibility_changed.connect(_on_visibility_changed)
+
+func _apply_ink_theme() -> void:
+	InkTheme.ensure_color_rect_paper(box_root, "cream", true)
+	box_root.theme = InkTheme.get_compact_theme()
+	for node in box_root.find_children("*", "Control", true, false):
+		if node is OptionButton:
+			(node as Control).custom_minimum_size.y = 36.0
+			InkTheme.apply_button_variant(node as OptionButton, "paper", true, 18)
+		elif node is CheckBox:
+			(node as Control).custom_minimum_size.y = 36.0
+			InkTheme.apply_check_box(node as CheckBox, 18)
+		elif node is Button:
+			(node as Control).custom_minimum_size.y = 36.0
+			InkTheme.apply_button_variant(node as Button, "paper", true, 18)
+	InkTheme.apply_button_variant(end_night_btn, "primary", true, 18)
+
+func reset_state() -> void:
+	visible = false
+	_cursor_over_debug = false
+	_speed_index = 0
+	Engine.time_scale = 1.0
+	if is_instance_valid(speed_btn):
+		speed_btn.text = "Speed: 1x"
+	if is_instance_valid(ready_check):
+		ready_check.button_pressed = false
+	if is_instance_valid(species_option) and species_option.item_count > 0:
+		species_option.select(0)
+		_update_species_rep_button_text()
+	if is_instance_valid(modifier_option) and modifier_option.item_count > 0:
+		modifier_option.select(0)
+	if is_instance_valid(night_option):
+		_populate_night_dropdown()
 
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
@@ -96,6 +128,21 @@ func _populate_species_dropdown() -> void:
 		species_option.add_item(sp.display_name)
 		species_option.set_item_metadata(species_option.item_count - 1, sp.species_id)
 	species_option.select(0)
+	_update_species_rep_button_text()
+
+func _on_species_option_selected(_index: int) -> void:
+	_update_species_rep_button_text()
+
+func _update_species_rep_button_text() -> void:
+	if not is_instance_valid(add_species_rep_btn) or not is_instance_valid(species_option):
+		return
+	var sp_id := str(species_option.get_selected_metadata()) if species_option.selected >= 0 else ""
+	if sp_id == "":
+		add_species_rep_btn.text = "+5 Random Rep"
+	else:
+		var sp := SpeciesRegistry.get_species_or_default(sp_id)
+		var sp_name := sp.display_name if sp else sp_id
+		add_species_rep_btn.text = "+5 %s Rep" % sp_name
 
 func _populate_modifier_dropdown() -> void:
 	modifier_option.clear()
@@ -103,14 +150,12 @@ func _populate_modifier_dropdown() -> void:
 	modifier_option.set_item_metadata(0, "__NATURAL__")
 	modifier_option.add_item("None")
 	modifier_option.set_item_metadata(1, "__NONE__")
-	for mod in ModifierRegistry.get_all_modifiers():
+	for mod in SpeciesRegistry.get_all_modifiers():
 		modifier_option.add_item(mod.display_name)
 		modifier_option.set_item_metadata(modifier_option.item_count - 1, mod.modifier_id)
 	modifier_option.select(0)
 
 func _process(_delta: float) -> void:
-	if get_tree().paused:
-		return
 	_update_cursor_visibility()
 	if visible:
 		fps_label.text = "FPS: " + str(Engine.get_frames_per_second())
@@ -134,16 +179,33 @@ func _update_cursor_visibility() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if should_show else Input.MOUSE_MODE_HIDDEN
 
 func _on_visibility_changed() -> void:
+	if visible:
+		_populate_night_dropdown()
+		_update_species_rep_button_text()
 	_update_cursor_visibility()
 
+func _get_counter_ref() -> Node3D:
+	if is_instance_valid(GameState.player) and "counter" in GameState.player and is_instance_valid(GameState.player.counter):
+		return GameState.player.counter
+	if is_instance_valid(GameState.main_node):
+		return GameState.main_node.get_node_or_null("Coutner") as Node3D
+	return null
+
+func _close_pause_menu_if_open() -> void:
+	if is_instance_valid(GameState.pause_menu) and GameState.pause_menu.visible:
+		if GameState.pause_menu.has_method("close_menu"):
+			GameState.pause_menu.close_menu()
+		elif GameState.pause_menu.has_method("resume"):
+			GameState.pause_menu.resume()
+
 func _cleanup_tutorial_and_dialogue(remove_story_npcs: bool = true) -> void:
-	if GameState.gameplay_ui:
+	if is_instance_valid(GameState.gameplay_ui):
 		if "tutorial_director" in GameState.gameplay_ui and GameState.gameplay_ui.tutorial_director:
 			GameState.gameplay_ui.tutorial_director.cancel_tutorial(GameState.gameplay_ui)
 		if GameState.gameplay_ui.has_method("_out_down_minigame"):
 			GameState.gameplay_ui._out_down_minigame()
 
-	if GameState.night_manager and is_instance_valid(GameState.main_node):
+	if is_instance_valid(GameState.night_manager) and is_instance_valid(GameState.main_node):
 		GameState.night_manager._clean_tutorial_keys(GameState.main_node)
 
 	var tree := get_tree()
@@ -155,20 +217,14 @@ func _cleanup_tutorial_and_dialogue(remove_story_npcs: bool = true) -> void:
 	GameState.is_dialogue_open = false
 	GameState.character_talking = null
 
-	if remove_story_npcs and GameState.seat_manager:
-		var sm := GameState.seat_manager
-		for i in sm.seats.size():
-			var npc := sm.seats[i]
-			if is_instance_valid(npc) and npc.unique_talk:
-				sm.clear_receipt_for_seat(npc.seat_num)
-				if npc.patience_timer:
-					npc.patience_timer.stop()
-				if npc._bounce_tween and npc._bounce_tween.is_valid():
-					npc._bounce_tween.kill()
-				sm.seats[i] = null
-				npc.queue_free()
+	if remove_story_npcs and is_instance_valid(GameState.seat_manager):
+		GameState.seat_manager.clear_all_customers(true, true)
 
 func _on_skip_tutorial_pressed() -> void:
+	if not is_instance_valid(GameState.night_manager):
+		return
+	if is_instance_valid(GameState.main_node) and GameState.main_node.has_method("_finished_night"):
+		return
 	if is_instance_valid(GameState.main_node):
 		var anim := GameState.main_node.get_node_or_null("AnimationPlayer") as AnimationPlayer
 		if anim and anim.is_playing() and anim.current_animation == "opening":
@@ -179,11 +235,11 @@ func _on_skip_tutorial_pressed() -> void:
 	GameState.special_state = false
 	GameState.can_end_night = true
 
-	if GameState.seat_manager:
+	if is_instance_valid(GameState.seat_manager):
 		GameState.seat_manager.set_all_patience_paused(false)
 
 	var nm := GameState.night_manager
-	if nm:
+	if is_instance_valid(nm):
 		if nm.night_timer:
 			nm.night_timer.paused = false
 		if not nm.is_shift_active and not nm.is_shift_ended:
@@ -201,48 +257,34 @@ func _on_speed_pressed() -> void:
 
 func _on_skip_time_pressed() -> void:
 	var nm := GameState.night_manager
-	if not nm or not nm.night_timer or nm.night_timer.is_stopped():
+	if not is_instance_valid(nm) or not nm.night_timer or nm.night_timer.is_stopped():
 		return
 	nm.night_timer.start(maxf(0.5, nm.night_timer.time_left - 60.0))
 
-func _on_end_shift_pressed() -> void:
-	var nm := GameState.night_manager
-	if not nm:
-		return
-	if GameState.special_state or not nm.is_shift_active:
-		_cleanup_tutorial_and_dialogue(true)
-		GameState.special_state = false
-		GameState.can_end_night = true
-		GameState.resume_night()
-	nm.end_shift()
-
 func _on_end_night_pressed() -> void:
+	_close_pause_menu_if_open()
 	Engine.time_scale = 1.0
 	_speed_index = 0
 	speed_btn.text = "Speed: 1x"
+	visible = false
 
 	_cleanup_tutorial_and_dialogue(true)
 
+	if is_instance_valid(GameState.main_node) and GameState.main_node.has_method("_finished_night"):
+		GameState.main_node._finished_night()
+		return
+
 	var sm := GameState.seat_manager
-	if sm:
+	if is_instance_valid(sm):
 		sm.stop_spawning()
-		for i in sm.seats.size():
-			var npc := sm.seats[i]
-			if is_instance_valid(npc):
-				sm.clear_receipt_for_seat(npc.seat_num)
-				if npc.patience_timer:
-					npc.patience_timer.stop()
-				if npc._bounce_tween and npc._bounce_tween.is_valid():
-					npc._bounce_tween.kill()
-				sm.seats[i] = null
-				npc.queue_free()
+		sm.clear_all_customers(true, false)
 
 	GameState.special_state = false
 	GameState.night_paused = false
 	GameState.can_end_night = true
 
 	var nm := GameState.night_manager
-	if nm:
+	if is_instance_valid(nm):
 		if nm.is_shift_ended:
 			nm.check_night_concluded(true)
 		else:
@@ -251,8 +293,14 @@ func _on_end_night_pressed() -> void:
 func _on_jump_night_pressed() -> void:
 	if night_option.selected < 0:
 		return
+	_close_pause_menu_if_open()
 	var target_night := int(night_option.get_item_metadata(night_option.selected))
+	if target_night <= GameState.night and PlayerStats.has_method("reset_tool_unlocks"):
+		PlayerStats.reset_tool_unlocks()
 	Engine.time_scale = 1.0
+	_speed_index = 0
+	speed_btn.text = "Speed: 1x"
+	visible = false
 	_cleanup_tutorial_and_dialogue(false)
 
 	GameState.is_dialogue_open = false
@@ -260,6 +308,9 @@ func _on_jump_night_pressed() -> void:
 	GameState.special_state = false
 	GameState.night_paused = false
 	GameState.can_end_night = true
+	GameState.seat1_order = []
+	GameState.seat2_order = []
+	GameState.seat3_order = []
 
 	GameState.night = clampi(target_night, 1, GameState.max_nights)
 	GameState.reset_night_restarts()
@@ -269,17 +320,17 @@ func _on_jump_night_pressed() -> void:
 	get_tree().change_scene_to_file("res://Main3D.tscn")
 
 func _on_serve_good_pressed() -> void:
-	if GameState.seat_manager:
+	if is_instance_valid(GameState.seat_manager):
 		GameState.seat_manager.debug_serve_all("good")
 
 func _on_serve_bad_pressed() -> void:
-	if GameState.seat_manager:
+	if is_instance_valid(GameState.seat_manager):
 		GameState.seat_manager.debug_serve_all("bad")
 
 func _on_spawn_cup_pressed() -> void:
 	var sm := GameState.seat_manager
 	var main := GameState.main_node
-	if not sm or not is_instance_valid(main):
+	if not is_instance_valid(sm) or not is_instance_valid(main):
 		return
 
 	var target_npc: Base_NPC = null
@@ -305,8 +356,8 @@ func _on_spawn_cup_pressed() -> void:
 	if not glass:
 		return
 
-	var counter_ref: Node3D = GameState.player.counter if (GameState.player and "counter" in GameState.player) else main.get_node_or_null("Coutner")
-	var cup_scale: Vector3 = GameState.player.spawn_scale if (GameState.player and "spawn_scale" in GameState.player) else Vector3(0.2, 0.2, 0.2)
+	var counter_ref: Node3D = _get_counter_ref()
+	var cup_scale: Vector3 = GameState.player.spawn_scale if (is_instance_valid(GameState.player) and "spawn_scale" in GameState.player) else Vector3(0.2, 0.2, 0.2)
 	glass.scale = cup_scale
 	glass._skip_initial_snap = true
 	glass._instiate(counter_ref)
@@ -329,8 +380,13 @@ func _on_spawn_cup_pressed() -> void:
 		glass.visual_helper.last_global_pos = target_pos
 
 	var norm_ing := order.get_normalized_ingredients()
+	if norm_ing.is_empty() and not order.require_ingredient_match:
+		var pool := target_npc.species_def.get_drink_pool(PlayerStats) if target_npc.species_def else (["gin"] as Array[String])
+		var chosen_ing := str(pool.pick_random()) if not pool.is_empty() else "gin"
+		norm_ing[chosen_ing] = 1.0
+	var fill_target := order.ideal_fill_ratio if (order.ideal_fill_ratio > 0.0 and order.is_tiny) else 1.0
 	for ing_id in norm_ing:
-		glass._pouring(str(ing_id), float(norm_ing[ing_id]) * glass.size)
+		glass._pouring(str(ing_id), float(norm_ing[ing_id]) * glass.size * fill_target)
 
 	if order.is_tiny:
 		glass.drink_mix.is_tiny = true
@@ -341,16 +397,21 @@ func _on_spawn_cup_pressed() -> void:
 		if order.required_processing.has("spectral") and not glass.drink_mix.has_processing("spectral"):
 			glass.drink_mix.add_processing("spectral")
 			SpectralEffect.apply_to_glass(glass)
+		for g in order.garnishes:
+			glass.drink_mix.add_garnish(str(g))
+		if order.ice_preference == DrinkRecipe.IcePreference.REQUIRED:
+			glass.drink_mix.add_ice()
+		glass.sync_garnish_visuals()
 
 	glass._remove_displaying_list(true)
 
 func _on_take_orders_pressed() -> void:
-	if GameState.seat_manager:
+	if is_instance_valid(GameState.seat_manager):
 		GameState.seat_manager.take_all_pending_orders()
 
 func _on_low_patience_pressed() -> void:
 	var sm := GameState.seat_manager
-	if not sm:
+	if not is_instance_valid(sm):
 		return
 	for npc in sm.seats:
 		if not is_instance_valid(npc) or npc.is_leaving:
@@ -361,13 +422,18 @@ func _on_low_patience_pressed() -> void:
 			npc.patience_timer.start(minf(npc.patience_timer.time_left, 5.0))
 
 func _on_spawn_pressed() -> void:
-	if not GameState.seat_manager or GameState.seat_manager.get_empty_seat_count() <= 0:
+	if not is_instance_valid(GameState.seat_manager) or GameState.seat_manager.get_empty_seat_count() <= 0:
 		return
 	var sp_id := str(species_option.get_selected_metadata()) if species_option.selected >= 0 else ""
 	var mod_id := str(modifier_option.get_selected_metadata()) if modifier_option.selected >= 0 else "__NATURAL__"
 	GameState.seat_manager.spawn_custom_customer(sp_id, mod_id)
 
-func _on_unlock_all_pressed() -> void:
+func _on_unlock_tools_pressed() -> void:
+	if PlayerStats.unlocks.has("Tools"):
+		for tool_key in PlayerStats.unlocks["Tools"].keys():
+			PlayerStats.unlock_tool(str(tool_key))
+
+func _on_unlock_ingredients_pressed() -> void:
 	if PlayerStats.unlocks.has("Drinks"):
 		for d in PlayerStats.unlocks["Drinks"]:
 			PlayerStats.unlocks["Drinks"][d] = true
@@ -375,56 +441,64 @@ func _on_unlock_all_pressed() -> void:
 		for ing in PlayerStats.unlocks["Ingredients"]:
 			PlayerStats.unlocks["Ingredients"][ing] = true
 			SpeciesRegistry.on_ingredient_unlocked(str(ing), PlayerStats)
-	if GameState.shelf_manager and is_instance_valid(GameState.main_node):
-		var counter_ref: Node3D = GameState.player.counter if (GameState.player and "counter" in GameState.player) else GameState.main_node.get_node_or_null("Coutner")
-		GameState.shelf_manager.refresh_shelf_bottles(GameState.main_node, counter_ref)
+	if is_instance_valid(GameState.shelf_manager) and is_instance_valid(GameState.main_node):
+		GameState.shelf_manager.refresh_shelf_bottles(GameState.main_node, _get_counter_ref())
+
+func _on_unlock_upgrades_pressed() -> void:
+	PlayerStats.unlock_all_upgrades()
+
+func _on_unlock_all_pressed() -> void:
+	_on_unlock_ingredients_pressed()
+	_on_unlock_tools_pressed()
+	_on_unlock_upgrades_pressed()
+	if PlayerStats.unlocks.has("Recipes"):
+		for recipe_key in PlayerStats.unlocks["Recipes"].keys():
+			PlayerStats.unlocks["Recipes"][recipe_key] = true
+	for cat in PlayerStats.unlocks.keys():
+		if PlayerStats.unlocks[cat] is Dictionary:
+			for key in PlayerStats.unlocks[cat].keys():
+				PlayerStats.unlocks[cat][key] = true
 
 func _on_refill_pressed() -> void:
-	if not GameState.shelf_manager:
+	if not is_instance_valid(GameState.shelf_manager):
 		return
 	for bottle in GameState.shelf_manager.spawned_bottles.values():
 		if is_instance_valid(bottle) and bottle.has_method("refill"):
 			bottle.refill()
+	for dispenser in GameState.shelf_manager.spawned_garnishes.values():
+		if is_instance_valid(dispenser) and dispenser.has_method("refill"):
+			dispenser.refill()
 
 func _on_blood_game_pressed() -> void:
-	if not GameState.minigame_host:
+	if not is_instance_valid(GameState.minigame_host) or not is_instance_valid(GameState.main_node):
 		return
 	if GameState.minigame_host.is_minigame_active or ShakerMinigame.active or GameState.is_dialogue_open:
 		return
+	_close_pause_menu_if_open()
 	if PlayerStats.unlocks.has("Ingredients"):
 		PlayerStats.unlocks["Ingredients"]["Blood"] = true
-	if GameState.shelf_manager and is_instance_valid(GameState.main_node):
-		var counter_ref: Node3D = GameState.player.counter if (GameState.player and "counter" in GameState.player) else GameState.main_node.get_node_or_null("Coutner")
-		GameState.shelf_manager.refresh_shelf_bottles(GameState.main_node, counter_ref)
+	if is_instance_valid(GameState.shelf_manager):
+		GameState.shelf_manager.refresh_shelf_bottles(GameState.main_node, _get_counter_ref())
 	visible = false
 	GameState.minigame_host.start_blood_minigame(GameState.main_node, GameState.player)
 
 func _on_add_money_pressed() -> void:
 	PlayerStats._change_money(PlayerStats.money + 1000.0)
 
-func _on_add_quota_pressed() -> void:
-	PlayerStats._change_money(PlayerStats.money + GameState.get_night_quota(GameState.night))
-
-func _on_zero_money_pressed() -> void:
-	PlayerStats._change_money(0.0)
+func _on_sub_money_pressed() -> void:
+	PlayerStats._change_money(PlayerStats.money - 1000.0)
 
 func _on_add_rep_pressed() -> void:
 	PlayerStats.add_overall_reputation(10.0)
 
 func _on_add_species_rep_pressed() -> void:
 	var sp_id := str(species_option.get_selected_metadata()) if species_option.selected >= 0 else ""
+	var sp: SpeciesBase = null
 	if sp_id == "":
-		sp_id = "HUMAN"
-	var sp := SpeciesRegistry.get_species_or_default(sp_id)
+		var all_species := SpeciesRegistry.get_all_species()
+		if not all_species.is_empty():
+			sp = all_species.pick_random()
+	else:
+		sp = SpeciesRegistry.get_species_or_default(sp_id)
 	var sp_name := sp.display_name if sp else "Human"
 	PlayerStats.change_species_reputation(sp_name, 5.0)
-
-func _on_remove_npc_pressed() -> void:
-	if GameState.seat_manager:
-		GameState.seat_manager.remove_first_occupied_seat()
-
-func _on_camera_shake_pressed() -> void:
-	if not is_instance_valid(camera):
-		camera = get_viewport().get_camera_3d()
-	if camera and camera.has_method("add_shake"):
-		camera.add_shake(1.0)

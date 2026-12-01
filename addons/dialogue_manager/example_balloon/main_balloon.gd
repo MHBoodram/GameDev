@@ -1,6 +1,8 @@
 class_name DialogueManagerMainBalloon extends CanvasLayer
 ## A basic dialogue balloon for use with Dialogue Manager.
 
+const TOP_OFFSET: float = 48.0
+const BOTTOM_OFFSET: float = -64.0
 
 ## The dialogue resource
 @export var dialogue_resource: DialogueResource
@@ -36,6 +38,9 @@ var will_hide_balloon: bool = false
 var locals: Dictionary = {}
 
 var _locale: String = TranslationServer.get_locale()
+
+var _dialogue_position_mode: String = "top"
+var _bounce_offset: float = 0.0
 
 ## close mouth symbols
 
@@ -76,6 +81,17 @@ var mutation_cooldown: Timer = Timer.new()
 
 
 func _ready() -> void:
+	var ss := get_node_or_null("/root/SettingState")
+	if is_instance_valid(ss):
+		if ss.has_method("get_dialogue_position"):
+			_dialogue_position_mode = str(ss.call("get_dialogue_position"))
+		if ss.has_signal("dialogue_position_changed") and not ss.dialogue_position_changed.is_connected(_on_dialogue_position_changed):
+			ss.dialogue_position_changed.connect(_on_dialogue_position_changed)
+	var margin_container := get_node_or_null("Balloon/MarginContainer") as MarginContainer
+	if is_instance_valid(margin_container):
+		if not margin_container.minimum_size_changed.is_connected(_resize_balloon_to_fit):
+			margin_container.minimum_size_changed.connect(_resize_balloon_to_fit)
+		_resize_balloon_to_fit()
 	main_tween_bounce()
 	balloon.hide()
 	Engine.get_singleton("DialogueManager").mutated.connect(_on_mutated)
@@ -93,20 +109,70 @@ func _ready() -> void:
 		start()
 
 
+func _exit_tree() -> void:
+	var ss := get_node_or_null("/root/SettingState")
+	if is_instance_valid(ss) and ss.has_signal("dialogue_position_changed"):
+		if ss.dialogue_position_changed.is_connected(_on_dialogue_position_changed):
+			ss.dialogue_position_changed.disconnect(_on_dialogue_position_changed)
+
+
+func _on_dialogue_position_changed(mode: String) -> void:
+	_dialogue_position_mode = mode
+	_resize_balloon_to_fit()
+
+
 func _process(delta: float) -> void:
 	if is_instance_valid(dialogue_line):
 		progress.visible = not dialogue_label.is_typing and dialogue_line.responses.size() == 0 and not dialogue_line.has_tag("voice")
 
+func _set_bounce_offset(value: float) -> void:
+	_bounce_offset = value
+	_resize_balloon_to_fit()
+
+func _resize_balloon_to_fit() -> void:
+	var margin_container := get_node_or_null("Balloon/MarginContainer") as MarginContainer
+	if not is_instance_valid(margin_container):
+		return
+	var min_height: float = margin_container.get_combined_minimum_size().y
+	if _dialogue_position_mode == "bottom":
+		margin_container.anchor_top = 1.0
+		margin_container.anchor_bottom = 1.0
+		margin_container.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		var target_bottom: float = BOTTOM_OFFSET + _bounce_offset
+		var target_top: float = target_bottom - min_height
+		if target_bottom > margin_container.offset_bottom:
+			margin_container.offset_top = target_top
+			margin_container.offset_bottom = target_bottom
+		else:
+			margin_container.offset_bottom = target_bottom
+			margin_container.offset_top = target_top
+	else:
+		margin_container.anchor_top = 0.0
+		margin_container.anchor_bottom = 0.0
+		margin_container.grow_vertical = Control.GROW_DIRECTION_END
+		var target_top: float = TOP_OFFSET + _bounce_offset
+		var target_bottom: float = target_top + min_height
+		if target_bottom > margin_container.offset_bottom:
+			margin_container.offset_bottom = target_bottom
+			margin_container.offset_top = target_top
+		else:
+			margin_container.offset_top = target_top
+			margin_container.offset_bottom = target_bottom
+
 func main_tween_bounce() -> void:
-	var tween = get_tree().create_tween()
-	var old_position = 0
-	print($Balloon/MarginContainer.position.y)
+	if not is_inside_tree():
+		return
+	var tween := create_tween()
 	tween.set_trans(Tween.TRANS_SINE)
 	tween.set_ease(Tween.EASE_OUT)
-	tween.tween_property($Balloon/MarginContainer,"position:y",old_position+10,1)
-	tween.tween_property($Balloon/MarginContainer,"position:y",old_position,1)
+	tween.tween_method(_set_bounce_offset, 0.0, 10.0, 1.0)
+	tween.tween_method(_set_bounce_offset, 10.0, 0.0, 1.0)
 	await tween.finished
+	if not is_inside_tree():
+		return
 	await get_tree().create_timer(0.1).timeout
+	if not is_inside_tree():
+		return
 	main_tween_bounce()
 
 func _unhandled_input(_event: InputEvent) -> void:
@@ -160,6 +226,8 @@ func apply_dialogue_line() -> void:
 	will_hide_balloon = false
 
 	dialogue_label.show()
+	_resize_balloon_to_fit()
+	call_deferred("_resize_balloon_to_fit")
 	if not dialogue_line.text.is_empty():
 		dialogue_label.type_out()
 		await dialogue_label.finished_typing
