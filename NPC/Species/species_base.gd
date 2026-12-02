@@ -2,6 +2,9 @@ class_name SpeciesBase
 extends RefCounted
 
 # Base class for all Species and Characters (Characters extend their Species)
+# To add a new character create a gd file in NPC/Characters extending HumanSpecies or another species
+# Set npc_id display_name can_spawn_randomly sprites and dialogue_path inside _init
+# Use add_appearance and GameState story_flags for branching multi night stories
 
 enum NightPhase { BEFORE_NIGHT, DURING_NIGHT, AFTER_NIGHT }
 
@@ -30,31 +33,31 @@ const GARNISH_DISPLAY_NAMES := {
 }
 
 # Species properties
-var species_id: String = "HUMAN"
+var species_id: String = "HUMAN" # shared group key used for reputation and banners
 var species_display_name: String = ""
 var species_sort_order: int = 100
 
 # Character identity
-var npc_id: String = ""
-var display_name: String = ""
+var npc_id: String = "" # unique lowercase id leaving this empty marks a species template
+var display_name: String = "" # name shown in dialogue and debug menus
 var is_named: bool = true
 var sort_order: int = 100
 
 # Spawning & progression
-var can_spawn_randomly: bool = false
-var spawn_weight: float = 1.0
-var base_spawn_weight: float = -1.0
+var can_spawn_randomly: bool = false # must be true for SeatManager random spawns
+var spawn_weight: float = 1.0 # fallback spawn weight if base_spawn_weight is negative
+var base_spawn_weight: float = -1.0 # relative chance compared to other spawnable characters
 var default_marketing_weight: float = 1.0
 var can_be_marketed: bool = true
 var can_have_reputation: bool = true
-var min_night: int = 1
-var max_night: int = 999
+var min_night: int = 1 # earliest night this character can randomly appear
+var max_night: int = 999 # latest night this character can randomly appear
 
 # Visuals & placement
-var npc_resource_path: String = ""
-var sprite_sheet_path: String = ""
+var npc_resource_path: String = "" # optional tres NPC resource path
+var sprite_sheet_path: String = "" # direct texture path used if npc_resource_path is empty
 var sprite_sheet: Texture2D = null
-var hframes: int = -1
+var hframes: int = -1 # negative 1 auto detects frame count from square frames
 var vframes: int = 1
 var npc_scale: Vector3 = Vector3(0.5, 0.5, 0.5)
 var patience_scale: float = 1.0
@@ -77,7 +80,7 @@ var sprite_variants: Dictionary = {}
 var random_variants: Array[Dictionary] = []
 
 # Dialogue
-var dialogue_path: String = ""
+var dialogue_path: String = "" # path to dialogue file leave empty for fallback lines
 var dialogue_resource: DialogueResource = null
 var default_dialogue_title: String = "start"
 var next_order_title: String = "next_order"
@@ -88,30 +91,30 @@ var negative_title: String = "Negative"
 var afternight_title: String = "afternight_1"
 
 # Patience & behavior
-var patience_time: float = -1.0
+var patience_time: float = -1.0 # positive value overrides default_patience
 var default_patience: float = 90.0
 var talk_only: bool = false
 var leave_on_timeout: bool = true
 
 # Modifiers & Ghost settings
-var is_ghost: bool = false
+var is_ghost: bool = false # forces GhostModifier on every spawn when true
 var use_ghost_overlay: bool = true
 var can_be_ghost: bool = true
 var can_be_wanted: bool = true
-var disallowed_modifiers: Array[String] = []
+var disallowed_modifiers: Array[String] = [] # modifier ids blocked for this character
 
 # Orders & summoning
-var liked_drinks: Dictionary = {}
-var hated_drinks: Array[String] = []
+var liked_drinks: Dictionary = {} # recipe id to weight multiplier 0 blocks a drink
+var hated_drinks: Array[String] = [] # recipe ids given 0 weight
 var inherit_species_drinks: bool = true
-var required_ingredients: Array[String] = []
-var required_drinks: Array[String] = []
-var custom_drink_pool: Array[String] = []
+var required_ingredients: Array[String] = [] # recipes must contain all of these
+var required_drinks: Array[String] = [] # restricts random orders to these recipe ids
+var custom_drink_pool: Array[String] = [] # bypasses DrinkRegistry filtering when non empty
 var default_order_count: int = -1
-var is_tiny_summonable: bool = false
-var is_fish_summonable: bool = false
+var is_tiny_summonable: bool = false # lets Mag tool summon this character
+var is_fish_summonable: bool = false # lets Fishing_Rod summon this character
 
-var appearances: Array[Dictionary] = []
+var appearances: Array[Dictionary] = [] # scripted story entries added via add_appearance
 
 var _cached_npc_resource: NPC = null
 var _cached_dialogue_resource: DialogueResource = null
@@ -122,6 +125,7 @@ func create_instance() -> SpeciesBase:
 		return script_res.new() as SpeciesBase
 	return SpeciesBase.new()
 
+# Returns true for species base classes that do not represent a specific character
 func is_species_template() -> bool:
 	return npc_id.strip_edges() == ""
 
@@ -153,6 +157,7 @@ func get_species_display_name() -> String:
 		return str(SPECIES_DISPLAY_NAMES[sid])
 	return sid.capitalize()
 
+# Schedules a story appearance with optional condition Callable in options for branching paths
 func add_appearance(phase: int, night_num: int = -1, dialogue_title: String = "", trigger_time: float = 0.0, options: Dictionary = {}) -> void:
 	var resolved_title := dialogue_title
 	if resolved_title == "":
@@ -188,6 +193,7 @@ func _get_character_constant(const_name: String, fallback: Variant) -> Variant:
 		script_res = script_res.get_base_script()
 	return fallback
 
+# Combines LIKED_DRINKS and HATED_DRINKS across the species and character inheritance chain
 func get_liked_drinks() -> Dictionary:
 	var cleaned: Dictionary = {}
 	var chain := _get_script_chain()
@@ -267,6 +273,7 @@ func is_unlocked_for_marketing(stats: Node = null) -> bool:
 		return false
 	return is_unlocked(stats)
 
+# Checks whether SeatManager may include this character in random spawns on a given night
 func can_spawn_on_night(night: int, stats: Node = null) -> bool:
 	if is_species_template() or not can_spawn_randomly:
 		return false
@@ -297,6 +304,7 @@ func get_base_spawn_weight() -> float:
 		return base_spawn_weight
 	return maxf(0.0, spawn_weight)
 
+# Pulls final spawn weight from PlayerStats including marketing and banners
 func get_spawn_weight(stats: Node = null) -> float:
 	if stats and stats.has_method("get_character_spawn_weight"):
 		return float(stats.get_character_spawn_weight(npc_id if npc_id != "" else display_name))
@@ -405,6 +413,7 @@ func get_icon_texture() -> Texture2D:
 		return res_npc.get("icon_texture") as Texture2D
 	return TextIcons.get_icon_texture(get_species_id().to_lower())
 
+# Loads the character dialogue file or creates generic fallback dialogue automatically
 func get_dialogue_resource() -> DialogueResource:
 	if dialogue_resource != null:
 		return dialogue_resource
@@ -502,6 +511,7 @@ func resolve_variant() -> Dictionary:
 			return v.duplicate(true)
 	return (random_variants[0] as Dictionary).duplicate(true)
 
+# Maps an emotion name and mouth state to a spritesheet frame or override texture
 func resolve_expression(expr_name: String, open_mouth: bool, total_hframes: int, total_vframes: int, active_expressions: Dictionary = {}) -> Dictionary:
 	var total_frames := maxi(1, total_hframes * total_vframes)
 	var key := expr_name.to_lower().strip_edges()
@@ -574,6 +584,7 @@ func resolve_expression(expr_name: String, open_mouth: bool, total_hframes: int,
 	target_frame = clampi(target_frame, 0, total_frames - 1)
 	return {"frame": target_frame, "texture": out_tex, "hframes": out_hframes, "vframes": out_vframes}
 
+# Evaluates scheduled appearances and runs night range chance and condition checks
 func get_appearances_for(night: int, phase: int, stats: Node = null) -> Array[Dictionary]:
 	var matched: Array[Dictionary] = []
 	if not is_unlocked(stats) or not can_appear(night, phase, stats):
@@ -618,6 +629,7 @@ func get_drink_pool(stats: Node = null) -> Array[String]:
 func get_order_count(_npc: Sprite3D, _modifier: RefCounted = null) -> int:
 	return default_order_count if default_order_count > 0 else 1
 
+# Chooses an unlocked recipe weighted by LIKED_DRINKS and HATED_DRINKS
 func pick_recipe_for_order(stats: Node = null) -> DrinkRecipe:
 	var req_ingredients := get_required_ingredients()
 	var req_drinks := get_required_drinks()
@@ -660,6 +672,7 @@ func pick_recipe_for_order(stats: Node = null) -> DrinkRecipe:
 
 	return last_positive if last_positive != null else matching_recipes.pick_random() as DrinkRecipe
 
+# Creates the DrinkOrder list for a newly spawned Base_NPC
 func generate_orders(npc: Sprite3D, modifier: RefCounted = null, stats: Node = null) -> Array[DrinkOrder]:
 	var orders: Array[DrinkOrder] = []
 	var count := maxi(1, get_order_count(npc, modifier))

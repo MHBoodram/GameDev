@@ -1,12 +1,15 @@
 class_name UpgradeRegistry
 extends RefCounted
 
-# Central registry of all upgrades (standardized list, lookup, shop filtering, and unlock-all)
+# Central registry of all shop upgrades
+# Add new upgrades inside _register_defaults using UpgradeDef from_dict
+# PlayerStats reads levels via get_level and shop UI reads get_available_shop_upgrades
 
 static var _initialized: bool = false
 static var _upgrades_by_id: Dictionary = {}
 static var _ordered_upgrades: Array[UpgradeDef] = []
 
+# Builds the sorted upgrade catalog once per session
 static func ensure_loaded() -> void:
 	if _initialized:
 		return
@@ -24,6 +27,7 @@ static func reload() -> void:
 	_initialized = false
 	ensure_loaded()
 
+# Registers every upgrade definition and its optional unlock or reset callbacks
 static func _register_defaults() -> void:
 	register_upgrade(UpgradeDef.from_dict({
 		"id": "Reroll",
@@ -156,6 +160,7 @@ static func _register_defaults() -> void:
 		"banner_specie": "Slime",
 	}))
 
+# Adds a single UpgradeDef to the registry map if its id is not already taken
 static func register_upgrade(upg: UpgradeDef) -> void:
 	if upg == null:
 		return
@@ -236,6 +241,7 @@ static func get_effect_step(upgrade_id: String, fallback: float = 1.0, secondary
 		return fallback
 	return upg.secondary_effect_per_level if secondary else upg.effect_per_level
 
+# Returns upgrades currently eligible for sale in the afternight shop
 static func get_available_shop_upgrades(stats: Node = null, night: int = 1) -> Array[UpgradeDef]:
 	ensure_loaded()
 	var target_stats := _resolve_stats(stats)
@@ -274,6 +280,7 @@ static func sync_with_player_stats(stats: Node = null) -> void:
 	for upg in _ordered_upgrades:
 		upg.ensure_stats_entries(target_stats)
 
+# Applies an upgrade purchase and fires its on_unlocked callback
 static func unlock_upgrade(upgrade_id: String, stats: Node = null, levels: int = 1) -> bool:
 	var upg := get_upgrade(upgrade_id)
 	var target_stats := _resolve_stats(stats)

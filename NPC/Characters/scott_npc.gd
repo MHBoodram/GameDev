@@ -1,10 +1,13 @@
+# Example regular random customer extending HumanSpecies
+# Copy this pattern into NPC/Characters to add a new patron without touching NPCRegistry
 class_name ScottNPC
 extends HumanSpecies
 
-const LIKED_DRINKS: Dictionary = {
+const LIKED_DRINKS: Dictionary = { # recipe id weight multipliers 0 means hated and > 1 means preferred
 	"cherry_bomb": 0.5,
 }
 
+# Sets Scott identity spawn weights visual sprites dialogue and expression frame indexes
 func _init() -> void:
 	npc_id = "scott"
 	display_name = "Scott"

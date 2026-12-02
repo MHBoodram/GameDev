@@ -1,3 +1,5 @@
+# Persistent run stats autoload holding money reputation unlocks and spawn modifiers
+# Synced with NPCRegistry and UpgradeRegistry so new characters and upgrades register automatically
 extends Node
 
 signal money_changed(new_value: float, delta: float)
@@ -5,10 +7,10 @@ signal overall_reputation_changed(new_value: float, delta: float)
 signal species_reputation_changed(species_name: String, new_value: float, delta: float)
 signal character_reputation_changed(character_name: String, new_value: float, delta: float)
 
-const MIN_INGREDIENT_UNLOCK_NIGHT: int = 3
+const MIN_INGREDIENT_UNLOCK_NIGHT: int = 3 # earliest night garnishes or ice appear as picks
 const INITIAL_MONEY: float = 0.0
 
-const INGREDIENT_UNLOCK_NIGHTS := {
+const INGREDIENT_UNLOCK_NIGHTS := { # displays unlock night hints in UI
 	"Hand": 1,
 	"Knife": 2,
 	"Blood": 2,
@@ -21,7 +23,7 @@ const INGREDIENT_COST_OVERRIDES := {}
 const INGREDIENT_COST_PER_NIGHT_ADD: float = 0.0
 const INGREDIENT_COST_PER_NIGHT_MULT: float = 1.25
 
-const DEFAULT_UNLOCKS := {
+const DEFAULT_UNLOCKS := { # starting unlock state copied on every new run
 	"Drinks" :{
 		"gin" : true,
 		"rum" : false,
@@ -51,18 +53,18 @@ const DEFAULT_UNLOCKS := {
 	}
 }
 
-var previous_money : float = 0
-var money : float = INITIAL_MONEY
-var overall_reputation : float = 0.0
-var reputation_species : Dictionary = {}
-var night_species_delta : Dictionary = {}
+var previous_money : float = 0 # saved at shift start so restarts restore prior coins
+var money : float = INITIAL_MONEY # current player coins
+var overall_reputation : float = 0.0 # global tip bonus multiplier
+var reputation_species : Dictionary = {} # total reputation per species display name
+var night_species_delta : Dictionary = {} # species rep gained or lost this night
 var reputation_characters : Dictionary = {}
 var night_character_delta : Dictionary = {}
 var night_overall_delta : float = 0.0
-var overall_marketing : float = 1.0
-var character_marketing : Dictionary = {}
-var species_banners : Dictionary = {}
-var character_banners : Dictionary = {}
+var overall_marketing : float = 1.0 # scales overall customer spawn speed
+var character_marketing : Dictionary = {} # per character spawn weight multiplier
+var species_banners : Dictionary = {} # banner upgrade levels keyed by species name
+var character_banners : Dictionary = {} # banner upgrade levels keyed by character name
 
 var night_drinks_earned: float = 0.0
 var night_tips_earned: float = 0.0
@@ -73,15 +75,16 @@ var night_timeouts: int = 0
 var night_perfect_drinks: int = 0
 var night_longest_combo: int = 0
 
-var unlocks : Dictionary = DEFAULT_UNLOCKS.duplicate(true)
+var unlocks : Dictionary = DEFAULT_UNLOCKS.duplicate(true) # unlocked drinks tools and upgrades
 
-var unlock_passive: Dictionary = {}
+var unlock_passive: Dictionary = {} # level counters for repeatable upgrades
 
 func _ready() -> void:
 	sync_species_registry()
 	sync_character_registry()
 	sync_upgrade_registry()
 
+# Clears all progression unlocks and reputation when starting a new game
 func reset_for_new_game() -> void:
 	previous_money = 0.0
 	money = INITIAL_MONEY
@@ -102,10 +105,12 @@ func reset_for_new_game() -> void:
 	sync_upgrade_registry()
 	reset_night_stats()
 
+# Ensures every reputation species from NPCRegistry has dictionary keys
 func sync_species_registry() -> void:
 	for sp_info in NPCRegistry.get_reputation_species_list():
 		_ensure_species_entry(str(sp_info["display_name"]))
 
+# Ensures every registered character has marketing and reputation entries
 func sync_character_registry() -> void:
 	sync_species_registry()
 	for ch in NPCRegistry.get_all_characters():
@@ -122,6 +127,7 @@ func get_all_upgrades() -> Array[UpgradeDef]:
 func get_upgrade_level(upgrade_id: String) -> int:
 	return UpgradeRegistry.get_level(upgrade_id, self)
 
+# Purchases or increments an upgrade through UpgradeRegistry
 func unlock_upgrade(upgrade_id: String, levels: int = 1) -> bool:
 	return UpgradeRegistry.unlock_upgrade(upgrade_id, self, levels)
 
@@ -223,6 +229,7 @@ func is_tool_unlocked(tool_id: String) -> bool:
 		return true
 	return has_unlock("Tools", clean_id) or has_unlock("Ingredients", clean_id)
 
+# Unlocks a tool and syncs matching ingredient entries like Blood for Knife
 func unlock_tool(tool_id: String) -> void:
 	var clean_id := tool_id.to_lower().strip_edges()
 	if clean_id == "":
@@ -267,6 +274,7 @@ func set_character_marketing(character_name: String, value: float) -> void:
 	var key := _find_character_key(character_name)
 	character_marketing[key] = value
 
+# Updates money notifies gameplay_ui and emits money_changed for HUD popups
 func _change_money(new_value: float) -> void:
 	var old_money: float = money
 	var delta: float = new_value - old_money
@@ -332,6 +340,7 @@ func get_species_reputation(species_or_character: String) -> float:
 	var key: String = _find_species_key(species_or_character)
 	return float(reputation_species.get(key, 0.0))
 
+# Adjusts reputation for a species and records the night delta for summary screen
 func change_species_reputation(species_or_character: String, delta: float) -> void:
 	var key: String = _find_species_key(species_or_character)
 	var current_rep: float = float(reputation_species.get(key, 0.0))
@@ -429,6 +438,7 @@ func get_spawn_rate() -> float:
 	var rate: float = 1.0 * overall_marketing
 	return rate
 
+# Computes a character final spawn weight using base weight marketing and banners
 func get_character_spawn_weight(character_name: String) -> float:
 	var ch := NPCRegistry.get_character(character_name)
 	var key: String = ch.display_name if ch else _find_character_key(character_name)

@@ -1,6 +1,9 @@
+# Example story character excluded from random spawning and scheduled via add_appearance
+# Use dialogue titles story_flags in Base_NPC and condition Callables in add_appearance for branching arcs
 class_name SharkNPC
 extends HumanSpecies
 
+# Configures Shark flags dialogue outcome titles and scripted night appearances
 func _init() -> void:
 	npc_id = "shark"
 	display_name = "Shark"

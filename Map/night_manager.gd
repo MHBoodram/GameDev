@@ -1,3 +1,5 @@
+# Controls the shift countdown story intros scheduled mid shift spawns and lighting
+# Ends the shift when Night_Time expires and transitions to Afternight once seats clear
 class_name NightManager
 extends Node
 
@@ -5,7 +7,7 @@ signal shift_started
 signal shift_ended
 signal night_concluded
 
-const TOOL_UNLOCK_NIGHTS := {
+const TOOL_UNLOCK_NIGHTS := { # fallback night thresholds for tool unlocks
 	"hand": 1,
 	"knife": 2,
 }
@@ -26,11 +28,11 @@ var initial_hdri_energy: float = 0.5
 var initial_fog_albedo: Color = Color(0.984, 0.741, 0.0, 1.0)
 var sky_material: PanoramaSkyMaterial
 
-var is_shift_active: bool = false
-var is_shift_ended: bool = false
-var is_night_concluded: bool = false
+var is_shift_active: bool = false # true while shift timer is counting down
+var is_shift_ended: bool = false # true after shift timer hits zero
+var is_night_concluded: bool = false # guards against double scene transition
 
-var _during_night_queue: Array[Dictionary] = []
+var _during_night_queue: Array[Dictionary] = [] # scheduled NPCs sorted by trigger_time
 
 static func _get_player_stats() -> Node:
 	var tree := Engine.get_main_loop() as SceneTree
@@ -54,6 +56,7 @@ static func unlock_tools_for_night(night_number: int) -> void:
 	if night_number >= 2:
 		stats.unlock_tool("knife")
 
+# Binds scene timer and lighting nodes and unlocks tools for the current night
 func setup(timer_node: Timer, env_node: WorldEnvironment, sun_node: DirectionalLight3D) -> void:
 	night_timer = timer_node
 	if night_timer:
@@ -96,6 +99,7 @@ func _setup_lighting() -> void:
 				world_environment.environment.sky.sky_material = sky_material
 				initial_hdri_energy = sky_material.energy_multiplier
 
+# Runs story setup and starts the shift immediately unless a story beat pauses it
 func setup_night_shift(main_root: Node3D) -> void:
 	unlock_tools_for_night(GameState.night)
 	if GameState.gameplay_ui:
@@ -108,6 +112,7 @@ func start_night_shift() -> void:
 	var active_quota: float = GameState.get_night_quota(GameState.night)
 	start_shift(GameState.night_duration, active_quota)
 
+# Checks GameState scheduled_npcs and hardcoded story nights before starting the timer
 func _configure_night_story(main_root: Node3D) -> void:
 	# Check scheduled before-night npcs
 	var before_npcs: Array[Dictionary] = []
@@ -149,6 +154,7 @@ func _clean_tutorial_keys(main_root: Node3D) -> void:
 	if keys_node:
 		keys_node.queue_free()
 
+# Starts the shift timer shows HUD elements and emits shift_started so SeatManager spawns customers
 func start_shift(duration: float, quota: float) -> void:
 	is_shift_active = true
 	is_shift_ended = false
@@ -178,6 +184,7 @@ func start_shift(duration: float, quota: float) -> void:
 		night_timer.start()
 	shift_started.emit()
 
+# Spawns queued mid shift story NPCs once elapsed shift seconds pass their trigger_time
 func _check_during_night_spawns() -> void:
 	if not is_shift_active or is_shift_ended or GameState.night_paused or _during_night_queue.is_empty():
 		return
@@ -202,6 +209,7 @@ func resume_shift() -> void:
 		else:
 			night_timer.paused = false
 
+# Stops shift spawning and checks if the bar is already empty
 func end_shift() -> void:
 	is_shift_active = false
 	is_shift_ended = true
@@ -244,7 +252,7 @@ func _on_shift_ended_internal() -> void:
 		GameState.seat_manager.stop_spawning()
 		check_night_concluded(GameState.seat_manager.is_completely_empty())
 
-# triggers night transition once shift timer ends and all seats are completely cleared
+# Triggers the afternight transition once the shift ends and all seats are empty
 func check_night_concluded(all_seats_empty: bool) -> void:
 	if not is_shift_ended or not all_seats_empty or not GameState.can_end_night or GameState.night_paused or is_night_concluded:
 		return
@@ -252,6 +260,7 @@ func check_night_concluded(all_seats_empty: bool) -> void:
 	night_concluded.emit()
 	conclude_night()
 
+# Dims bar lights and switches to the afternight scene
 func conclude_night() -> void:
 	if is_instance_valid(GameState.main_node):
 		var anim: AnimationPlayer = GameState.main_node.get_node_or_null("AnimationPlayer")

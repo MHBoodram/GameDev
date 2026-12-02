@@ -1,24 +1,27 @@
+# Auto discovers all SpeciesBase scripts in NPC/Species character scripts in NPC/Characters and modifiers in NPC/Modifiers
+# Just drop a new gd file into those folders and it registers automatically for spawning scoring and tool hooks
 class_name NPCRegistry
 extends RefCounted
 
-const SPECIES_DIR := "res://NPC/Species"
-const CHARACTERS_DIR := "res://NPC/Characters"
-const MODIFIERS_DIR := "res://NPC/Modifiers"
+const SPECIES_DIR := "res://NPC/Species" # folder scanned for species template classes
+const CHARACTERS_DIR := "res://NPC/Characters" # folder scanned for playable character classes
+const MODIFIERS_DIR := "res://NPC/Modifiers" # folder scanned for customer modifiers
 const TINY_SPAWN_COOLDOWN_ID := "mag_spawn_tiny"
 const TINY_SPAWN_COOLDOWN_SECONDS := 15.0
 const FISH_SPAWN_COOLDOWN_ID := "fishing_rod_spawn_fish"
 const FISH_SPAWN_COOLDOWN_SECONDS := 15.0
 
 static var _initialized: bool = false
-static var _species_by_id: Dictionary = {}
+static var _species_by_id: Dictionary = {} # species_id to template instance
 static var _ordered_species: Array[SpeciesBase] = []
-static var _characters_by_id: Dictionary = {}
+static var _characters_by_id: Dictionary = {} # npc_id to character instance
 static var _ordered_characters: Array[SpeciesBase] = []
-static var _characters_by_resource_path: Dictionary = {}
+static var _characters_by_resource_path: Dictionary = {} # tres path lookup cache
 static var _wrapped_resource_cache: Dictionary = {}
-static var _modifiers_by_id: Dictionary = {}
+static var _modifiers_by_id: Dictionary = {} # modifier_id to prototype instance
 static var _ordered_modifiers: Array[ModifierBase] = []
 
+# Scans species characters and modifiers folders once and sorts them by sort_order
 static func ensure_loaded() -> void:
 	if _initialized:
 		return
@@ -299,6 +302,7 @@ static func is_species_unlocked(species_id_or_name: String, stats: Node = null) 
 			return sp.is_unlocked(stats)
 	return false
 
+# Builds the weighted random customer pool filtered by night unlocks and seated exclusions
 static func get_spawnable_character_weights(stats: Node = null, excluded_ids: Array[String] = []) -> Array[Dictionary]:
 	ensure_loaded()
 	var current_night := GameState.night if GameState else 1
@@ -319,6 +323,7 @@ static func get_spawnable_character_weights(stats: Node = null, excluded_ids: Ar
 				entries.append({"character": ch.create_instance(), "weight": w})
 	return entries
 
+# Matches a tres NPC resource back to its character script or wraps it in a SpeciesBase
 static func from_npc_resource(npc_res: NPC) -> SpeciesBase:
 	ensure_loaded()
 	if npc_res == null:
@@ -379,6 +384,7 @@ static func from_npc_resource(npc_res: NPC) -> SpeciesBase:
 		_wrapped_resource_cache[cache_key] = ch
 	return ch
 
+# Collects and sorts all character story appearances matching a night and NightPhase
 static func get_scheduled_appearances(night: int, phase: int, stats: Node = null) -> Array[Dictionary]:
 	ensure_loaded()
 	var result: Array[Dictionary] = []
@@ -421,6 +427,7 @@ static func get_modifier(mod_name: String) -> ModifierBase:
 			return mod
 	return null
 
+# Rolls an eligible modifier such as Ghost when a customer spawns
 static func roll_modifier(character_id: String, is_unique: bool = false, stats: Node = null, char_def: SpeciesBase = null) -> ModifierBase:
 	ensure_loaded()
 	var resolved_ch := char_def if is_instance_valid(char_def) else get_character(character_id)
@@ -455,6 +462,7 @@ static func clear_npc_visuals(npc: Sprite3D) -> void:
 	for ch in _ordered_characters:
 		ch.on_npc_clear(npc)
 
+# Runs species character and modifier drink scoring overrides after base DrinkScorer math
 static func apply_drink_scoring_hooks(served: DrinkMix, wanted: DrinkOrder, score_data: Dictionary) -> void:
 	ensure_loaded()
 	for sp in _ordered_species:
@@ -497,6 +505,7 @@ static func handle_counter_edge_tool(tool_id: String, player: Node3D, main_node:
 			return true
 	return false
 
+# Routes empty world tool clicks such as Mag summoning Tiny or Fishing_Rod summoning Fish
 static func handle_world_tool_click(tool_id: String, player: Node3D) -> bool:
 	ensure_loaded()
 	var normalized_tool := tool_id.to_lower().strip_edges()
@@ -615,6 +624,7 @@ static func _handle_fishing_rod_summon(player: Node3D) -> bool:
 
 	return is_instance_valid(_spawn_summoned_fish(stats))
 
+# Routes clicking a glass with a non hand tool such as Knife for spectral
 static func handle_glass_tool_click(tool_id: String, glass: Area3D, player: Node3D) -> bool:
 	ensure_loaded()
 	var normalized_tool := tool_id.to_lower().strip_edges()
@@ -650,6 +660,7 @@ static func can_highlight_glass(tool_id: String, glass: Area3D) -> bool:
 			return ch_verdict == 1
 	return true
 
+# Routes clicking a seated customer with a tool such as slicing Slimes with Knife
 static func handle_npc_tool_click(npc: Sprite3D, tool_id: String, player: Node3D) -> bool:
 	ensure_loaded()
 	var normalized_tool := tool_id.to_lower().strip_edges()

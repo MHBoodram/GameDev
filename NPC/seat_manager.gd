@@ -1,6 +1,6 @@
 # Spawns random weighted customers and story patrons via NPCRegistry
-# Does order receipts on the ReceiptBoard
-# Cup delivery tweening and drink serving
+# Manages how many customers spawn at what time using the Customer Ramp settings below
+# Handles receipt mounting on ReceiptBoard serve combos and cup delivery to Base_NPC
 class_name SeatManager
 extends Node
 
@@ -11,16 +11,16 @@ const SERVE_COMBO_GRACE_PERIOD := 8.0
 const SERVE_COMBO_PER_ORDER := 0.20
 
 @export_group("Customer Ramp")
-@export var enable_customer_ramp: bool = true
-@export var initial_spawn_delay: float = 0.0
-@export var start_spawn_interval: float = 15.0
-@export var end_spawn_interval: float = 2.0
-@export var min_spawn_interval: float = 2.0
-@export_range(0.0, 50.0, 0.5) var log_curve_strength: float = 9.0 # 0 = linear, higher = log curve
-@export var empty_bar_max_wait: float = 5.0 # Max wait when 0 seats are occupied (<= 0 disables)
-@export var per_night_ramp_bonus: float = 0.0
+@export var enable_customer_ramp: bool = true # disables ramp when false so start_spawn_interval is constant
+@export var initial_spawn_delay: float = 0.0 # seconds before the very first customer spawns
+@export var start_spawn_interval: float = 15.0 # spawn interval in seconds at shift start
+@export var end_spawn_interval: float = 2.0 # target spawn interval in seconds at shift end
+@export var min_spawn_interval: float = 2.0 # hard floor for spawn interval even with bonuses
+@export_range(0.0, 50.0, 0.5) var log_curve_strength: float = 9.0 # 0 equals linear ramp and higher ramps faster early
+@export var empty_bar_max_wait: float = 5.0 # max wait in seconds when 0 seats are filled
+@export var per_night_ramp_bonus: float = 0.0 # extra spawn rate added per night after night 1
 
-var seats: Array[Base_NPC] = [null, null, null]
+var seats: Array[Base_NPC] = [null, null, null] # one slot per Seat marker in the scene
 var receipt_board: ReceiptBoard = ReceiptBoard.new()
 var main_root: Node3D
 
@@ -28,7 +28,7 @@ var is_spawning_allowed: bool = false
 var spawn_timer_acc: float = 0.0
 var _initial_spawn_done: bool = false
 var _initial_spawn_elapsed: float = 0.0
-var serve_combo_streak: int = 0
+var serve_combo_streak: int = 0 # consecutive satisfactory drinks served within grace period
 var serve_combo_grace_left: float = 0.0
 
 func _exit_tree() -> void:
@@ -55,6 +55,7 @@ func _sync_seat_capacity(host: Node3D) -> void:
 	if seats.size() != max_seat:
 		seats.resize(max_seat)
 
+# Begins automatic customer spawning for the active shift
 func start_spawning() -> void:
 	is_spawning_allowed = true
 	spawn_timer_acc = 0.0
@@ -80,6 +81,7 @@ func get_log_ramp_factor(progress: float) -> float:
 		return p
 	return log(1.0 + log_curve_strength * p) / log(1.0 + log_curve_strength)
 
+# Returns current seconds between customer spawns using ramp curve marketing and night bonus
 func get_current_spawn_interval() -> float:
 	var base_interval: float = start_spawn_interval
 	if enable_customer_ramp:
@@ -89,6 +91,7 @@ func get_current_spawn_interval() -> float:
 	var effective_rate: float = maxf(PlayerStats.get_spawn_rate() * night_mult, 0.01)
 	return maxf(min_spawn_interval, base_interval / effective_rate)
 
+# Advances the spawn timer and fills empty seats when allowed
 func _process(delta: float) -> void:
 	_update_serve_combo_timer(delta)
 	if not is_spawning_allowed or GameState.special_state or GameState.night_paused:
@@ -124,6 +127,7 @@ func _update_serve_combo_timer(delta: float) -> void:
 	else:
 		_sync_serve_combo_hud()
 
+# Updates the serve combo streak and returns bonus multiplier info for Base_NPC payout
 func register_order_served(is_satisfactory: bool) -> Dictionary:
 	if not is_satisfactory:
 		reset_serve_combo()
@@ -215,6 +219,7 @@ func set_all_patience_paused(paused: bool) -> void:
 		if npc and is_instance_valid(npc) and npc.patience_timer:
 			npc.patience_timer.paused = paused
 
+# Instantiates Base_NPC in the first open seat applies jukebox buffs and rolls drink orders
 func spawn_customer(npc_source: Variant, patience: float = 90.0, dialogue_title: String = "start", forced_modifier: String = "") -> Base_NPC:
 	var free_seat := seats.find(null)
 	if free_seat == -1 or not main_root:
@@ -284,6 +289,7 @@ func _pick_weighted_character(weighted_entries: Array[Dictionary]) -> SpeciesBas
 			break
 	return chosen
 
+# Picks an unseated spawnable character weighted by PlayerStats and seats them
 func spawn_random_customer() -> Base_NPC:
 	var excluded := get_seated_character_ids()
 	var chosen := _pick_weighted_character(NPCRegistry.get_spawnable_character_weights(PlayerStats, excluded))
@@ -386,6 +392,7 @@ func remove_first_occupied_seat() -> void:
 			remove_customer_at_seat(i + 1)
 			break
 
+# Clears a seat when an NPC exits and resumes normal shift or ends the night if needed
 func free_seat(seat_number: int) -> void:
 	var idx := seat_number - 1
 	if idx >= 0 and idx < seats.size():
@@ -429,6 +436,7 @@ func _resolve_npc_active_order(npc: Base_NPC) -> DrinkOrder:
 		return DrinkOrder.from_legacy_want(raw_want as Array)
 	return null
 
+# Populates and mounts the 3D receipt for a seat onto the ReceiptBoard
 func add_receipt(seat: int, order_text: String, customer_id: String = "", customer_icon: Texture2D = null) -> void:
 	if not main_root:
 		return
@@ -499,6 +507,7 @@ func clear_receipt_for_seat(seat_number: int) -> void:
 		if hidden:
 			recipt_node.global_position = hidden.global_position
 
+# Clears the seat receipt tweens the glass to the customer and calls deliver_cup
 func serve_cup_to_npc(drink: Glasses, npc: Base_NPC) -> void:
 	var seat := npc.seat_num
 	clear_receipt_for_seat(seat)

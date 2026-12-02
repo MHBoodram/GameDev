@@ -4,7 +4,7 @@
 class_name ToolController
 extends RefCounted
 
-var tool_in_hand: String = "hand"
+var tool_in_hand: String = "hand" # currently equipped tool id in lowercase
 static var _hand_hotspot_offset_cache: Dictionary = {}
 
 func _get_player_stats() -> Node:
@@ -13,6 +13,7 @@ func _get_player_stats() -> Node:
 		return tree.root.get_node_or_null("PlayerStats")
 	return null
 
+# Switches the active tool if it is unlocked in PlayerStats
 func set_tool(new_tool: String) -> void:
 	var normalized := new_tool.to_lower().strip_edges()
 	var stats := _get_player_stats()
