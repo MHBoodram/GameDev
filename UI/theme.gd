@@ -1891,10 +1891,11 @@ class InkPaperRuntime extends Node:
 			return
 		if node is CanvasLayer and not _is_dialogue_balloon_root(node):
 			return
-		call_deferred("_apply_to_node_deferred", node)
+		call_deferred("_apply_to_node_deferred", node.get_instance_id())
 
-	func _apply_to_node_deferred(node: Node) -> void:
-		if not is_instance_valid(node) or not node.is_inside_tree():
+	func _apply_to_node_deferred(id: int) -> void:
+		var node := instance_from_id(id) as Node
+		if node == null or not is_instance_valid(node) or not node.is_inside_tree():
 			return
 		if node.has_meta("ink_paper_ignore") or node.has_meta("_ink_paper_styled"):
 			return
