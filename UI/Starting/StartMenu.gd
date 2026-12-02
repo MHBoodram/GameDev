@@ -1,6 +1,6 @@
 extends Control
 
-const GAME_SCENE := "res://Main3D.tscn"
+const GAME_SCENE := "res://UI/Starting/Opening_Comic.tscn"
 
 @onready var play_button: Button = $Paper/CenterContainer/VBox/PlayButton
 @onready var setting_button: Button = $Paper/CenterContainer/VBox/SettingButton
@@ -28,7 +28,7 @@ func _apply_ink_theme() -> void:
 	InkTheme.apply_button_variant(quit_button, "muted", false, 40)
 
 func _on_play_pressed() -> void:
-	MusicPlayer.play_game()
+	#MusicPlayer.play_game()
 	GameState.reset_game()
 	Transition._changing_scene(GAME_SCENE)
 
