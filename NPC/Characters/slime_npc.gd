@@ -12,13 +12,16 @@ func _init() -> void:
 	default_marketing_weight = 1.0
 
 	npc_resource_path = "res://NPC/Resources/slime.tres"
-	hframes = 1
+	sprite_sheet_path = "res://Assets/NPC/Slime/slime-Sheet.png"
+	if ResourceLoader.exists(sprite_sheet_path):
+		sprite_sheet = load(sprite_sheet_path) as Texture2D
+	hframes = 6
 	dialogue_path = "res://NPC/Dialogue/Slime.dialogue"
 	patience_time = 90.0
 
 	expressions = {
-		"netural": {"frame": 0, "mouth_offset": 0},
-		"neutral": {"frame": 0, "mouth_offset": 0},
-		"happy": {"frame": 0, "mouth_offset": 0},
-		"mad": {"frame": 0, "mouth_offset": 0}
+		"netural": 0,
+		"neutral": 0,
+		"happy": 2,
+		"mad": 4
 	}

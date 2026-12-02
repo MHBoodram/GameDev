@@ -11,7 +11,10 @@ func _init() -> void:
 	default_marketing_weight = 1.0
 
 	npc_resource_path = "res://NPC/Resources/frederick.tres"
-	hframes = 10
+	sprite_sheet_path = "res://Assets/NPC/Tiny/Jimmy-Sheet.png"
+	if ResourceLoader.exists(sprite_sheet_path):
+		sprite_sheet = load(sprite_sheet_path) as Texture2D
+	hframes = 6
 	dialogue_path = "res://NPC/Dialogue/Frederick.dialogue"
 	patience_time = 90.0
 
