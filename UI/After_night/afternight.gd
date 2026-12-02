@@ -82,6 +82,8 @@ func _close_light_bar():
 	await $new_bar._close_light()
 
 func _setup_shop_scene() -> void:
+	var tween = get_tree().create_tween()
+	tween.tween_property($SpotLight3D,"light_energy",0,1)
 	FastForward.begin_scope(SHOP_FF_SCOPE, {
 		"duration": shop_fast_forward_duration,
 		"allow_when_dialogue_open": false,
@@ -98,6 +100,9 @@ func _setup_shop_scene() -> void:
 		FastForward.end_scope(SHOP_FF_SCOPE)
 		return
 	$ShopKeeper.show()
+	var tween2 = get_tree().create_tween()
+	
+	tween2.tween_property($SpotLight3D,"light_energy",3,1)
 	await $new_bar._setup_shop_scene()
 	$Player.in_shop = true
 	await _open_light()

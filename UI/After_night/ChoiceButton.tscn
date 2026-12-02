@@ -34,14 +34,6 @@ font = ExtResource("3_aq1hf")
 
 [node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=906432561]
 
-[node name="Button" type="Button" parent="CanvasLayer" unique_id=48635641]
-offset_right = 8.0
-offset_bottom = 8.0
-
-[node name="Button2" type="Button" parent="CanvasLayer" unique_id=1275157784]
-offset_right = 8.0
-offset_bottom = 8.0
-
 [connection signal="input_event" from="." to="." method="_on_input_event"]
 [connection signal="mouse_entered" from="." to="." method="_on_mouse_entered"]
 [connection signal="mouse_exited" from="." to="." method="_on_mouse_exited"]

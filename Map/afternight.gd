@@ -68,16 +68,18 @@ func _close_light() -> void:
 		await tween.finished
 	else:
 		tween.kill()
-	
 
 func _setup_shop_scene() -> void:
+
 	$Shop.play("default")
 	if FastForward.has_scope("afternight_shop"):
 		FastForward.track_animation($Shop, "afternight_shop")
 	await $Shop.animation_finished
 	var tween = get_tree().create_tween().set_parallel(true)
+
 	var has_tweener := false
 	var spot_003 := _get_scene_node("Spot_003") as Light3D
+	
 	if is_instance_valid(spot_003):
 		spot_003.light_color = Color(1.0, 1.0, 1.0, 1.0)
 		tween.tween_property(spot_003,"light_energy",4,0.5)
@@ -99,6 +101,8 @@ func _setup_shop_scene() -> void:
 	var spot_002 := _get_scene_node("Spot_002") as Node3D
 	if is_instance_valid(spot_002):
 		spot_002.show()
+
+	
 
 func _get_marker(id: int) -> Marker3D:
 	var string_node = str("Marker",id)
