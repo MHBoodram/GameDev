@@ -139,6 +139,8 @@ func register_order_served(is_satisfactory: bool) -> Dictionary:
 	else:
 		serve_combo_streak = 1
 
+	PlayerStats.record_combo_streak(serve_combo_streak)
+
 	serve_combo_grace_left = SERVE_COMBO_GRACE_PERIOD
 	var stacks := maxi(0, serve_combo_streak - 1)
 	var bonus := snappedf(float(stacks) * SERVE_COMBO_PER_ORDER, 0.0001)

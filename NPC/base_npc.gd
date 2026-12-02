@@ -34,6 +34,10 @@ var customer_satisfaction: float = 1.0
 var _dialouge_paused_patience : float = -1.0
 var max_patience: float = 90.0
 var payment_global: float = 0.0
+var _session_drinks_earned: float = 0.0
+var _session_tips_earned: float = 0.0
+var _total_spawn_wait_seconds: float = 0.0
+var _active_order_wait_seconds: float = 0.0
 var _served_scores: Array[float] = []
 var _drink_combo_logs: Array[String] = []
 var jukebox_patience_multiplier: float = 1.0
@@ -268,6 +272,10 @@ func _process(delta: float) -> void:
 
 	if _dialouge_paused_patience >= 0.0:
 		return
+	if not is_leaving and not GameState.night_paused:
+		_total_spawn_wait_seconds += delta
+		if has_receipt_spawned:
+			_active_order_wait_seconds += delta
 	if max_patience > 0.0 and patience_left < max_patience * LOW_PATIENCE_THRESHOLD_RATIO:
 		var drain_rate: float = (1.0 - patience_left / (max_patience * LOW_PATIENCE_THRESHOLD_RATIO)) * LOW_PATIENCE_SATISFACTION_DRAIN_RATE * delta
 		customer_satisfaction = maxf(0.0, customer_satisfaction - drain_rate)
@@ -278,6 +286,10 @@ func setup_npc(npc_source: NPC, seat: int, rec_marker: Marker3D, patience: float
 	recipt_marker = rec_marker
 	has_receipt_spawned = false
 	payment_global = 0.0
+	_session_drinks_earned = 0.0
+	_session_tips_earned = 0.0
+	_total_spawn_wait_seconds = 0.0
+	_active_order_wait_seconds = 0.0
 	_served_scores.clear()
 	_drink_combo_logs.clear()
 	emo = "netural"
@@ -503,6 +515,9 @@ func receive_drink(mix: DrinkMix) -> float:
 	if want == null:
 		return 0.0
 
+	var wait_seconds: float = _active_order_wait_seconds if has_receipt_spawned else _total_spawn_wait_seconds
+	PlayerStats.record_customer_wait(wait_seconds)
+
 	var wanted_order: DrinkOrder = want if want is DrinkOrder else DrinkOrder.from_legacy_want(want)
 	var attempt_override: Dictionary = modifier.evaluate_drink_attempt(self, mix, wanted_order) if modifier else {}
 	if not attempt_override.get("rejected", false) and species_def:
@@ -538,6 +553,9 @@ func receive_drink(mix: DrinkMix) -> float:
 	var drink_score: float = float(score_data["score"])
 	var is_satisfactory: bool = drink_score >= SATISFACTORY_THRESHOLD
 	score_data["is_satisfactory"] = is_satisfactory
+
+	if drink_score >= HudIndicators.SCORE_THRESHOLD_PERFECT:
+		PlayerStats.record_perfect_drink()
 
 	if species_def:
 		species_def.on_drink_served(self, mix, wanted_order, score_data)
@@ -789,7 +807,14 @@ func _calculate_payout(drink_score: float, is_satisfactory: bool, combo_data: Di
 		payment = pre_combo_payment * combo_multiplier
 		combo_bonus = payment - pre_combo_payment
 	payment = roundf(payment)
-	payment_global += payment * jukebox_payout_multiplier
+	var final_payment_with_jukebox := payment * jukebox_payout_multiplier
+	payment_global += final_payment_with_jukebox
+	if final_payment_with_jukebox > 0.0 and pre_combo_payment > 0.0:
+		var tip_ratio := clampf(final_tip / pre_combo_payment, 0.0, 1.0)
+		var tip_share := snappedf(final_payment_with_jukebox * tip_ratio, 0.01)
+		var drink_share := final_payment_with_jukebox - tip_share
+		_session_drinks_earned += drink_share
+		_session_tips_earned += tip_share
 	_payment_given = false
 
 	var drink_num := _served_scores.size()
@@ -868,6 +893,9 @@ func _give_payment() -> void:
 			print("  " + entry)
 		_drink_combo_logs.clear()
 	print("[Payout] Giving final payment: $%.2f" % payment_global)
+	PlayerStats.record_night_earnings(_session_drinks_earned, _session_tips_earned, payment_global)
+	_session_drinks_earned = 0.0
+	_session_tips_earned = 0.0
 	PlayerStats._change_money(PlayerStats.money + payment_global)
 	payment_global = 0.0
 	_payment_given = true
@@ -974,6 +1002,7 @@ func _add_recipt() -> void:
 	if has_receipt_spawned or drink_list.is_empty():
 		return
 	has_receipt_spawned = true
+	_active_order_wait_seconds = 0.0
 	if is_instance_valid(patient_2d) and patient_2d.has_method("_recipt_hide"):
 		patient_2d._recipt_hide()
 	var race_name: String = species_def.species_id if species_def else (npc_resource.race if npc_resource else "")
@@ -1001,6 +1030,7 @@ func _on_patience_timer_timeout() -> void:
 	if is_leaving:
 		return
 	patience_timer.stop()
+	PlayerStats.record_customer_timeout()
 	print("[Payout] Patience timed out (seat #%d) -> PATIENCE_TIMEOUT_PAYOUT: $%.2f" % [seat_num, PATIENCE_TIMEOUT_PAYOUT])
 	PlayerStats._change_money(PlayerStats.money + PATIENCE_TIMEOUT_PAYOUT)
 	if GameState.seat_manager:
@@ -1049,9 +1079,13 @@ func add_tip(amount: float) -> void:
 	if drink_list.size() > 0:
 		dialogue_tip_bonus += amount
 	elif not _payment_given:
+		var prev_global := payment_global
 		payment_global = maxf(0.0, payment_global + amount * _last_combo_multiplier)
+		_session_tips_earned = maxf(0.0, _session_tips_earned + (payment_global - prev_global))
 	else:
 		add_money(amount)
+		if amount > 0.0:
+			PlayerStats.night_tips_earned += amount
 
 func change_tip(amount: float) -> void:
 	add_tip(amount)

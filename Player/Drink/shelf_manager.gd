@@ -235,6 +235,7 @@ func _on_refill_tag_pressed(bottle: Drinks, tag: NameTag) -> void:
 		tag.deny()
 		return
 	PlayerStats._change_money(PlayerStats.money - float(cost))
+	PlayerStats.record_instant_refill_expense(float(cost))
 	bottle.refill()
 	UIAudio.play_click()
 
@@ -252,6 +253,7 @@ func _on_garnish_refill_tag_pressed(dispenser: GarnishDispenser, tag: NameTag) -
 		tag.deny()
 		return
 	PlayerStats._change_money(PlayerStats.money - float(cost))
+	PlayerStats.record_instant_refill_expense(float(cost))
 	dispenser.refill()
 	UIAudio.play_click()
 

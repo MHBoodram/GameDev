@@ -2,6 +2,10 @@ extends Control
 
 const SUMMARY_FF_SCOPE := "afternight_summary"
 
+const GAIN_COLOR := Color(0.18, 0.56, 0.14, 1.0)
+const LOSS_COLOR := Color(0.82, 0.14, 0.12, 1.0)
+const NEUTRAL_COLOR := InkTheme.INK_SOFT
+
 @export var summary_fast_forward_duration: float = FastForward.DEFAULT_DURATION
 
 @onready var item_scene = preload("res://UI/After_night/ItemButton.tscn")
@@ -15,10 +19,39 @@ const SUMMARY_FF_SCOPE := "afternight_summary"
 @onready var restart_button: Button = $TextureRect/VBoxContainer/RestartButton
 @onready var next_night_button: Button = $TextureRect/VBoxContainer/NextNightButton
 
-@onready var top_species_sprite: Sprite2D = $Recipt/Recipt/VBoxContainer/Top_species/Top_species_sprite
-@onready var earning_number: Label = $Recipt/Recipt/VBoxContainer/Earning/Number
-@onready var quota_number: Label = $Recipt/Recipt/VBoxContainer/Quota/Number
-@onready var proft_number: Label = $Recipt/Recipt/VBoxContainer/Profit_number
+@onready var top_species_row: HBoxContainer = $Recipt/Recipt/VBoxContainer/Top_species
+@onready var top_species_sprite: Sprite2D = $Recipt/Recipt/VBoxContainer/Top_species/SpriteHolder/Top_species_sprite
+@onready var finance_header: Label = $Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/FinanceHeader
+@onready var drinks_row: HBoxContainer = $Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Drinks
+@onready var drinks_number: Label = $Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Drinks/Number
+@onready var tips_row: HBoxContainer = $Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Tips
+@onready var tips_number: Label = $Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Tips/Number
+@onready var earning_row: HBoxContainer = $Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Earning
+@onready var earning_number: Label = $Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Earning/Number
+@onready var finance_divider_1: ColorRect = $Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/FinanceDivider1
+@onready var quota_row: HBoxContainer = $Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Quota
+@onready var quota_number: Label = $Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Quota/Number
+@onready var instant_refill_row: HBoxContainer = $Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/InstantRefill
+@onready var instant_refill_number: Label = $Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/InstantRefill/Number
+@onready var jukebox_row: HBoxContainer = $Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Jukebox
+@onready var jukebox_number: Label = $Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Jukebox/Number
+@onready var expenses_row: HBoxContainer = $Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Expenses
+@onready var expenses_number: Label = $Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Expenses/Number
+@onready var finance_divider_2: ColorRect = $Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/FinanceDivider2
+@onready var profits_label: Label = $Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Profits
+@onready var proft_number: Label = $Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Profit_number
+@onready var stats_card: PanelContainer = $Recipt/Recipt/VBoxContainer/Columns/StatsCard
+@onready var stats_header: Label = $Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/StatsHeader
+@onready var rep_section: VBoxContainer = $Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/RepSection
+@onready var overall_rep_value: Label = $Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/RepSection/OverallRep/Value
+@onready var species_rep_list: VBoxContainer = $Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/RepSection/SpeciesRepList
+@onready var stats_divider: ColorRect = $Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/StatsDivider
+@onready var shift_stats_section: VBoxContainer = $Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/ShiftStatsSection
+@onready var shortest_wait_value: Label = $Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/ShiftStatsSection/ShortestWait/Value
+@onready var timeouts_value: Label = $Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/ShiftStatsSection/Timeouts/Value
+@onready var perfect_drinks_value: Label = $Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/ShiftStatsSection/PerfectDrinks/Value
+@onready var longest_combo_value: Label = $Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/ShiftStatsSection/LongestCombo/Value
+
 @onready var marketing_container: GridContainer = $Marketing/Marketing/VBoxContainer/HBoxContainer/Marketing/GridContainer
 @onready var ingredient_container: GridContainer = $Marketing/Marketing/VBoxContainer/HBoxContainer/Ingredient/GridContainer
 
@@ -41,6 +74,7 @@ var quota_paid: bool = false
 var ingredient_bought: bool = false
 var marketing_bought: bool = false
 var _owns_summary_scope: bool = false
+var _bold_font: FontVariation = null
 
 const MANDATORY_INGREDIENT_COST: float = 50.0
 const MANDATORY_MARKETING_COST: float = 50.0
@@ -60,6 +94,28 @@ func _apply_ink_theme() -> void:
 	InkTheme.ensure_color_rect_paper($Recipt/Recipt, "cream", false)
 	InkTheme.ensure_color_rect_paper($Marketing/Marketing, "cream", false)
 
+	InkTheme.apply_panel_variant(stats_card, "kraft", false, Vector4(12.0, 10.0, 12.0, 10.0))
+
+	for div_node in [
+		$Recipt/Recipt/VBoxContainer/HeaderDivider,
+		finance_divider_1,
+		finance_divider_2,
+		stats_divider,
+	]:
+		if is_instance_valid(div_node):
+			InkTheme.style_divider(div_node as Control, false)
+
+	_bold_font = FontVariation.new()
+	_bold_font.base_font = InkTheme.get_font()
+	_bold_font.variation_embolden = 0.75
+	if is_instance_valid(profits_label):
+		profits_label.add_theme_font_override("font", _bold_font)
+		profits_label.add_theme_color_override("font_outline_color", InkTheme.INK_DARK)
+		profits_label.add_theme_constant_override("outline_size", 1)
+	if is_instance_valid(proft_number):
+		proft_number.add_theme_font_override("font", _bold_font)
+		proft_number.add_theme_constant_override("outline_size", 1)
+
 	InkTheme.apply_button_variant(pay_quota_button, "paper", false, 28)
 	InkTheme.apply_button_variant(buy_ingredient_button, "paper", false, 28)
 	InkTheme.apply_button_variant(buy_marketing_button, "paper", false, 28)
@@ -74,6 +130,71 @@ func _exit_tree() -> void:
 		_owns_summary_scope = false
 		FastForward.end_scope(SUMMARY_FF_SCOPE)
 
+func _format_rep_delta(delta: float) -> String:
+	var rounded_1 := snappedf(delta, 0.1)
+	if absf(rounded_1) < 0.05:
+		return "0"
+	var num_str := str(roundi(absf(rounded_1))) if absf(rounded_1 - roundf(rounded_1)) < 0.05 else ("%.1f" % absf(rounded_1))
+	return ("+" + num_str) if rounded_1 > 0.0 else ("-" + num_str)
+
+func _rep_delta_color(delta: float) -> Color:
+	if delta > 0.05:
+		return GAIN_COLOR
+	if delta < -0.05:
+		return LOSS_COLOR
+	return NEUTRAL_COLOR
+
+func _populate_reputation_summary() -> void:
+	PlayerStats.sync_species_registry()
+	if is_instance_valid(overall_rep_value):
+		var ov_delta := PlayerStats.night_overall_delta
+		overall_rep_value.text = _format_rep_delta(ov_delta)
+		overall_rep_value.add_theme_color_override("font_color", _rep_delta_color(ov_delta))
+
+	if not is_instance_valid(species_rep_list):
+		return
+	for child in species_rep_list.get_children():
+		species_rep_list.remove_child(child)
+		child.queue_free()
+
+	var ink_font := InkTheme.get_font()
+	for sp in SpeciesRegistry.get_all_species():
+		var row := HBoxContainer.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+		var name_lbl := Label.new()
+		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_lbl.add_theme_font_override("font", ink_font)
+		name_lbl.add_theme_font_size_override("font_size", 22)
+		name_lbl.add_theme_color_override("font_color", InkTheme.INK_DARK)
+		name_lbl.add_theme_constant_override("outline_size", 0)
+		var sp_icon_key := sp.species_id.to_lower()
+		var label_str := ("{%s} %s:" % [sp_icon_key, sp.display_name]) if TextIcons.has_icon(sp_icon_key) else (sp.display_name + ":")
+		TextIcons.set_text(name_lbl, label_str)
+		row.add_child(name_lbl)
+
+		var delta_val := float(PlayerStats.night_species_delta.get(sp.display_name, 0.0))
+		var val_lbl := Label.new()
+		val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		val_lbl.add_theme_font_override("font", ink_font)
+		val_lbl.add_theme_font_size_override("font_size", 22)
+		val_lbl.add_theme_color_override("font_color", _rep_delta_color(delta_val))
+		val_lbl.add_theme_constant_override("outline_size", 0)
+		val_lbl.text = _format_rep_delta(delta_val)
+		row.add_child(val_lbl)
+
+		species_rep_list.add_child(row)
+
+func _populate_shift_stats() -> void:
+	if is_instance_valid(shortest_wait_value):
+		shortest_wait_value.text = "--" if PlayerStats.night_shortest_wait < 0.0 else ("%.1fs" % PlayerStats.night_shortest_wait)
+	if is_instance_valid(timeouts_value):
+		timeouts_value.text = str(PlayerStats.night_timeouts)
+	if is_instance_valid(perfect_drinks_value):
+		perfect_drinks_value.text = str(PlayerStats.night_perfect_drinks)
+	if is_instance_valid(longest_combo_value):
+		longest_combo_value.text = ("x%d" % PlayerStats.night_longest_combo) if PlayerStats.night_longest_combo > 0 else "0"
+
 func _display_recipt() -> void:
 	var owns_scope := not FastForward.has_scope(SUMMARY_FF_SCOPE)
 	if owns_scope:
@@ -84,63 +205,168 @@ func _display_recipt() -> void:
 			"priority": 50,
 		})
 
+	stats_card.show()
+	for ctrl in [
+		top_species_row, finance_header, drinks_row, tips_row, earning_row,
+		finance_divider_1, quota_row, instant_refill_row, jukebox_row, expenses_row,
+		finance_divider_2, profits_label, proft_number,
+		stats_header, rep_section, stats_divider, shift_stats_section
+	]:
+		if is_instance_valid(ctrl):
+			ctrl.hide()
+
+	var drinks_earned: float = PlayerStats.night_drinks_earned
+	var tips_earned: float = PlayerStats.night_tips_earned
+	var revenue: float = drinks_earned + tips_earned
+	var quota: float = GameState.get_night_quota(GameState.night)
+	var refill_unlocked: bool = UpgradeRegistry.is_unlocked("Instant Refill", PlayerStats)
+	var jukebox_unlocked: bool = UpgradeRegistry.is_unlocked("Jukebox", PlayerStats)
+	var refill_spent: float = PlayerStats.night_instant_refill_spent
+	var jukebox_spent: float = PlayerStats.night_jukebox_spent
+	var total_expenses: float = quota + refill_spent + jukebox_spent
+	var total_profit: float = revenue - total_expenses
+	var net_balance: float = PlayerStats.money - quota
+
+	NumberInterpolator.set_number(drinks_number, 0.0, " {coin}")
+	NumberInterpolator.set_number(tips_number, 0.0, " {coin}")
+	NumberInterpolator.set_number(earning_number, 0.0, " {coin}")
+	NumberInterpolator.set_number(quota_number, 0.0, " {coin}")
+	NumberInterpolator.set_number(instant_refill_number, 0.0, " {coin}")
+	NumberInterpolator.set_number(jukebox_number, 0.0, " {coin}")
+	NumberInterpolator.set_number(expenses_number, 0.0, " {coin}")
+	_populate_reputation_summary()
+	_populate_shift_stats()
+
 	_top_speicies_check()
-	await _display_container($Recipt/Recipt/VBoxContainer/Top_species)
+	await _display_container(top_species_row)
 	if not is_inside_tree():
 		_finish_owned_summary_scope(owns_scope)
 		return
-	await _display_container($Recipt/Recipt/VBoxContainer/Earning)
+
+	await _display_container(finance_header)
 	if not is_inside_tree():
 		_finish_owned_summary_scope(owns_scope)
 		return
-	await _display_number(earning_number, PlayerStats.money)
+
+	await _display_container(drinks_row)
 	if not is_inside_tree():
 		_finish_owned_summary_scope(owns_scope)
 		return
-	await _display_container($Recipt/Recipt/VBoxContainer/Quota)
+	await _display_number(drinks_number, drinks_earned, 0.0, 0.7)
 	if not is_inside_tree():
 		_finish_owned_summary_scope(owns_scope)
 		return
-	await _display_number(quota_number, GameState.get_night_quota(GameState.night))
+
+	await _display_container(tips_row)
 	if not is_inside_tree():
 		_finish_owned_summary_scope(owns_scope)
 		return
-	await FastForward.wait(0.5, self, SUMMARY_FF_SCOPE)
+	await _display_number(tips_number, tips_earned, 0.0, 0.7)
 	if not is_inside_tree():
 		_finish_owned_summary_scope(owns_scope)
 		return
-	await _display_container($Recipt/Recipt/VBoxContainer/Profits)
+
+	await _display_container(earning_row)
 	if not is_inside_tree():
 		_finish_owned_summary_scope(owns_scope)
 		return
-	var net_profit: float = PlayerStats.money - GameState.get_night_quota(GameState.night)
-	if net_profit < 0:
-		proft_number.add_theme_color_override("font_color", Color(0.82, 0.14, 0.12, 1.0))
-	else:
-		proft_number.add_theme_color_override("font_color", Color(0.24, 0.65, 0.12, 1.0))
-	NumberInterpolator.set_number(proft_number, PlayerStats.money, " {coin}")
-	await _display_container($Recipt/Recipt/VBoxContainer/Profit_number)
+	await _display_number(earning_number, revenue, 0.0, 0.9)
 	if not is_inside_tree():
 		_finish_owned_summary_scope(owns_scope)
 		return
-	await _display_number(proft_number, net_profit, PlayerStats.money)
+
+	finance_divider_1.show()
+	await _display_container(quota_row)
 	if not is_inside_tree():
 		_finish_owned_summary_scope(owns_scope)
 		return
-	await FastForward.wait(1.0, self, SUMMARY_FF_SCOPE)
+	await _display_number(quota_number, quota, 0.0, 0.7)
 	if not is_inside_tree():
 		_finish_owned_summary_scope(owns_scope)
 		return
-	if net_profit < 0:
-		PlayerStats._change_money(net_profit)
+
+	if refill_unlocked:
+		await _display_container(instant_refill_row)
+		if not is_inside_tree():
+			_finish_owned_summary_scope(owns_scope)
+			return
+		await _display_number(instant_refill_number, refill_spent, 0.0, 0.6)
+		if not is_inside_tree():
+			_finish_owned_summary_scope(owns_scope)
+			return
+
+	if jukebox_unlocked:
+		await _display_container(jukebox_row)
+		if not is_inside_tree():
+			_finish_owned_summary_scope(owns_scope)
+			return
+		await _display_number(jukebox_number, jukebox_spent, 0.0, 0.6)
+		if not is_inside_tree():
+			_finish_owned_summary_scope(owns_scope)
+			return
+
+	await _display_container(expenses_row)
+	if not is_inside_tree():
 		_finish_owned_summary_scope(owns_scope)
 		return
-	else:
-		PlayerStats._change_money(net_profit)
-		#await get_tree().create_timer(1).timeout
-		#_move_to_out($Recipt,false)
-		#_move_to_in($Marketing,true)
-		#_populate_grid_container_pick_3("Drinks",$Marketing/Marketing/VBoxContainer/HBoxContainer/Drinks/GridContainer)
+	await _display_number(expenses_number, total_expenses, 0.0, 0.85)
+	if not is_inside_tree():
+		_finish_owned_summary_scope(owns_scope)
+		return
+
+	await FastForward.wait(0.35, self, SUMMARY_FF_SCOPE)
+	if not is_inside_tree():
+		_finish_owned_summary_scope(owns_scope)
+		return
+
+	finance_divider_2.show()
+	await _display_container(profits_label)
+	if not is_inside_tree():
+		_finish_owned_summary_scope(owns_scope)
+		return
+
+	var profit_col := LOSS_COLOR if total_profit < 0 else GAIN_COLOR
+	proft_number.add_theme_color_override("font_color", profit_col)
+	proft_number.add_theme_color_override("font_outline_color", profit_col)
+	NumberInterpolator.set_number(proft_number, revenue, " {coin}")
+	await _display_container(proft_number)
+	if not is_inside_tree():
+		_finish_owned_summary_scope(owns_scope)
+		return
+	await _display_number(proft_number, total_profit, revenue, 1.3)
+	if not is_inside_tree():
+		_finish_owned_summary_scope(owns_scope)
+		return
+
+	await FastForward.wait(0.35, self, SUMMARY_FF_SCOPE)
+	if not is_inside_tree():
+		_finish_owned_summary_scope(owns_scope)
+		return
+	await _display_container(stats_header)
+	if not is_inside_tree():
+		_finish_owned_summary_scope(owns_scope)
+		return
+	await _display_container(rep_section)
+	if not is_inside_tree():
+		_finish_owned_summary_scope(owns_scope)
+		return
+
+	await FastForward.wait(0.35, self, SUMMARY_FF_SCOPE)
+	if not is_inside_tree():
+		_finish_owned_summary_scope(owns_scope)
+		return
+	stats_divider.show()
+	await _display_container(shift_stats_section)
+	if not is_inside_tree():
+		_finish_owned_summary_scope(owns_scope)
+		return
+
+	await FastForward.wait(0.65, self, SUMMARY_FF_SCOPE)
+	if not is_inside_tree():
+		_finish_owned_summary_scope(owns_scope)
+		return
+
+	PlayerStats._change_money(net_balance)
 	_finish_owned_summary_scope(owns_scope)
 
 func _finish_owned_summary_scope(owns_scope: bool) -> void:
@@ -218,9 +444,6 @@ func _populate_grid_container_pick_3(type: String, container: GridContainer):
 
 func _produce_unlocks_drinks() -> Array:
 	var temp_array = []
-	#for x in PlayerStats.unlocks["Drinks"]:
-		#if(!PlayerStats.unlocks["Drinks"][x]):
-			#temp_array.push_back(x)
 	for x in PlayerStats.unlocks["Drinks"]:
 		if(!PlayerStats.unlocks["Drinks"][x]):
 			temp_array.push_back(x)
@@ -230,9 +453,6 @@ func _produce_unlocks_drinks() -> Array:
 
 func _produce_unlocks_pick_3_ingrediants() -> Array:
 	var temp_array = []
-	#for x in PlayerStats.unlocks["Drinks"]:
-		#if(!PlayerStats.unlocks["Drinks"][x]):
-			#temp_array.push_back(x)
 	for x in PlayerStats.unlocks["Ingredients"]:
 		if(!PlayerStats.unlocks["Ingredients"][x]):
 			if not PlayerStats.can_offer_ingredient_free_pick(str(x), GameState.night):
@@ -269,7 +489,6 @@ func _display_container(container: Control, fast_forward_duration: float = -1.0)
 	container.rotation_degrees = 0.0
 	var tween := create_tween().set_parallel(true)
 	tween.tween_property(container, "scale", Vector2.ONE, 1.0)
-	#tween.tween_property(container, "rotation_degrees", 360.0, 1.0)
 	tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var ff_opts := {"duration": fast_forward_duration} if fast_forward_duration >= 0.0 else {}
 	FastForward.track_tween(tween, 1.0, SUMMARY_FF_SCOPE, ff_opts)
@@ -280,8 +499,6 @@ func _display_number(label: Label, to: float, from: float = 0.0, duration: float
 	var tween := NumberInterpolator.interpolate(label, to, from, duration, " {coin}", "", 0, SUMMARY_FF_SCOPE, ff_opts)
 	if tween and tween.is_valid():
 		await tween.finished
-	#while not Input.is_action_just_pressed("Left_click"):
-		#await get_tree().process_frame
 
 func _top_speicies_check() -> void:
 	var sp := SpeciesRegistry.get_species_or_default(PlayerStats.get_highest_gaining_species())
