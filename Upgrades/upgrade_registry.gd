@@ -116,6 +116,7 @@ static func _register_defaults() -> void:
 	register_upgrade(UpgradeDef.from_dict({
 		"id": "Human Banner",
 		"description": "Increase Human customer spawn rate.",
+		"icon_path": "res://Assets/Upgrades/Human Banner.png",
 		"sort_order": 10,
 		"repeatable": true,
 		"max_level": 5,
@@ -124,11 +125,12 @@ static func _register_defaults() -> void:
 		"cost_per_night_mult": 1.25,
 		"effect_per_level": 1.0,
 		"passive_key": "Human Banner",
-		"banner_species": "Human",
+		"banner_specie": "Human",
 	}))
 	register_upgrade(UpgradeDef.from_dict({
 		"id": "Vampire Banner",
 		"description": "Increase Vampire customer spawn rate.",
+		"icon_path": "res://Assets/Upgrades/Vampire Banner.png",
 		"sort_order": 11,
 		"repeatable": true,
 		"max_level": 5,
@@ -137,11 +139,12 @@ static func _register_defaults() -> void:
 		"cost_per_night_mult": 1.25,
 		"effect_per_level": 1.0,
 		"passive_key": "Vampire Banner",
-		"banner_species": "Vampire",
+		"banner_specie": "Vampire",
 	}))
 	register_upgrade(UpgradeDef.from_dict({
 		"id": "Slime Banner",
 		"description": "Increase Slime customer spawn rate.",
+		"icon_path": "res://Assets/Upgrades/Slime Banner.png",
 		"sort_order": 12,
 		"repeatable": true,
 		"max_level": 5,
@@ -150,20 +153,7 @@ static func _register_defaults() -> void:
 		"cost_per_night_mult": 1.25,
 		"effect_per_level": 1.0,
 		"passive_key": "Slime Banner",
-		"banner_species": "Slime",
-	}))
-	register_upgrade(UpgradeDef.from_dict({
-		"id": "Tiny Banner",
-		"description": "Increase Tiny customer spawn rate.",
-		"sort_order": 13,
-		"repeatable": true,
-		"max_level": 5,
-		"base_cost": 45,
-		"cost_per_level_mult": 1.5,
-		"cost_per_night_mult": 1.25,
-		"effect_per_level": 1.0,
-		"passive_key": "Tiny Banner",
-		"banner_species": "Tiny",
+		"banner_specie": "Slime",
 	}))
 
 static func register_upgrade(upg: UpgradeDef) -> void:
