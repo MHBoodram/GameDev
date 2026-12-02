@@ -1,5 +1,9 @@
 extends Control
 
+const LOCKED_MODULATE := Color(0.55, 0.55, 0.55, 0.85)
+const DEFAULT_STATUS_TEXT := "Choose a track."
+const LOCKED_STATUS_TEXT := "Locked - Buy Jukebox in shop."
+
 @onready var toggle_button: Button = %JukeboxToggleButton
 @onready var panel: PanelContainer = %JukeboxPanel
 @onready var close_button: Button = %CloseButton
@@ -9,6 +13,7 @@ extends Control
 @onready var title_label: Label = $JukeboxPanel/VBox/Title
 
 var _showing_live_status: bool = false
+var _is_unlocked: bool = false
 
 func _ready() -> void:
 	panel.hide()
@@ -34,6 +39,54 @@ func _ready() -> void:
 		"show_countdown": true,
 	})
 
+	_sync_unlock_state(true)
+
+func _check_unlocked() -> bool:
+	return UpgradeRegistry.is_unlocked("Jukebox", PlayerStats)
+
+func _sync_unlock_state(force: bool = false) -> void:
+	var unlocked := _check_unlocked()
+	if not force and unlocked == _is_unlocked:
+		if not unlocked:
+			if panel.visible:
+				panel.hide()
+			if not toggle_button.disabled:
+				toggle_button.disabled = true
+			if not easy_button.disabled:
+				easy_button.disabled = true
+			if not upbeat_button.disabled:
+				upbeat_button.disabled = true
+		return
+
+	_is_unlocked = unlocked
+	if unlocked:
+		toggle_button.disabled = false
+		toggle_button.modulate = Color.WHITE
+		TooltipManager.clear_tooltip(toggle_button)
+
+		var on_cd := CooldownManager.is_on_cooldown(JukeboxManager.COOLDOWN_ID)
+		easy_button.disabled = on_cd
+		easy_button.modulate = Color.WHITE
+		upbeat_button.disabled = on_cd
+		upbeat_button.modulate = Color.WHITE
+		if status_label.text == LOCKED_STATUS_TEXT:
+			status_label.text = DEFAULT_STATUS_TEXT
+	else:
+		panel.hide()
+		toggle_button.disabled = true
+		toggle_button.modulate = LOCKED_MODULATE
+		TooltipManager.set_tooltip(toggle_button, "Unlock Jukebox in the shop.", "Jukebox Locked")
+
+		easy_button.disabled = true
+		easy_button.modulate = LOCKED_MODULATE
+		upbeat_button.disabled = true
+		upbeat_button.modulate = LOCKED_MODULATE
+		status_label.text = LOCKED_STATUS_TEXT
+
+	TextIcons.sync_control_visuals(toggle_button)
+	TextIcons.sync_control_visuals(easy_button)
+	TextIcons.sync_control_visuals(upbeat_button)
+
 func _apply_ink_theme() -> void:
 	theme = InkTheme.get_theme()
 	InkTheme.apply_panel_variant(panel, "cream", false, Vector4(12.0, 10.0, 12.0, 10.0))
@@ -54,7 +107,8 @@ func _apply_ink_theme() -> void:
 		TextIcons.sync_control_visuals(status_label)
 
 func _process(_delta: float) -> void:
-	if not panel.visible:
+	_sync_unlock_state()
+	if not _is_unlocked or not panel.visible:
 		return
 	var jm := GameState.jukebox_manager
 	if is_instance_valid(jm) and jm.effect_time_left > 0.0:
@@ -64,10 +118,13 @@ func _process(_delta: float) -> void:
 		status_label.text = "Cooldown: %ds" % ceili(CooldownManager.get_time_left(JukeboxManager.COOLDOWN_ID))
 		_showing_live_status = true
 	elif _showing_live_status:
-		status_label.text = "Choose a track."
+		status_label.text = DEFAULT_STATUS_TEXT
 		_showing_live_status = false
 
 func _toggle_panel() -> void:
+	if not _check_unlocked():
+		panel.hide()
+		return
 	panel.visible = not panel.visible
 
 func _close_panel() -> void:
@@ -96,3 +153,6 @@ func _show_result(result: String) -> void:
 		"insufficient_funds":
 			_showing_live_status = false
 			status_label.text = "You need at least 30 {coin} to use the jukebox"
+		"locked":
+			_showing_live_status = false
+			status_label.text = LOCKED_STATUS_TEXT
