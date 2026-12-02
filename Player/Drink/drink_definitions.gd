@@ -11,6 +11,9 @@ extends RefCounted
 # - ice_preference (DrinkRecipe.IcePreference, defaults to DONT_CARE which allows Ice or No Ice)
 # - is_alcoholic (bool)
 # - allowed_species (Array[String], empty means any species)
+# - disallowed_species (Array[String], species excluded from ordering)
+# - allowed_characters (Array[String], character overrides allowed to order even if species is excluded)
+# - disallowed_characters (Array[String], character overrides blocked from ordering even if species is allowed)
 
 const GARNISHES: Array[String] = [
 	"herb",

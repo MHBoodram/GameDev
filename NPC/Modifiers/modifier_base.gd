@@ -14,10 +14,10 @@ func create_instance() -> ModifierBase:
 		return script_res.new() as ModifierBase
 	return ModifierBase.new()
 
-func can_apply_to_species(_species_id: String, is_unique: bool = false, _stats: Node = null) -> bool:
+func can_apply_to_character(_character_id: String, is_unique: bool = false, _stats: Node = null) -> bool:
 	return not is_unique
 
-func get_spawn_chance(_species_id: String, _stats: Node = null) -> float:
+func get_spawn_chance(_character_id: String, _stats: Node = null) -> float:
 	return spawn_chance
 
 func on_npc_setup(_npc: Sprite3D) -> void:
@@ -71,7 +71,7 @@ func on_drink_served(_npc: Sprite3D, _mix: DrinkMix, _wanted: DrinkOrder, _score
 func modify_overall_reputation_delta(_npc: Sprite3D, base_delta: float, _is_satisfactory: bool, _drink_score: float) -> float:
 	return base_delta
 
-func modify_species_reputation_delta(_npc: Sprite3D, _race_name: String, base_delta: float, _is_satisfactory: bool, _drink_score: float) -> float:
+func modify_character_reputation_delta(_npc: Sprite3D, _char_name: String, base_delta: float, _is_satisfactory: bool, _drink_score: float) -> float:
 	return base_delta
 
 func modify_payout(_npc: Sprite3D, _base_price: float, _is_satisfactory: bool, _drink_score: float, current_payment: float) -> float:

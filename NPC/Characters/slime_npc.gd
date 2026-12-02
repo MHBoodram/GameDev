@@ -1,21 +1,17 @@
 class_name SlimeNPC
-extends NPCCharacterBase
+extends SlimeSpecies
 
 func _init() -> void:
 	npc_id = "slime"
 	display_name = "Slime"
-	species_id = "SLIME"
 	sort_order = 3
 	is_named = false
-	is_default_for_species = true
 	can_spawn_randomly = true
-	spawn_weight = 1.0
-
-	can_be_ghost = false
-	disallowed_modifiers = ["GHOST"]
+	base_spawn_weight = 2.0
+	spawn_weight = 2.0
+	default_marketing_weight = 1.0
 
 	npc_resource_path = "res://NPC/Resources/slime.tres"
-	sprite_sheet_path = "res://Assets/NPC/Slime/slime1.png"
 	hframes = 1
 	dialogue_path = "res://NPC/Dialogue/Slime.dialogue"
 	patience_time = 90.0

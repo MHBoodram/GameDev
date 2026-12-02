@@ -242,10 +242,10 @@ mouse_filter = 2
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -256.0
-offset_top = 14.0
-offset_right = -16.0
-offset_bottom = 40.0
+offset_left = -212.0
+offset_top = 12.0
+offset_right = -14.0
+offset_bottom = 38.0
 grow_horizontal = 0
 mouse_filter = 2
 
@@ -256,16 +256,16 @@ mouse_filter = 2
 [node name="VBox" type="VBoxContainer" parent="Right Container/LedgerCard" unique_id=2077872932]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 5
+theme_override_constants/separation = 4
 
 [node name="Money" type="HBoxContainer" parent="Right Container/LedgerCard/VBox" unique_id=965083668]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 5
 
 [node name="TextureRect" type="TextureRect" parent="Right Container/LedgerCard/VBox/Money" unique_id=877871733]
 texture_filter = 1
-custom_minimum_size = Vector2(26, 26)
+custom_minimum_size = Vector2(22, 22)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
@@ -274,7 +274,7 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="CPUParticles2D" type="CPUParticles2D" parent="Right Container/LedgerCard/VBox/Money/TextureRect" unique_id=189273426]
-position = Vector2(13, 13)
+position = Vector2(11, 11)
 emitting = false
 amount = 6
 texture = ExtResource("3_ea1ie")
@@ -291,7 +291,7 @@ size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.364706, 0.258824, 0.172549, 1)
 theme_override_constants/outline_size = 0
 theme_override_fonts/font = ExtResource("6_0kmbd")
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 22
 text = "Coins"
 vertical_alignment = 1
 
@@ -300,13 +300,13 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
 theme_override_constants/outline_size = 0
 theme_override_fonts/font = ExtResource("6_0kmbd")
-theme_override_font_sizes/font_size = 34
+theme_override_font_sizes/font_size = 28
 text = "500"
 horizontal_alignment = 2
 vertical_alignment = 1
 
 [node name="RightDivider" type="ColorRect" parent="Right Container/LedgerCard/VBox" unique_id=2077872934]
-custom_minimum_size = Vector2(0, 4)
+custom_minimum_size = Vector2(0, 3)
 layout_mode = 2
 mouse_filter = 2
 color = Color(0.168627, 0.137255, 0.109804, 0)
@@ -314,7 +314,7 @@ color = Color(0.168627, 0.137255, 0.109804, 0)
 [node name="OverallRow" type="HBoxContainer" parent="Right Container/LedgerCard/VBox" unique_id=2077872935]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 5
 
 [node name="TitleLabel" type="Label" parent="Right Container/LedgerCard/VBox/OverallRow" unique_id=2077872936]
 layout_mode = 2
@@ -322,7 +322,7 @@ size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.364706, 0.258824, 0.172549, 1)
 theme_override_constants/outline_size = 0
 theme_override_fonts/font = ExtResource("6_0kmbd")
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 20
 text = "Overall Rep"
 vertical_alignment = 1
 
@@ -331,7 +331,7 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
 theme_override_constants/outline_size = 0
 theme_override_fonts/font = ExtResource("6_0kmbd")
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 22
 text = "0"
 horizontal_alignment = 2
 vertical_alignment = 1
@@ -339,9 +339,9 @@ vertical_alignment = 1
 [node name="SpeciesGrid" type="GridContainer" parent="Right Container/LedgerCard/VBox" unique_id=2077872938]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/h_separation = 8
-theme_override_constants/v_separation = 4
-columns = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 3
+columns = 3
 
 [node name="ColorRect3" type="ColorRect" parent="." unique_id=1524664127]
 offset_left = 248.0

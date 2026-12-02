@@ -1,18 +1,21 @@
 class_name ScottNPC
-extends NPCCharacterBase
+extends HumanSpecies
+
+const LIKED_DRINKS: Dictionary = {
+	"cherry_bomb": 0.5,
+}
 
 func _init() -> void:
 	npc_id = "scott"
 	display_name = "Scott"
-	species_id = "HUMAN"
 	sort_order = 1
 	is_named = true
-	is_default_for_species = true
 	can_spawn_randomly = true
-	spawn_weight = 1.0
+	base_spawn_weight = 5.0
+	spawn_weight = 5.0
+	default_marketing_weight = 1.0
 
 	npc_resource_path = "res://NPC/Resources/scott.tres"
-	sprite_sheet_path = "res://Assets/NPC/Human/Scott-Sheet.png"
 	hframes = 10
 	dialogue_path = "res://NPC/Dialogue/Scott.dialogue"
 	patience_time = 90.0

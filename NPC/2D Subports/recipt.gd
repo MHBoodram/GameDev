@@ -26,7 +26,7 @@ var _fitted_font_size: int = -1
 var _fitted_outline_size: int = -1
 var _is_fitting_header: bool = false
 var _current_order: DrinkOrder = null
-var _current_species_def: SpeciesBase = null
+var _current_character_def: SpeciesBase = null
 var _current_modifier: ModifierBase = null
 var _current_aspect_comp: float = 1.0
 
@@ -189,13 +189,13 @@ func _label_change(change: String) -> void:
 func _set_drink_order(
 	order: DrinkOrder,
 	drink_name: String = "",
-	species_def: SpeciesBase = null,
+	character_def: SpeciesBase = null,
 	modifier: ModifierBase = null,
 	aspect_comp: float = 1.0
 ) -> void:
 	_has_order_render = true
 	_current_order = order
-	_current_species_def = species_def
+	_current_character_def = character_def
 	_current_modifier = modifier
 	_current_aspect_comp = aspect_comp
 
@@ -209,13 +209,13 @@ func _set_drink_order(
 	if order_label:
 		order_label.visible = false
 
-	var tex := ReceiptDrinkRenderer.get_or_render_order_texture(order, species_def, modifier, aspect_comp)
+	var tex := ReceiptDrinkRenderer.get_or_render_order_texture(order, character_def, modifier, aspect_comp)
 	_apply_preview_texture(tex)
 
 func refresh_drink_order() -> void:
 	if not _has_order_render or _current_order == null:
 		return
-	var tex := ReceiptDrinkRenderer.get_or_render_order_texture(_current_order, _current_species_def, _current_modifier, _current_aspect_comp)
+	var tex := ReceiptDrinkRenderer.get_or_render_order_texture(_current_order, _current_character_def, _current_modifier, _current_aspect_comp)
 	_apply_preview_texture(tex)
 
 func _apply_preview_texture(tex: Texture2D) -> void:
@@ -250,7 +250,7 @@ func clear_drink_order() -> void:
 	_has_order_render = false
 	_drink_name = ""
 	_current_order = null
-	_current_species_def = null
+	_current_character_def = null
 	_current_modifier = null
 	set_hovered(false)
 	_update_header_text()

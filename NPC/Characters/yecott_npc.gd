@@ -1,18 +1,18 @@
 class_name YecottNPC
-extends NPCCharacterBase
+extends HumanSpecies
 
 func _init() -> void:
 	npc_id = "yecott"
 	display_name = "Yecott"
-	species_id = "HUMAN"
-	sort_order = 20
+	sort_order = 95
 	is_named = true
 	can_spawn_randomly = false
+	can_be_marketed = false
+	can_have_reputation = false
 	can_be_ghost = false
 	disallowed_modifiers = ["GHOST"]
 
 	npc_resource_path = "res://NPC/Resources/yecott.tres"
-	sprite_sheet_path = "res://Assets/NPC/Human/Yecott-Sheet.png"
 	dialogue_path = "res://NPC/Dialogue/yecott.dialogue"
 	afternight_title = "afternight_1"
 

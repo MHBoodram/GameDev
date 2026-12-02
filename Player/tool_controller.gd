@@ -1,5 +1,5 @@
 # Tracks active tool held in hand ("hand", "knife", etc.)
-# Loops through SpeciesRegistry to dispatch species and modifier tool actions
+# Loops through NPCRegistry to dispatch character and modifier tool actions
 # Updates player hand animation states
 class_name ToolController
 extends RefCounted
@@ -23,34 +23,34 @@ func set_tool(new_tool: String) -> void:
 func get_tool() -> String:
 	return tool_in_hand
 
-# triggers species/modifier-registered tool actions when clicking bottom screen edge
+# triggers character/modifier-registered tool actions when clicking bottom screen edge
 func handle_counter_edge_click(player: Node3D, main_node: Node3D = null) -> bool:
-	return SpeciesRegistry.handle_counter_edge_tool(tool_in_hand, player, main_node)
+	return NPCRegistry.handle_counter_edge_tool(tool_in_hand, player, main_node)
 
-# triggers species-registered tool actions when clicking empty space / bar
+# triggers character-registered tool actions when clicking empty space / bar
 func handle_world_click(player: Node3D = null) -> bool:
-	return SpeciesRegistry.handle_world_tool_click(tool_in_hand, player)
+	return NPCRegistry.handle_world_tool_click(tool_in_hand, player)
 
-# triggers species/modifier-registered tool actions when clicking a glass
+# triggers character/modifier-registered tool actions when clicking a glass
 func handle_glass_click(glass: Area3D, player: Node3D = null) -> bool:
-	return SpeciesRegistry.handle_glass_tool_click(tool_in_hand, glass, player)
+	return NPCRegistry.handle_glass_tool_click(tool_in_hand, glass, player)
 
 func can_highlight_glass(glass: Area3D) -> bool:
-	return SpeciesRegistry.can_highlight_glass(tool_in_hand, glass)
+	return NPCRegistry.can_highlight_glass(tool_in_hand, glass)
 
 func should_consume_glass_click(glass: Area3D) -> bool:
-	return SpeciesRegistry.should_consume_glass_click(tool_in_hand, glass)
+	return NPCRegistry.should_consume_glass_click(tool_in_hand, glass)
 
-# triggers species/modifier-registered tool actions when clicking a customer NPC
+# triggers character/modifier-registered tool actions when clicking a customer NPC
 func handle_npc_click(npc: Sprite3D, player: Node3D = null) -> bool:
-	return SpeciesRegistry.handle_npc_tool_click(npc, tool_in_hand, player)
+	return NPCRegistry.handle_npc_tool_click(npc, tool_in_hand, player)
 
 func handle_npc_hover(npc: Sprite3D, is_hovered: bool) -> void:
 	if not is_instance_valid(npc):
 		return
-	var sp: SpeciesBase = npc.get("species_def") as SpeciesBase
-	if sp:
-		sp.on_npc_tool_hover(npc, tool_in_hand, is_hovered)
+	var ch: SpeciesBase = npc.get("character_def") as SpeciesBase
+	if ch:
+		ch.on_npc_tool_hover(npc, tool_in_hand, is_hovered)
 	var mod: ModifierBase = npc.get("modifier") as ModifierBase
 	if mod:
 		mod.on_npc_tool_hover(npc, tool_in_hand, is_hovered)
@@ -58,8 +58,8 @@ func handle_npc_hover(npc: Sprite3D, is_hovered: bool) -> void:
 func can_npc_interact_with_tool(npc: Sprite3D, interaction_type: String) -> bool:
 	if not is_instance_valid(npc):
 		return true
-	var sp: SpeciesBase = npc.get("species_def") as SpeciesBase
-	if sp and not sp.can_interact_with_tool(npc, tool_in_hand, interaction_type):
+	var ch: SpeciesBase = npc.get("character_def") as SpeciesBase
+	if ch and not ch.can_interact_with_tool(npc, tool_in_hand, interaction_type):
 		return false
 	var mod: ModifierBase = npc.get("modifier") as ModifierBase
 	if mod and not mod.can_interact_with_tool(npc, tool_in_hand, interaction_type):

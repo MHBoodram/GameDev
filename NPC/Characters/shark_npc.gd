@@ -1,18 +1,18 @@
 class_name SharkNPC
-extends NPCCharacterBase
+extends HumanSpecies
 
 func _init() -> void:
 	npc_id = "shark"
 	display_name = "Shark"
-	species_id = "HUMAN"
-	sort_order = 10
+	sort_order = 90
 	is_named = true
 	can_spawn_randomly = false
+	can_be_marketed = false
+	can_have_reputation = false
 	can_be_ghost = false
 	disallowed_modifiers = ["GHOST"]
 
 	npc_resource_path = "res://NPC/Resources/shark.tres"
-	sprite_sheet_path = "res://Assets/NPC/Human/Loan-Sheet.png"
 	hframes = 6
 	dialogue_path = "res://NPC/Dialogue/shark.dialogue"
 	patience_time = 180.0

@@ -88,12 +88,18 @@ func handle_counter_edge_action() -> bool:
 func _try_world_tool_click() -> bool:
 	if tool_controller.get_tool() == "hand":
 		return false
-	if in_game or GameState.is_dialogue_open or ShakerMinigame.active:
+	if get_tree().paused or in_game or GameState.is_dialogue_open or ShakerMinigame.active:
+		return false
+	if PourStreamVisual.is_pour_session_active():
 		return false
 	if GameState.special_state or GameState.night_paused:
 		return false
 	if GameState.minigame_host and GameState.minigame_host.is_minigame_active:
 		return false
+	if is_instance_valid(gameplay_ui):
+		var tool_circle := gameplay_ui.get_node_or_null("ToolCircle") as Control
+		if is_instance_valid(tool_circle) and tool_circle.visible:
+			return false
 	if Ingredients.active_dragging_item != null or Ingredients.active_selected_item != null:
 		return false
 	var collider: Object = Ingredients._get_ray_collider_under_mouse(get_viewport())

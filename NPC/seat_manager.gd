@@ -1,4 +1,4 @@
-# Spawns random weighted customers and story patrons via SpeciesRegistry
+# Spawns random weighted customers and story patrons via NPCRegistry
 # Does order receipts on the ReceiptBoard
 # Cup delivery tweening and drink serving
 class_name SeatManager
@@ -194,6 +194,22 @@ func get_customer_at_seat(seat_number: int) -> Base_NPC:
 		return seats[idx]
 	return null
 
+func get_seated_character_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for npc in seats:
+		if not is_instance_valid(npc) or npc.is_queued_for_deletion():
+			continue
+		var cid := npc.get_character_id().to_lower().strip_edges()
+		if cid != "" and not ids.has(cid):
+			ids.append(cid)
+	return ids
+
+func is_character_seated(character_id: String) -> bool:
+	var clean_id := character_id.to_lower().strip_edges()
+	if clean_id == "":
+		return false
+	return get_seated_character_ids().has(clean_id)
+
 func set_all_patience_paused(paused: bool) -> void:
 	for npc in seats:
 		if npc and is_instance_valid(npc) and npc.patience_timer:
@@ -245,15 +261,14 @@ func spawn_customer(npc_source: Variant, patience: float = 90.0, dialogue_title:
 
 	return npc
 
-func spawn_customer_by_species(sp: SpeciesBase, patience: float = -1.0, dialogue_title: String = "start", forced_modifier: String = "") -> Base_NPC:
-	if sp == null:
+func spawn_customer_by_character(ch: SpeciesBase, patience: float = -1.0, dialogue_title: String = "start", forced_modifier: String = "") -> Base_NPC:
+	if ch == null:
 		return null
-	var chosen_char := NPCRegistry.pick_character_for_species(sp.species_id, PlayerStats)
-	var npc_res: NPC = chosen_char.build_runtime_npc_resource(sp) if chosen_char != null else sp.get_npc_resource()
-	var effective_patience := patience if patience > 0.0 else (npc_res.patience_time if (npc_res != null and npc_res.patience_time > 0.0) else sp.default_patience)
+	var npc_res: NPC = ch.build_runtime_npc_resource()
+	var effective_patience := patience if patience > 0.0 else ch.get_effective_patience()
 	return spawn_customer(npc_res, effective_patience, dialogue_title, forced_modifier)
 
-func _pick_weighted_species(weighted_entries: Array[Dictionary]) -> SpeciesBase:
+func _pick_weighted_character(weighted_entries: Array[Dictionary]) -> SpeciesBase:
 	if weighted_entries.is_empty():
 		return null
 	var total_weight: float = 0.0
@@ -261,74 +276,83 @@ func _pick_weighted_species(weighted_entries: Array[Dictionary]) -> SpeciesBase:
 		total_weight += float(entry["weight"])
 	var roll := randf_range(0.0, total_weight)
 	var acc: float = 0.0
-	var chosen: SpeciesBase = weighted_entries[0]["species"]
+	var chosen: SpeciesBase = weighted_entries[0]["character"]
 	for entry in weighted_entries:
 		acc += float(entry["weight"])
 		if roll <= acc:
-			chosen = entry["species"]
+			chosen = entry["character"]
 			break
 	return chosen
 
 func spawn_random_customer() -> Base_NPC:
-	var chosen := _pick_weighted_species(SpeciesRegistry.get_spawnable_species_weights(PlayerStats))
+	var excluded := get_seated_character_ids()
+	var chosen := _pick_weighted_character(NPCRegistry.get_spawnable_character_weights(PlayerStats, excluded))
 	if chosen == null:
-		chosen = SpeciesRegistry.get_species_or_default("HUMAN")
-	return spawn_customer_by_species(chosen)
+		return null
+	return spawn_customer_by_character(chosen)
 
-func spawn_specific_species(species_name: String) -> Base_NPC:
-	var sp := SpeciesRegistry.get_species_or_default(species_name)
-	return spawn_customer_by_species(sp)
+func spawn_specific_character(character_name: String) -> Base_NPC:
+	var ch := NPCRegistry.get_character(character_name)
+	if ch == null or is_character_seated(ch.npc_id):
+		return null
+	return spawn_customer_by_character(ch)
 
-func spawn_specific_with_modifier(modifier_name: String, species_name: String = "") -> Base_NPC:
-	var mod_proto := SpeciesRegistry.get_modifier(modifier_name)
+func spawn_specific_with_modifier(modifier_name: String, character_name: String = "") -> Base_NPC:
+	var mod_proto := NPCRegistry.get_modifier(modifier_name)
+	var excluded := get_seated_character_ids()
 	var chosen: SpeciesBase = null
 
-	if species_name != "":
-		var candidate := SpeciesRegistry.get_species_or_default(species_name)
-		if candidate and (mod_proto == null or mod_proto.can_apply_to_species(candidate.species_id, false, PlayerStats)):
+	if character_name != "":
+		var candidate := NPCRegistry.get_character(character_name)
+		if candidate and not excluded.has(candidate.npc_id.to_lower()) and (mod_proto == null or mod_proto.can_apply_to_character(candidate.npc_id, false, PlayerStats)):
 			chosen = candidate
 
 	if chosen == null:
 		var eligible_entries: Array[Dictionary] = []
-		for entry in SpeciesRegistry.get_spawnable_species_weights(PlayerStats):
-			var sp: SpeciesBase = entry["species"]
-			if sp and (mod_proto == null or mod_proto.can_apply_to_species(sp.species_id, false, PlayerStats)):
+		for entry in NPCRegistry.get_spawnable_character_weights(PlayerStats, excluded):
+			var ch: SpeciesBase = entry["character"]
+			if ch and (mod_proto == null or mod_proto.can_apply_to_character(ch.npc_id, false, PlayerStats)):
 				eligible_entries.append(entry)
-		chosen = _pick_weighted_species(eligible_entries)
+		chosen = _pick_weighted_character(eligible_entries)
 
 	if chosen == null:
-		for sp in SpeciesRegistry.get_all_species():
-			if mod_proto == null or mod_proto.can_apply_to_species(sp.species_id, false, PlayerStats):
-				chosen = sp
+		for ch in NPCRegistry.get_all_characters():
+			if not ch.can_spawn_randomly or excluded.has(ch.npc_id.to_lower()):
+				continue
+			if mod_proto == null or mod_proto.can_apply_to_character(ch.npc_id, false, PlayerStats):
+				chosen = ch.create_instance()
 				break
 
 	if chosen == null:
-		chosen = SpeciesRegistry.get_species_or_default("HUMAN")
+		return null
 
-	return spawn_customer_by_species(chosen, -1.0, "start", modifier_name)
+	return spawn_customer_by_character(chosen, -1.0, "start", modifier_name)
 
-func spawn_custom_customer(species_id: String = "", modifier_id: String = "__NATURAL__") -> Base_NPC:
+func spawn_custom_customer(character_id: String = "", modifier_id: String = "__NATURAL__") -> Base_NPC:
 	if get_empty_seat_count() <= 0:
 		return null
-	var clean_sp := species_id.strip_edges()
+	var clean_ch := character_id.strip_edges()
 	var clean_mod := modifier_id.strip_edges()
 
 	if clean_mod == "" or clean_mod == "__NATURAL__":
-		if clean_sp == "":
+		if clean_ch == "":
 			return spawn_random_customer()
-		return spawn_specific_species(clean_sp)
+		return spawn_specific_character(clean_ch)
 
 	if clean_mod == "__NONE__" or clean_mod.to_upper() == "NONE":
 		var chosen: SpeciesBase = null
-		if clean_sp != "":
-			chosen = SpeciesRegistry.get_species_or_default(clean_sp)
+		var excluded := get_seated_character_ids()
+		if clean_ch != "":
+			var candidate := NPCRegistry.get_character(clean_ch)
+			if candidate and not excluded.has(candidate.npc_id.to_lower()):
+				chosen = candidate
 		else:
-			chosen = _pick_weighted_species(SpeciesRegistry.get_spawnable_species_weights(PlayerStats))
-			if chosen == null:
-				chosen = SpeciesRegistry.get_species_or_default("HUMAN")
-		return spawn_customer_by_species(chosen, -1.0, "start", "NONE")
+			chosen = _pick_weighted_character(NPCRegistry.get_spawnable_character_weights(PlayerStats, excluded))
+		if chosen == null:
+			return null
+		return spawn_customer_by_character(chosen, -1.0, "start", "NONE")
 
-	return spawn_specific_with_modifier(clean_mod, clean_sp)
+	return spawn_specific_with_modifier(clean_mod, clean_ch)
 
 func take_all_pending_orders() -> int:
 	var count := 0
@@ -405,7 +429,7 @@ func _resolve_npc_active_order(npc: Base_NPC) -> DrinkOrder:
 		return DrinkOrder.from_legacy_want(raw_want as Array)
 	return null
 
-func add_receipt(seat: int, order_text: String, customer_race: String = "", customer_icon: Texture2D = null) -> void:
+func add_receipt(seat: int, order_text: String, customer_id: String = "", customer_icon: Texture2D = null) -> void:
 	if not main_root:
 		return
 	var string_name := "ReciptPaper" + str(seat)
@@ -420,14 +444,14 @@ func add_receipt(seat: int, order_text: String, customer_race: String = "", cust
 	var npc: Base_NPC = null
 	if seat >= 1 and seat <= seats.size():
 		npc = seats[seat - 1]
-		if npc and is_instance_valid(npc) and customer_race == "" and npc.npc_resource:
-			customer_race = npc.npc_resource.race
+		if npc and is_instance_valid(npc) and customer_id == "":
+			customer_id = npc.get_character_id()
 
 	if recipt_node.has_method("_set_customer_info"):
-		recipt_node._set_customer_info(seat, customer_race, customer_icon)
+		recipt_node._set_customer_info(seat, customer_id, customer_icon)
 	if recipt_node.has_method("apply_customer_visuals"):
 		recipt_node.apply_customer_visuals(
-			npc.species_def if is_instance_valid(npc) else null,
+			npc.character_def if is_instance_valid(npc) else null,
 			npc.modifier if is_instance_valid(npc) else null
 		)
 	elif recipt_node.has_method("apply_modifier_visuals"):
@@ -436,7 +460,7 @@ func add_receipt(seat: int, order_text: String, customer_race: String = "", cust
 	var active_order: DrinkOrder = _resolve_npc_active_order(npc)
 	if active_order != null and recipt_node.has_method("_set_drink_order"):
 		var drink_title: String = npc._current_order_text() if is_instance_valid(npc) else ""
-		recipt_node._set_drink_order(active_order, drink_title, npc.species_def, npc.modifier)
+		recipt_node._set_drink_order(active_order, drink_title, npc.character_def, npc.modifier)
 	else:
 		recipt_node._write(order_text)
 	recipt_node.ordered = true
@@ -461,7 +485,7 @@ func update_receipt(seat: int, order_text: String) -> void:
 	var active_order: DrinkOrder = _resolve_npc_active_order(npc)
 	if active_order != null and recipt_node.has_method("_set_drink_order"):
 		var drink_title: String = npc._current_order_text() if is_instance_valid(npc) else ""
-		recipt_node._set_drink_order(active_order, drink_title, npc.species_def, npc.modifier)
+		recipt_node._set_drink_order(active_order, drink_title, npc.character_def, npc.modifier)
 	elif recipt_node.has_method("_write"):
 		recipt_node._write(order_text)
 
@@ -480,8 +504,8 @@ func serve_cup_to_npc(drink: Glasses, npc: Base_NPC) -> void:
 	clear_receipt_for_seat(seat)
 	var seat_marker := main_root.get_node_or_null("SeatDrink" + str(seat)) as Node3D
 	var target_pos := seat_marker.global_position if seat_marker else npc.global_position
-	if npc.species_def:
-		target_pos = npc.species_def.prepare_cup_delivery(npc, drink, target_pos)
+	if npc.character_def:
+		target_pos = npc.character_def.prepare_cup_delivery(npc, drink, target_pos)
 	if npc.modifier:
 		target_pos = npc.modifier.prepare_cup_delivery(npc, drink, target_pos)
 
@@ -531,7 +555,7 @@ func debug_serve_all(score_type: String = "good") -> void:
 					var order := want as DrinkOrder
 					var mix := DrinkMix.new()
 					if order.ingredients.is_empty() and not order.require_ingredient_match:
-						var pool := npc.species_def.get_drink_pool(PlayerStats) if npc.species_def else (["gin"] as Array[String])
+						var pool := npc.character_def.get_drink_pool(PlayerStats) if npc.character_def else (["gin"] as Array[String])
 						var fallback_ing := str(pool.pick_random()) if not pool.is_empty() else "gin"
 						var fill_amt := order.ideal_fill_ratio if order.ideal_fill_ratio > 0.0 else 1.0
 						mix.cup_capacity = 1.0

@@ -20,7 +20,9 @@ const NEUTRAL_COLOR := InkTheme.INK_SOFT
 @onready var next_night_button: Button = $TextureRect/VBoxContainer/NextNightButton
 
 @onready var top_species_row: HBoxContainer = $Recipt/Recipt/VBoxContainer/Top_species
+@onready var top_species_title: Label = $Recipt/Recipt/VBoxContainer/Top_species/Top_Species
 @onready var top_species_sprite: Sprite2D = $Recipt/Recipt/VBoxContainer/Top_species/SpriteHolder/Top_species_sprite
+@onready var top_species_name_label: Label = $Recipt/Recipt/VBoxContainer/Top_species/Label
 @onready var finance_header: Label = $Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/FinanceHeader
 @onready var drinks_row: HBoxContainer = $Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Drinks
 @onready var drinks_number: Label = $Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Drinks/Number
@@ -81,6 +83,8 @@ const MANDATORY_MARKETING_COST: float = 50.0
 
 func _ready() -> void:
 	_apply_ink_theme()
+	if is_instance_valid(top_species_title):
+		top_species_title.text = "Top Species:"
 	pay_quota_button.pressed.connect(_on_pay_quota_pressed)
 	buy_ingredient_button.pressed.connect(_on_buy_ingredient_pressed)
 	buy_marketing_button.pressed.connect(_on_buy_marketing_pressed)
@@ -158,7 +162,10 @@ func _populate_reputation_summary() -> void:
 		child.queue_free()
 
 	var ink_font := InkTheme.get_font()
-	for sp in SpeciesRegistry.get_all_species():
+	for sp_info in NPCRegistry.get_reputation_species_list():
+		var sp_name := str(sp_info["display_name"])
+		var sp_icon_key := str(sp_info["icon_key"])
+
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -168,12 +175,11 @@ func _populate_reputation_summary() -> void:
 		name_lbl.add_theme_font_size_override("font_size", 22)
 		name_lbl.add_theme_color_override("font_color", InkTheme.INK_DARK)
 		name_lbl.add_theme_constant_override("outline_size", 0)
-		var sp_icon_key := sp.species_id.to_lower()
-		var label_str := ("{%s} %s:" % [sp_icon_key, sp.display_name]) if TextIcons.has_icon(sp_icon_key) else (sp.display_name + ":")
+		var label_str := ("{%s} %s:" % [sp_icon_key, sp_name]) if TextIcons.has_icon(sp_icon_key) else (sp_name + ":")
 		TextIcons.set_text(name_lbl, label_str)
 		row.add_child(name_lbl)
 
-		var delta_val := float(PlayerStats.night_species_delta.get(sp.display_name, 0.0))
+		var delta_val := float(PlayerStats.night_species_delta.get(sp_name, 0.0))
 		var val_lbl := Label.new()
 		val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		val_lbl.add_theme_font_override("font", ink_font)
@@ -237,7 +243,7 @@ func _display_recipt() -> void:
 	_populate_reputation_summary()
 	_populate_shift_stats()
 
-	_top_speicies_check()
+	_top_character_check()
 	await _display_container(top_species_row)
 	if not is_inside_tree():
 		_finish_owned_summary_scope(owns_scope)
@@ -464,8 +470,8 @@ func _produce_unlocks_pick_3_ingrediants() -> Array:
 
 func _produce_unlocks_marketing() -> Array:
 	var ids: Array = []
-	for sp_id in SpeciesRegistry.get_marketing_unlock_ids(PlayerStats):
-		ids.push_back(sp_id)
+	for ch_id in NPCRegistry.get_marketing_unlock_ids(PlayerStats):
+		ids.push_back(ch_id)
 	return ids
 
 func _populate_grid_container(type: String, container: GridContainer):
@@ -500,17 +506,20 @@ func _display_number(label: Label, to: float, from: float = 0.0, duration: float
 	if tween and tween.is_valid():
 		await tween.finished
 
-func _top_speicies_check() -> void:
-	var sp := SpeciesRegistry.get_species_or_default(PlayerStats.get_highest_gaining_species())
-	if sp and top_species_sprite:
-		top_species_sprite.frame = sp.logo_frame
+func _top_character_check() -> void:
+	var top_sp := PlayerStats.get_highest_gaining_species()
+	var info := NPCRegistry.get_species_info_or_default(top_sp)
+	if not info.is_empty() and top_species_sprite:
+		top_species_sprite.frame = int(info.get("logo_frame", 10))
+	if not info.is_empty() and is_instance_valid(top_species_name_label):
+		top_species_name_label.text = str(info.get("display_name", top_sp))
 
 func _refresh_display() -> void:
-	var top_species: String = PlayerStats.get_highest_gaining_species()
-	var sp_icon := ""
-	if TextIcons.has_icon(top_species.to_lower()):
-		sp_icon = " {" + top_species.to_lower() + "}"
-	top_species_label.text = "Representative Visitor Tonight: " + top_species + sp_icon
+	var top_sp: String = PlayerStats.get_highest_gaining_species()
+	var info := NPCRegistry.get_species_info_or_default(top_sp)
+	var icon_key := str(info.get("icon_key", top_sp.to_lower()))
+	var sp_icon := (" {" + icon_key + "}") if TextIcons.has_icon(icon_key) else ""
+	top_species_label.text = "Top Species Tonight: " + top_sp + sp_icon
 	var target_quota: float = GameState.get_night_quota(GameState.night)
 	info_label.text = "Night: " + str(GameState.night) + " / " + str(GameState.max_nights) + "\nMoney: " + str(int(PlayerStats.money)) + " {coin}\nQuota Due: " + str(int(target_quota)) + " {coin}"
 	pay_quota_button.text = "Paid Quota" if quota_paid else "Pay Quota (" + str(int(target_quota)) + " {coin})"
@@ -572,8 +581,6 @@ func _on_restart_pressed() -> void:
 	else:
 		status_label.text = "No restarts remaining"
 
-
-
 # Cehck quota and mandatory purchases before proceeding to next night
 func _on_next_night_pressed() -> void:
 	print(shopping_cart)
@@ -581,13 +588,13 @@ func _on_next_night_pressed() -> void:
 		for sub_key in shopping_cart[main_key]:
 			match main_key:
 				"Marketing":
-					var sp := SpeciesRegistry.get_species(str(sub_key))
-					if sp:
-						var current_weight: float = float(PlayerStats.species_marketing.get(sp.display_name, sp.default_marketing_weight))
-						PlayerStats.set_species_marketing(sp.display_name, current_weight + 1.0)
+					var ch := NPCRegistry.get_character(str(sub_key))
+					if ch:
+						var current_weight: float = float(PlayerStats.character_marketing.get(ch.display_name, ch.default_marketing_weight))
+						PlayerStats.set_character_marketing(ch.display_name, current_weight + 1.0)
 				"Ingredients":
 					PlayerStats.unlocks[main_key][sub_key] = true
-					SpeciesRegistry.on_ingredient_unlocked(str(sub_key), PlayerStats)
+					NPCRegistry.on_ingredient_unlocked(str(sub_key), PlayerStats)
 				_:
 					PlayerStats.unlocks[main_key][sub_key] = true
 					print("Main_key ",main_key)

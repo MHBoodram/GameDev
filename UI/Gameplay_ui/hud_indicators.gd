@@ -296,7 +296,7 @@ func _register_default_channels() -> void:
 		"positive_color": INCREASE_COLOR,
 		"negative_color": DECREASE_COLOR
 	})
-	register_channel("species_rep", {
+	register_channel("character_rep", {
 		"stack_group": "right_hud",
 		"align": "right",
 		"y_offset_below_money": 46.0,
@@ -499,20 +499,20 @@ func show_overall_rep_change(delta: float, suffix: String = "", options: Diction
 func show_species_rep_change(species_name: String, delta: float, suffix: String = "", options: Dictionary = {}) -> Label:
 	if absf(delta) < 0.005:
 		return null
-	var display_species: String = species_name.strip_edges()
-	var sp := SpeciesRegistry.get_species(display_species)
-	if sp:
-		display_species = sp.display_name
-	elif display_species == "":
-		display_species = "Species"
+	var clean_input: String = species_name.strip_edges()
+	var info := NPCRegistry.get_species_info(clean_input)
+	var display_species: String = str(info.get("display_name", clean_input if clean_input != "" else "Human"))
+	var lower_sp: String = str(info.get("icon_key", display_species.to_lower()))
 	var amount_str: String = format_number(delta, false)
-	var lower_sp := display_species.to_lower()
 	var body_text := ""
 	if TextIcons.has_icon(lower_sp):
 		body_text = amount_str + " {" + lower_sp + "} Rep" + suffix
 	else:
 		body_text = amount_str + " " + display_species + " Rep" + suffix
-	return show_delta_indicator("species_rep", delta, body_text, options)
+	return show_delta_indicator("character_rep", delta, body_text, options)
+
+func show_character_rep_change(character_name: String, delta: float, suffix: String = "", options: Dictionary = {}) -> Label:
+	return show_species_rep_change(character_name, delta, suffix, options)
 
 func show_cup_spill_indicator(glass: Node3D, _spilled_percent: float = 0.0, options: Dictionary = {}) -> Label:
 	var vp_size: Vector2 = _get_viewport_size()
