@@ -42,6 +42,7 @@ var upgrades
 
 func _ready() -> void:
 	GameState.register_subsystems(self, player, night_timer, world_environment, sun, counter)
+	MusicPlayer.play_afternight()
 	shop_phase = ShopPhase.NONE
 	if is_instance_valid(shopkeeper):
 		shopkeeper.can_talk = false
@@ -101,7 +102,6 @@ func _setup_shop_scene() -> void:
 	await $new_bar._setup_shop_scene()
 	$Player.in_shop = true
 	await _open_light()
-	MusicPlayer.play_afternight()
 	FastForward.end_scope(SHOP_FF_SCOPE)
 	if not is_inside_tree():
 		return
