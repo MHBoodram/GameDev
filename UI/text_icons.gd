@@ -1046,8 +1046,6 @@ class TextIconsRuntime extends Node:
 
 	func _sync_all_watched() -> void:
 		var i := _watched_nodes.size() - 1
-		print("I: ",i)
-
 		while i >= 0:
 			var node := _watched_nodes[i]
 			if not is_instance_valid(node) or not node.is_inside_tree():
