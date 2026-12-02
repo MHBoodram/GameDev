@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Player/Drink/Minigame/Fishing/fishing_minigame.gd" id="1_fishing_minigame"]
+
+[node name="FishingMinigame" type="CanvasLayer"]
+layer = 5
+script = ExtResource("1_fishing_minigame")
