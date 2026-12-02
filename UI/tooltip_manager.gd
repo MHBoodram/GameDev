@@ -186,11 +186,11 @@ static func get_shop_item_tooltip_data(item_id: String, item_type: String, _cost
 		}
 
 	if clean_type == "marketing":
-		var sp := SpeciesRegistry.get_species(clean_id)
-		var sp_name := sp.display_name if sp else clean_id.replace("_", " ").capitalize()
+		var ch := NPCRegistry.get_character(clean_id)
+		var ch_name := ch.display_name if ch else clean_id.replace("_", " ").capitalize()
 		return {
-			"title": sp_name + " Marketing",
-			"body": "Increase %s customer spawn rate." % sp_name,
+			"title": ch_name + " Marketing",
+			"body": "Increase %s customer spawn rate." % ch_name,
 		}
 
 	match lower_id:

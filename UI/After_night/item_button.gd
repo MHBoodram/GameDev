@@ -14,11 +14,13 @@ func setup(text: String, type_: String,own: Control,yes_3: bool):
 	print(type)
 	match type:
 		"Marketing":
-			var texture = load("res://Assets/NPC/UI/" + text + ".png")
-			if(texture != null):
-				$AspectRatioContainer/TextureRect.texture = texture
-			else:
-				$AspectRatioContainer/TextureRect.texture = null
+			var ch := NPCRegistry.get_character(text)
+			var texture: Texture2D = ch.get_icon_texture() if ch else null
+			if texture == null and ResourceLoader.exists("res://Assets/NPC/UI/" + text + ".png"):
+				texture = load("res://Assets/NPC/UI/" + text + ".png")
+			if ch:
+				$Label.text = ch.display_name
+			$AspectRatioContainer/TextureRect.texture = texture
 		"Ingredients":
 			var ing_path := "res://Assets/Items/Ingreidents/" + text + ".png"
 			var texture: Texture2D = null

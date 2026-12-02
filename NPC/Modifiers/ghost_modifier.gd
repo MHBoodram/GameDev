@@ -11,19 +11,25 @@ func _init() -> void:
 	modifier_id = "GHOST"
 	display_name = "Ghost"
 	sort_order = 1
-	spawn_chance = 0.10
+	spawn_chance = 0.0
 
-func can_apply_to_species(species_id: String, is_unique: bool = false, stats: Node = null) -> bool:
+func can_apply_to_character(character_id: String, is_unique: bool = false, stats: Node = null) -> bool:
+	var ch := NPCRegistry.get_character(character_id)
+	if ch != null and ch.is_ghost:
+		return true
 	if is_unique:
 		return false
-	var sp := SpeciesRegistry.get_species(species_id)
-	if sp == null or not sp.can_accept_modifier(modifier_id):
+	if ch == null or not ch.can_accept_modifier(modifier_id):
 		return false
 	if stats and stats.has_method("has_knife_unlock"):
 		return stats.has_knife_unlock(true)
 	return true
 
 func on_npc_setup(npc: Sprite3D) -> void:
+	var ch: SpeciesBase = npc.get("character_def") as SpeciesBase if is_instance_valid(npc) else null
+	if ch != null and not ch.use_ghost_overlay:
+		SpectralEffect.clear_from_sprite(npc, SpriteBase3D.ALPHA_CUT_HASH)
+		return
 	SpectralEffect.apply_to_sprite(npc, {
 		"float_amplitude": 0.03,
 		"sway_amplitude": 0.018,
@@ -105,7 +111,7 @@ func on_drink_served(npc: Sprite3D, _mix: DrinkMix, _wanted: DrinkOrder, score_d
 		if is_instance_valid(npc) and npc.has_method("show_floating_feedback"):
 			npc.show_floating_feedback("Spectral delight!")
 
-func modify_species_reputation_delta(_npc: Sprite3D, _race_name: String, base_delta: float, is_satisfactory: bool, _drink_score: float) -> float:
+func modify_character_reputation_delta(_npc: Sprite3D, _char_name: String, base_delta: float, is_satisfactory: bool, _drink_score: float) -> float:
 	if is_satisfactory and not ghost_fell_through:
 		return base_delta * SPECTRAL_REP_MULTIPLIER
 	return base_delta

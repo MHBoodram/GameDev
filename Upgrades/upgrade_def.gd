@@ -1,7 +1,7 @@
 class_name UpgradeDef
 extends RefCounted
 
-# Modular upgrade definition (supports data-only upgrades, banners, passives, and custom callbacks)
+# Modular upgrade definition
 
 const DEFAULT_BASE_COST: int = 40
 const DEFAULT_LEVEL_COST_MULT: float = 1.5
@@ -24,7 +24,8 @@ var effect_per_level: float = 1.0
 var secondary_effect_per_level: float = 1.0
 var show_in_shop: bool = true
 var passive_key: String = ""
-var banner_species: String = ""
+var banner_species: Array[String] = []
+var banner_characters: Array[String] = []
 
 var on_unlocked_cb: Callable = Callable()
 var on_reset_cb: Callable = Callable()
@@ -51,7 +52,27 @@ static func from_dict(data: Dictionary) -> UpgradeDef:
 	def.passive_key = str(data.get("passive_key", ""))
 	if def.repeatable and def.passive_key == "":
 		def.passive_key = def.upgrade_id
-	def.banner_species = str(data.get("banner_species", ""))
+
+	var raw_banner_species: Variant = data.get("banner_species", [])
+	if raw_banner_species is Array:
+		for sp in raw_banner_species:
+			var s := str(sp).strip_edges()
+			if s != "" and not def.banner_species.has(s):
+				def.banner_species.append(s)
+	var single_banner_species := str(data.get("banner_specie", "")).strip_edges()
+	if single_banner_species != "" and not def.banner_species.has(single_banner_species):
+		def.banner_species.append(single_banner_species)
+
+	var raw_banner_chars: Variant = data.get("banner_characters", [])
+	if raw_banner_chars is Array:
+		for ch in raw_banner_chars:
+			var s := str(ch).strip_edges()
+			if s != "" and not def.banner_characters.has(s):
+				def.banner_characters.append(s)
+	var single_banner_char := str(data.get("banner_character", "")).strip_edges()
+	if single_banner_char != "" and not def.banner_characters.has(single_banner_char):
+		def.banner_characters.append(single_banner_char)
+
 	if data.get("on_unlocked") is Callable:
 		def.on_unlocked_cb = data["on_unlocked"] as Callable
 	if data.get("on_reset") is Callable:
@@ -168,12 +189,17 @@ func on_reset(stats: Node = null) -> void:
 		on_reset_cb.call(stats)
 
 func _set_banner_state(stats: Node, active: bool, level: int = 1) -> void:
-	if stats == null or banner_species == "" or not ("species_banners" in stats):
+	if stats == null:
 		return
-	var key: String = banner_species
-	if stats.has_method("_find_species_key"):
-		key = stats._find_species_key(banner_species)
-	if active:
-		stats.species_banners[key] = level
-	else:
-		stats.species_banners[key] = 0
+	if not banner_species.is_empty() and "species_banners" in stats:
+		for target_species in banner_species:
+			var sp_key: String = target_species
+			if stats.has_method("_find_species_key"):
+				sp_key = stats._find_species_key(target_species)
+			stats.species_banners[sp_key] = level if active else 0
+	if not banner_characters.is_empty() and "character_banners" in stats:
+		for target_char in banner_characters:
+			var key: String = target_char
+			if stats.has_method("_find_character_key"):
+				key = stats._find_character_key(target_char)
+			stats.character_banners[key] = level if active else 0

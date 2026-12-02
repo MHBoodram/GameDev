@@ -10,6 +10,9 @@ extends Resource
 @export var processing: Array[String] = [] # "shaken", "spectral"
 @export var is_alcoholic: bool = true
 @export var allowed_species: Array[String] = []
+@export var disallowed_species: Array[String] = []
+@export var allowed_characters: Array[String] = []
+@export var disallowed_characters: Array[String] = []
 
 enum IcePreference {DONT_CARE, REQUIRED, FORBIDDEN}
 

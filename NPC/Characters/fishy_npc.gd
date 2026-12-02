@@ -1,0 +1,22 @@
+class_name FishyNPC
+extends FishSpecies
+
+func _init() -> void:
+	npc_id = "fishy"
+	display_name = "Fishy"
+	sort_order = 11
+	is_named = true
+	base_spawn_weight = 3.0
+	spawn_weight = 3.0
+	default_marketing_weight = 1.0
+
+	sprite_sheet_path = "res://Assets/NPC/Fish/Fishy-Sheet.png"
+	hframes = -1
+	patience_time = 90.0
+
+	expressions = {
+		"netural": 0,
+		"neutral": 0,
+		"happy": 2,
+		"mad": 4
+	}

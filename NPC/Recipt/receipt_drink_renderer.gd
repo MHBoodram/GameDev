@@ -68,7 +68,7 @@ static func clear_cache() -> void:
 
 static func get_or_render_order_texture(
 	order: DrinkOrder,
-	species_def: SpeciesBase = null,
+	character_def: SpeciesBase = null,
 	modifier: ModifierBase = null,
 	aspect_comp: float = 1.4715
 ) -> Texture2D:
@@ -78,7 +78,7 @@ static func get_or_render_order_texture(
 
 	var shaken_mode := get_shaken_render_mode()
 	var eff_aspect: float = aspect_comp if aspect_comp > 0.1 else 1.0
-	var cache_key := _build_cache_key(order, species_def, modifier, eff_aspect, shaken_mode)
+	var cache_key := _build_cache_key(order, character_def, modifier, eff_aspect, shaken_mode)
 	if _order_tex_cache.has(cache_key):
 		var cached := _order_tex_cache[cache_key] as Texture2D
 		if is_instance_valid(cached):
@@ -859,7 +859,7 @@ static func _find_liquid_resource(ing_id: String) -> Liquid:
 
 static func _build_cache_key(
 	order: DrinkOrder,
-	species_def: SpeciesBase,
+	character_def: SpeciesBase,
 	modifier: ModifierBase,
 	aspect_comp: float,
 	shaken_mode: String = "split"
@@ -891,10 +891,10 @@ static func _build_cache_key(
 		garnish_parts.append("%s:%d" % [str(gk), int(g_counts[gk])])
 
 	var has_ice := order.ice_preference == DrinkRecipe.IcePreference.REQUIRED
-	var sp_id := species_def.species_id if species_def else order.species_id
+	var ch_id := character_def.npc_id if character_def else order.character_id
 	var mod_id := modifier.modifier_id if modifier else ""
 
-	return "%s|any=%s|fill=%.3f|ing=[%s]|proc=[%s]|gar=[%s]|ice=%s|tiny=%s|sp=%s|mod=%s|ar=%.3f|sm=%s" % [
+	return "%s|any=%s|fill=%.3f|ing=[%s]|proc=[%s]|gar=[%s]|ice=%s|tiny=%s|ch=%s|mod=%s|ar=%.3f|sm=%s" % [
 		glass_id,
 		str(is_anything),
 		fill_ratio,
@@ -903,7 +903,7 @@ static func _build_cache_key(
 		",".join(garnish_parts),
 		str(has_ice),
 		str(order.is_tiny),
-		sp_id.to_upper(),
+		ch_id.to_upper(),
 		mod_id.to_upper(),
 		aspect_comp,
 		shaken_mode,

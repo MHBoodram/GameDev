@@ -2,6 +2,7 @@ class_name DrinkOrder
 extends RefCounted
 
 # what the customer actually asked for
+var character_id: String = ""
 var species_id: String = ""
 var recipe_name: String = ""
 var ingredients: Dictionary = {} # name -> desired proportion (0.0 to 1.0)

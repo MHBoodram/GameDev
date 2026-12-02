@@ -1,13 +1,16 @@
+# Persistent run stats autoload holding money reputation unlocks and spawn modifiers
+# Synced with NPCRegistry and UpgradeRegistry so new characters and upgrades register automatically
 extends Node
 
 signal money_changed(new_value: float, delta: float)
 signal overall_reputation_changed(new_value: float, delta: float)
 signal species_reputation_changed(species_name: String, new_value: float, delta: float)
+signal character_reputation_changed(character_name: String, new_value: float, delta: float)
 
-const MIN_INGREDIENT_UNLOCK_NIGHT: int = 3
+const MIN_INGREDIENT_UNLOCK_NIGHT: int = 3 # earliest night garnishes or ice appear as picks
 const INITIAL_MONEY: float = 0.0
 
-const INGREDIENT_UNLOCK_NIGHTS := {
+const INGREDIENT_UNLOCK_NIGHTS := { # displays unlock night hints in UI
 	"Hand": 1,
 	"Knife": 2,
 	"Blood": 2,
@@ -20,7 +23,7 @@ const INGREDIENT_COST_OVERRIDES := {}
 const INGREDIENT_COST_PER_NIGHT_ADD: float = 0.0
 const INGREDIENT_COST_PER_NIGHT_MULT: float = 1.25
 
-const DEFAULT_UNLOCKS := {
+const DEFAULT_UNLOCKS := { # starting unlock state copied on every new run
 	"Drinks" :{
 		"gin" : true,
 		"rum" : false,
@@ -50,15 +53,18 @@ const DEFAULT_UNLOCKS := {
 	}
 }
 
-var previous_money : float = 0
-var money : float = INITIAL_MONEY
-var overall_reputation : float = 0.0
-var reputation_species : Dictionary = {}
-var night_species_delta : Dictionary = {}
+var previous_money : float = 0 # saved at shift start so restarts restore prior coins
+var money : float = INITIAL_MONEY # current player coins
+var overall_reputation : float = 0.0 # global tip bonus multiplier
+var reputation_species : Dictionary = {} # total reputation per species display name
+var night_species_delta : Dictionary = {} # species rep gained or lost this night
+var reputation_characters : Dictionary = {}
+var night_character_delta : Dictionary = {}
 var night_overall_delta : float = 0.0
-var overall_marketing : float = 1.0
-var species_marketing : Dictionary = {}
-var species_banners : Dictionary = {}
+var overall_marketing : float = 1.0 # scales overall customer spawn speed
+var character_marketing : Dictionary = {} # per character spawn weight multiplier
+var species_banners : Dictionary = {} # banner upgrade levels keyed by species name
+var character_banners : Dictionary = {} # banner upgrade levels keyed by character name
 
 var night_drinks_earned: float = 0.0
 var night_tips_earned: float = 0.0
@@ -69,35 +75,48 @@ var night_timeouts: int = 0
 var night_perfect_drinks: int = 0
 var night_longest_combo: int = 0
 
-var unlocks : Dictionary = DEFAULT_UNLOCKS.duplicate(true)
+var unlocks : Dictionary = DEFAULT_UNLOCKS.duplicate(true) # unlocked drinks tools and upgrades
 
-var unlock_passive: Dictionary = {}
-
-
+var unlock_passive: Dictionary = {} # level counters for repeatable upgrades
 
 func _ready() -> void:
 	sync_species_registry()
+	sync_character_registry()
 	sync_upgrade_registry()
 
+# Clears all progression unlocks and reputation when starting a new game
 func reset_for_new_game() -> void:
 	previous_money = 0.0
 	money = INITIAL_MONEY
 	overall_reputation = 0.0
 	reputation_species.clear()
 	night_species_delta.clear()
+	reputation_characters.clear()
+	night_character_delta.clear()
 	overall_marketing = 1.0
-	species_marketing.clear()
+	character_marketing.clear()
 	species_banners.clear()
+	character_banners.clear()
 	unlocks = DEFAULT_UNLOCKS.duplicate(true)
 	unlock_passive.clear()
 	UpgradeRegistry.reset_all_upgrades(self)
 	sync_species_registry()
+	sync_character_registry()
 	sync_upgrade_registry()
 	reset_night_stats()
 
+# Ensures every reputation species from NPCRegistry has dictionary keys
 func sync_species_registry() -> void:
-	for sp in SpeciesRegistry.get_all_species():
-		_ensure_species_entry(sp.display_name, sp.default_marketing_weight)
+	for sp_info in NPCRegistry.get_reputation_species_list():
+		_ensure_species_entry(str(sp_info["display_name"]))
+
+# Ensures every registered character has marketing and reputation entries
+func sync_character_registry() -> void:
+	sync_species_registry()
+	for ch in NPCRegistry.get_all_characters():
+		if not ch.can_have_reputation and not ch.can_spawn_randomly and not ch.can_be_marketed:
+			continue
+		_ensure_character_entry(ch.display_name, ch.default_marketing_weight)
 
 func sync_upgrade_registry() -> void:
 	UpgradeRegistry.sync_with_player_stats(self)
@@ -108,22 +127,32 @@ func get_all_upgrades() -> Array[UpgradeDef]:
 func get_upgrade_level(upgrade_id: String) -> int:
 	return UpgradeRegistry.get_level(upgrade_id, self)
 
+# Purchases or increments an upgrade through UpgradeRegistry
 func unlock_upgrade(upgrade_id: String, levels: int = 1) -> bool:
 	return UpgradeRegistry.unlock_upgrade(upgrade_id, self, levels)
 
 func unlock_all_upgrades() -> void:
 	sync_species_registry()
+	sync_character_registry()
 	UpgradeRegistry.unlock_all_upgrades(self)
 
-func _ensure_species_entry(key: String, default_marketing: float = 0.0) -> void:
+func _ensure_species_entry(key: String) -> void:
 	if not reputation_species.has(key):
 		reputation_species[key] = 0.0
 	if not night_species_delta.has(key):
 		night_species_delta[key] = 0.0
-	if not species_marketing.has(key):
-		species_marketing[key] = default_marketing
 	if not species_banners.has(key):
 		species_banners[key] = 0
+
+func _ensure_character_entry(key: String, default_marketing: float = 1.0) -> void:
+	if not reputation_characters.has(key):
+		reputation_characters[key] = 0.0
+	if not night_character_delta.has(key):
+		night_character_delta[key] = 0.0
+	if not character_marketing.has(key):
+		character_marketing[key] = default_marketing
+	if not character_banners.has(key):
+		character_banners[key] = 0
 
 func has_unlock(category: String, key: String) -> bool:
 	if not unlocks.has(category):
@@ -200,6 +229,7 @@ func is_tool_unlocked(tool_id: String) -> bool:
 		return true
 	return has_unlock("Tools", clean_id) or has_unlock("Ingredients", clean_id)
 
+# Unlocks a tool and syncs matching ingredient entries like Blood for Knife
 func unlock_tool(tool_id: String) -> void:
 	var clean_id := tool_id.to_lower().strip_edges()
 	if clean_id == "":
@@ -223,12 +253,12 @@ func unlock_tool(tool_id: String) -> void:
 				var was_unlocked := bool(ing_dict[k])
 				ing_dict[k] = true
 				if not was_unlocked:
-					SpeciesRegistry.on_ingredient_unlocked(str(k), self)
+					NPCRegistry.on_ingredient_unlocked(str(k), self)
 		if clean_id == "knife" and ing_dict.has("Blood"):
 			var had_blood := bool(ing_dict["Blood"])
 			ing_dict["Blood"] = true
 			if not had_blood:
-				SpeciesRegistry.on_ingredient_unlocked("Blood", self)
+				NPCRegistry.on_ingredient_unlocked("Blood", self)
 
 func reset_tool_unlocks() -> void:
 	if unlocks.has("Tools"):
@@ -240,10 +270,11 @@ func reset_tool_unlocks() -> void:
 				if str(k).to_lower() == tool_key.to_lower():
 					unlocks["Ingredients"][k] = false
 
-func set_species_marketing(species: String, value: float) -> void:
-	var key := _find_species_key(species)
-	species_marketing[key] = value
+func set_character_marketing(character_name: String, value: float) -> void:
+	var key := _find_character_key(character_name)
+	character_marketing[key] = value
 
+# Updates money notifies gameplay_ui and emits money_changed for HUD popups
 func _change_money(new_value: float) -> void:
 	var old_money: float = money
 	var delta: float = new_value - old_money
@@ -254,19 +285,35 @@ func _change_money(new_value: float) -> void:
 	if not is_zero_approx(delta):
 		money_changed.emit(money, delta)
 
-func _find_species_key(species: String) -> String:
-	var sp := SpeciesRegistry.get_species(species)
-	if sp:
-		_ensure_species_entry(sp.display_name, sp.default_marketing_weight)
-		return sp.display_name
+func _find_species_key(species_or_character: String) -> String:
+	sync_species_registry()
+	var info := NPCRegistry.get_species_info(species_or_character)
+	if not info.is_empty():
+		var sp_name := str(info["display_name"])
+		_ensure_species_entry(sp_name)
+		return sp_name
+	var clean_lower := species_or_character.to_lower().strip_edges()
 	for key: String in reputation_species.keys():
-		if key.to_lower() == species.to_lower():
+		if key.to_lower() == clean_lower:
 			return key
-	var fallback_sp := SpeciesRegistry.get_species_or_default("")
-	if fallback_sp:
-		_ensure_species_entry(fallback_sp.display_name, fallback_sp.default_marketing_weight)
-		return fallback_sp.display_name
-	return "Human"
+	var fallback_info := NPCRegistry.get_species_info_or_default("HUMAN")
+	var fallback_name := str(fallback_info.get("display_name", "Human"))
+	_ensure_species_entry(fallback_name)
+	return fallback_name
+
+func _find_character_key(character_name: String) -> String:
+	var ch := NPCRegistry.get_character(character_name)
+	if ch:
+		_ensure_character_entry(ch.display_name, ch.default_marketing_weight)
+		return ch.display_name
+	for key: String in reputation_characters.keys():
+		if key.to_lower() == character_name.to_lower():
+			return key
+	var fallback_ch := NPCRegistry.get_character_or_default("scott")
+	if fallback_ch:
+		_ensure_character_entry(fallback_ch.display_name, fallback_ch.default_marketing_weight)
+		return fallback_ch.display_name
+	return "Scott"
 
 func add_overall_reputation(amount: float) -> void:
 	var old_rep: float = overall_reputation
@@ -289,40 +336,54 @@ func change_overall_reputation(delta: float) -> void:
 	if not is_zero_approx(display_delta):
 		overall_reputation_changed.emit(overall_reputation, display_delta)
 
-func get_species_reputation(species: String) -> float:
-	var key: String = _find_species_key(species)
-	return reputation_species[key]
+func get_species_reputation(species_or_character: String) -> float:
+	var key: String = _find_species_key(species_or_character)
+	return float(reputation_species.get(key, 0.0))
 
-func change_species_reputation(species: String, delta: float) -> void:
-	var key: String = _find_species_key(species)
-	var current_rep: float = reputation_species[key]
+# Adjusts reputation for a species and records the night delta for summary screen
+func change_species_reputation(species_or_character: String, delta: float) -> void:
+	var key: String = _find_species_key(species_or_character)
+	var current_rep: float = float(reputation_species.get(key, 0.0))
 	var updated_rep: float = maxf(0.0, current_rep + delta)
 	var applied_delta: float = updated_rep - current_rep
 	reputation_species[key] = updated_rep
-	night_species_delta[key] += applied_delta
-	print("[species_reputation]: ", reputation_species[key])
-	print("[night_species_delta]: ", night_species_delta[key])
+	night_species_delta[key] = float(night_species_delta.get(key, 0.0)) + applied_delta
+	print("[species_reputation]: ", key, " = ", reputation_species[key])
+	print("[night_species_delta]: ", key, " = ", night_species_delta[key])
 	var display_delta: float = applied_delta if not is_zero_approx(applied_delta) else delta
 	if not is_zero_approx(display_delta):
 		species_reputation_changed.emit(key, updated_rep, display_delta)
+		character_reputation_changed.emit(key, updated_rep, display_delta)
+
+func get_character_reputation(character_name: String) -> float:
+	return get_species_reputation(character_name)
+
+func change_character_reputation(character_name: String, delta: float) -> void:
+	change_species_reputation(character_name, delta)
 
 # Returns species with largest reputation gain during current night
 func get_highest_gaining_species() -> String:
 	sync_species_registry()
-	var default_sp := SpeciesRegistry.get_species_or_default("")
-	var highest_species: String = default_sp.display_name if default_sp else "Human"
+	var species_list := NPCRegistry.get_reputation_species_list()
+	var highest_sp: String = str(species_list[0]["display_name"]) if not species_list.is_empty() else "Human"
 	var highest_gain: float = -INF
-	for species_key: String in night_species_delta.keys():
-		var gain: float = night_species_delta[species_key]
+	for sp_key: String in night_species_delta.keys():
+		var gain: float = float(night_species_delta[sp_key])
 		if gain > highest_gain:
 			highest_gain = gain
-			highest_species = species_key
-	return highest_species
+			highest_sp = sp_key
+	return highest_sp
+
+# Returns species with largest reputation gain during current night
+func get_highest_gaining_character() -> String:
+	return get_highest_gaining_species()
 
 func reset_night_reputation_gains() -> void:
 	night_overall_delta = 0.0
-	for species_key: String in night_species_delta.keys():
-		night_species_delta[species_key] = 0.0
+	for sp_key: String in night_species_delta.keys():
+		night_species_delta[sp_key] = 0.0
+	for char_key: String in night_character_delta.keys():
+		night_character_delta[char_key] = 0.0
 
 func reset_night_stats() -> void:
 	reset_night_reputation_gains()
@@ -377,15 +438,18 @@ func get_spawn_rate() -> float:
 	var rate: float = 1.0 * overall_marketing
 	return rate
 
-func get_species_spawn_weight(species: String) -> float:
-	var sp := SpeciesRegistry.get_species(species)
-	var key: String = sp.display_name if sp else _find_species_key(species)
-	if sp:
-		_ensure_species_entry(sp.display_name, sp.default_marketing_weight)
-	var base_weight: float = sp.base_spawn_weight if sp else 5.0
+# Computes a character final spawn weight using base weight marketing and banners
+func get_character_spawn_weight(character_name: String) -> float:
+	var ch := NPCRegistry.get_character(character_name)
+	var key: String = ch.display_name if ch else _find_character_key(character_name)
+	if ch:
+		_ensure_character_entry(ch.display_name, ch.default_marketing_weight)
+	var base_weight: float = ch.get_base_spawn_weight() if ch else 5.0
 
-	var marketing_multiplier: float = float(species_marketing.get(key, 1.0))
-	var banner_val: Variant = species_banners.get(key, 0)
+	var marketing_multiplier: float = float(character_marketing.get(key, 1.0))
+	var species_name: String = ch.get_species_display_name() if ch else _find_species_key(character_name)
+	var species_key: String = _find_species_key(species_name)
+	var banner_val: Variant = species_banners.get(species_key, 0)
 	var banner_level: int = 0
 	if banner_val is bool:
 		banner_level = 1 if (banner_val as bool) else 0
@@ -393,13 +457,13 @@ func get_species_spawn_weight(species: String) -> float:
 		banner_level = int(banner_val)
 
 	var banner_step: float = 1.0
-	var banner_upgrade_id := key + " Banner"
+	var banner_upgrade_id := species_key + " Banner"
 	if UpgradeRegistry.get_upgrade(banner_upgrade_id) != null:
 		banner_step = UpgradeRegistry.get_effect_step(banner_upgrade_id, 1.0)
 
 	var banner_multiplier: float = 1.0 + float(banner_level) * banner_step
 	var final_weight: float = base_weight * marketing_multiplier * banner_multiplier
-	print("[species_weight]: ", key, " = ", final_weight)
+	print("[character_weight]: ", key, " = ", final_weight)
 	return final_weight
 
 func _check_upgrades(id: String, type: String):

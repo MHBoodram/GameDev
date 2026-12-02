@@ -129,27 +129,27 @@ func _write(words: String) -> void:
 		recipt_2d._label_change(words)
 		recipt_2d._set_seat_number(seat_num)
 
-func _set_drink_order(order: DrinkOrder, drink_name: String = "", species_def: SpeciesBase = null, modifier: ModifierBase = null) -> void:
+func _set_drink_order(order: DrinkOrder, drink_name: String = "", character_def: SpeciesBase = null, modifier: ModifierBase = null) -> void:
 	if recipt_2d:
 		if recipt_2d.has_method("_set_drink_order"):
-			recipt_2d._set_drink_order(order, drink_name, species_def, modifier, get_viewport_aspect_compensation())
+			recipt_2d._set_drink_order(order, drink_name, character_def, modifier, get_viewport_aspect_compensation())
 		if recipt_2d.has_method("_set_seat_number"):
 			recipt_2d._set_seat_number(seat_num)
 
-func _set_customer_info(seat: int, race: String = "", icon_texture: Texture2D = null) -> void:
+func _set_customer_info(seat: int, customer_id: String = "", icon_texture: Texture2D = null) -> void:
 	seat_num = seat
 	if recipt_2d:
 		recipt_2d._set_seat_number(seat_num)
 		if icon_texture != null:
 			recipt_2d._set_customer_icon(icon_texture)
-		elif race != "":
-			recipt_2d._set_customer_race(race)
+		elif customer_id != "":
+			recipt_2d._set_customer_race(customer_id)
 
-func apply_customer_visuals(sp: SpeciesBase, mod: ModifierBase) -> void:
+func apply_customer_visuals(ch: SpeciesBase, mod: ModifierBase) -> void:
 	if recipt_2d and recipt_2d.has_method("_set_customer_icon_modulate"):
 		recipt_2d._set_customer_icon_modulate(Color.WHITE)
-	if sp and recipt_2d:
-		sp.modify_receipt_appearance(self, recipt_2d)
+	if ch and recipt_2d:
+		ch.modify_receipt_appearance(self, recipt_2d)
 	if mod and recipt_2d:
 		mod.modify_receipt_appearance(self, recipt_2d)
 

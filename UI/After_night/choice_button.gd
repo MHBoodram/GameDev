@@ -112,7 +112,7 @@ func _on_input_event(camera: Node, event: InputEvent, event_position: Vector3, n
 			else:
 				PlayerStats.unlocks[type][id] = true
 				if type == "Ingredients":
-					SpeciesRegistry.on_ingredient_unlocked(id, PlayerStats)
+					NPCRegistry.on_ingredient_unlocked(id, PlayerStats)
 
 
 			var player_camera_pos = GameState.player.camera_rig.global_position
