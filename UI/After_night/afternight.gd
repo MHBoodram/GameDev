@@ -11,6 +11,8 @@ enum ShopPhase {
 	FINISHING
 }
 
+const BarSettingScript := preload("res://Map/bar_setting.gd")
+
 const BASE_SHOP_SLOTS := 4
 const SLOTS_PER_UPGRADE := 2
 const MAX_SHOP_SLOTS := 8
@@ -18,6 +20,7 @@ const REROLL_UPGRADE_ID := "Reroll"
 const REROLL_MARKER_ID := 3
 const SUMMARY_FF_SCOPE := "afternight_summary"
 const SHOP_FF_SCOPE := "afternight_shop"
+const LEGACY_SHOP_LIGHT_NAMES := ["spot", "spot_002", "spot_003", "shelf_spot", "shelf_spot2"]
 
 @export var summary_fast_forward_duration: float = FastForward.DEFAULT_DURATION
 @export var shop_fast_forward_duration: float = FastForward.DEFAULT_DURATION
@@ -28,7 +31,7 @@ const SHOP_FF_SCOPE := "afternight_shop"
 @onready var world_environment: WorldEnvironment = $WorldEnvironment
 @onready var sun: DirectionalLight3D = $WorldEnvironment/Sun
 @onready var night_timer: Timer = $Night_Time
-@onready var counter: Node3D = $Coutner
+@onready var counter: Node3D = get_node_or_null("Coutner")
 @onready var shopkeeper = $ShopKeeper
 var shop_phase : ShopPhase = ShopPhase.NONE # tracks current shop step to prevent double transitions
 var ingredient_picked : bool = false
@@ -41,6 +44,11 @@ var _used_shop_slots : int = 0
 var _is_expanding_slots : bool = false
 var upgrades
 
+var _banner_state: Array = []
+var _room_lights: Array[Dictionary] = []
+var _shop_lights: Array[Dictionary] = []
+var _lights_open: bool = false
+
 
 func _ready() -> void:
 	GameState.register_subsystems(self, player, night_timer, world_environment, sun, counter)
@@ -48,9 +56,11 @@ func _ready() -> void:
 	shop_phase = ShopPhase.NONE
 	if is_instance_valid(shopkeeper):
 		shopkeeper.can_talk = false
+		_place_shopkeeper_at_seat()
+	_setup_bar_model()
 	$Viewport.modulate.a = 0
 	await get_tree().create_timer(0.5).timeout
-	$new_bar._open_light()
+	_bar_open_light()
 	var tween = get_tree().create_tween()
 	tween.tween_property($Viewport,"modulate:a",1,0)
 	if GameState.night == 1:
@@ -58,9 +68,189 @@ func _ready() -> void:
 	else:
 		shopkeeper.speaking_title = "Comingback"
 
+func _place_shopkeeper_at_seat() -> void:
+	if not is_instance_valid(shopkeeper):
+		return
+	var seat_marker := get_node_or_null("Seat1") as Marker3D
+	if is_instance_valid(seat_marker):
+		if shopkeeper.has_method("set_spawn_position"):
+			shopkeeper.set_spawn_position(seat_marker.global_position, true)
+		else:
+			shopkeeper.global_position = seat_marker.global_position
+
+func _process(_delta: float) -> void:
+	var bar_root := _get_bar_root()
+	if is_instance_valid(bar_root) and not bar_root.has_method("_open_light") and not _banner_state.is_empty():
+		BarSettingScript.sync_banner_nodes(_banner_state, _lights_open, bar_root, 0.35)
+
 func _exit_tree() -> void:
 	FastForward.end_scope(SUMMARY_FF_SCOPE)
 	FastForward.end_scope(SHOP_FF_SCOPE)
+
+func _get_bar_root() -> Node3D:
+	var node := get_node_or_null("afternight") as Node3D
+	if is_instance_valid(node):
+		return node
+	return get_node_or_null("new_bar") as Node3D
+
+func _is_numbered_shop_light(node: Node, stop_root: Node) -> bool:
+	var rx := RegEx.new()
+	rx.compile("^light\\s*\\d+(?:\\.\\d+)?$")
+	var cur: Node = node
+	while is_instance_valid(cur):
+		var norm := cur.name.to_lower().replace("_", " ").strip_edges()
+		if rx.search(norm) != null:
+			return true
+		if cur == stop_root:
+			break
+		cur = cur.get_parent()
+	return false
+
+func _setup_bar_model() -> void:
+	var bar_root := _get_bar_root()
+	if not is_instance_valid(bar_root):
+		return
+	if bar_root.has_method("_open_light"):
+		return
+
+	WorkingAreaService.setup_drag_collisions(bar_root)
+	(func():
+		if is_instance_valid(bar_root):
+			WorkingAreaService.setup_working_area_walls(bar_root)
+	).call_deferred()
+
+	_banner_state = BarSettingScript.collect_banner_nodes(bar_root)
+	BarSettingScript.set_banner_lights_energy(_banner_state, 0.0)
+	BarSettingScript.sync_banner_nodes(_banner_state, false, bar_root, 0.0)
+
+	var banner_light_ids: Dictionary = {}
+	for slot in _banner_state:
+		for le in slot.get("light_entries", []):
+			var b_light := le.get("light") as Light3D
+			if is_instance_valid(b_light):
+				banner_light_ids[b_light.get_instance_id()] = true
+
+	_room_lights.clear()
+	_shop_lights.clear()
+	for child in bar_root.find_children("*", "Light3D", true, false):
+		if not (child is Light3D):
+			continue
+		var l3d := child as Light3D
+		if banner_light_ids.has(l3d.get_instance_id()):
+			continue
+		var lower_name := l3d.name.to_lower().strip_edges()
+		if lower_name == "spot_001" and not l3d.visible:
+			continue
+		var orig_e := l3d.light_energy
+		if _is_numbered_shop_light(l3d, bar_root) or LEGACY_SHOP_LIGHT_NAMES.has(lower_name):
+			_shop_lights.append({
+				"light": l3d,
+				"orig_energy": orig_e if orig_e > 0.01 else 2.0,
+			})
+		else:
+			_room_lights.append({
+				"light": l3d,
+				"orig_energy": orig_e if orig_e > 0.01 else 0.087,
+			})
+		l3d.light_energy = 0.0
+
+func _bar_open_light() -> void:
+	var bar_root := _get_bar_root()
+	if not is_instance_valid(bar_root):
+		return
+	if bar_root.has_method("_open_light"):
+		await bar_root._open_light()
+		return
+
+	BarSettingScript.sync_banner_nodes(_banner_state, false, bar_root, 0.0)
+	_lights_open = true
+	var tween := get_tree().create_tween().set_parallel(true)
+	var has_tweener := false
+	for entry in _room_lights:
+		var l3d := entry["light"] as Light3D
+		if is_instance_valid(l3d):
+			tween.tween_property(l3d, "light_energy", float(entry["orig_energy"]), 0.5)
+			has_tweener = true
+	if BarSettingScript.append_banner_light_tweens(_banner_state, tween, true):
+		has_tweener = true
+	if has_tweener:
+		if FastForward.has_scope(SHOP_FF_SCOPE):
+			FastForward.track_tween(tween, 0.5, SHOP_FF_SCOPE)
+		await tween.finished
+	else:
+		tween.kill()
+
+func _bar_close_light() -> void:
+	var bar_root := _get_bar_root()
+	if not is_instance_valid(bar_root):
+		return
+	if bar_root.has_method("_close_light"):
+		await bar_root._close_light()
+		return
+
+	_lights_open = false
+	BarSettingScript.sync_banner_nodes(_banner_state, false, bar_root, 0.0)
+	var tween := get_tree().create_tween().set_parallel(true)
+	var has_tweener := false
+	for entry in _room_lights:
+		var l3d := entry["light"] as Light3D
+		if is_instance_valid(l3d):
+			tween.tween_property(l3d, "light_energy", 0.0, 0.5)
+			has_tweener = true
+	for entry in _shop_lights:
+		var l3d := entry["light"] as Light3D
+		if is_instance_valid(l3d):
+			tween.tween_property(l3d, "light_energy", 0.0, 0.5)
+			has_tweener = true
+	if BarSettingScript.append_banner_light_tweens(_banner_state, tween, false):
+		has_tweener = true
+	if has_tweener:
+		if FastForward.has_scope(SHOP_FF_SCOPE):
+			FastForward.track_tween(tween, 0.5, SHOP_FF_SCOPE)
+		await tween.finished
+	else:
+		tween.kill()
+
+func _bar_setup_shop_scene() -> void:
+	var bar_root := _get_bar_root()
+	if not is_instance_valid(bar_root):
+		return
+	if bar_root.has_method("_setup_shop_scene"):
+		await bar_root._setup_shop_scene()
+		return
+
+	var shop_anim := bar_root.get_node_or_null("Shop") as AnimationPlayer
+	if is_instance_valid(shop_anim) and shop_anim.has_animation("default"):
+		shop_anim.play("default")
+		if FastForward.has_scope(SHOP_FF_SCOPE):
+			FastForward.track_animation(shop_anim, SHOP_FF_SCOPE)
+		await shop_anim.animation_finished
+
+	var tween := get_tree().create_tween().set_parallel(true)
+	var has_tweener := false
+	for entry in _shop_lights:
+		var l3d := entry["light"] as Light3D
+		if is_instance_valid(l3d):
+			l3d.show()
+			tween.tween_property(l3d, "light_energy", float(entry["orig_energy"]), 0.5)
+			has_tweener = true
+	if has_tweener:
+		if FastForward.has_scope(SHOP_FF_SCOPE):
+			FastForward.track_tween(tween, 0.5, SHOP_FF_SCOPE)
+	else:
+		tween.kill()
+
+func _get_marker(id: int) -> Marker3D:
+	var marker_name := "Marker" + str(id)
+	var markers_root := get_node_or_null("UpgradeMarkers")
+	if is_instance_valid(markers_root):
+		var direct := markers_root.get_node_or_null(marker_name) as Marker3D
+		if is_instance_valid(direct):
+			return direct
+	var bar_root := _get_bar_root()
+	if is_instance_valid(bar_root) and bar_root.has_method("_get_marker"):
+		return bar_root._get_marker(id)
+	return find_child(marker_name, true, false) as Marker3D
 
 # Plays the receipt summary tween and deducts quota from PlayerStats money
 func _check_money() -> void:
@@ -69,21 +259,18 @@ func _check_money() -> void:
 		"allow_when_dialogue_open": true,
 		"priority": 50,
 	})
-	#$Player/Secondary.current = true
 	$AnimationPlayer.play("check_money")
 	FastForward.track_animation($AnimationPlayer, SUMMARY_FF_SCOPE)
 	await $Viewport/SubViewport/AfterNightMenu._display_recipt()
 	FastForward.end_scope(SUMMARY_FF_SCOPE)
-	#$Player/Secondary.current = true
-	#$Player/Camera3D.current = false
 
 func _open_light():
-	await $new_bar._open_light()
+	await _bar_open_light()
 
 func _close_light_bar():
 	var tween = get_tree().create_tween()
 	tween.tween_property($Viewport,"modulate:a",0,0)
-	await $new_bar._close_light()
+	await _bar_close_light()
 
 # Swaps out the loan shark visitor and reveals the ShopKeeper shelf setup
 func _setup_shop_scene() -> void:
@@ -94,7 +281,6 @@ func _setup_shop_scene() -> void:
 		"allow_when_dialogue_open": false,
 		"priority": 40,
 	})
-	$CanvasLayer.show()
 	$AnimationPlayer.play_backwards("check_money")
 	FastForward.track_animation($AnimationPlayer, SHOP_FF_SCOPE)
 	await _close_light_bar()
@@ -104,11 +290,12 @@ func _setup_shop_scene() -> void:
 	if not is_inside_tree():
 		FastForward.end_scope(SHOP_FF_SCOPE)
 		return
+	_place_shopkeeper_at_seat()
 	$ShopKeeper.show()
 	var tween2 = get_tree().create_tween()
 	
 	tween2.tween_property($SpotLight3D,"light_energy",3,1)
-	await $new_bar._setup_shop_scene()
+	await _bar_setup_shop_scene()
 	$Player.in_shop = true
 	await _open_light()
 	FastForward.end_scope(SHOP_FF_SCOPE)
@@ -325,6 +512,7 @@ func _produce_unlocks_pick_3(pick: String = "Ingredients") -> void:
 		var new_choice = choices.instantiate()
 		new_choice.setup(self,random_object,pick)
 		new_choice._disable()
+		new_choice.rotation.y = PI
 		add_child(new_choice)
 		_pending_choices.append(new_choice)
 		new_choice.global_position = $ShopKeeper.global_position
@@ -414,7 +602,7 @@ func _produce_upgrades() -> void:
 		if not is_inside_tree():
 			return
 		var entry: Dictionary = spawn_entries[x]
-		var obtain_node = $new_bar._get_marker(int(entry["marker_id"]))
+		var obtain_node := _get_marker(int(entry["marker_id"]))
 		if obtain_node == null:
 			continue
 		_used_shop_slots += 1
@@ -422,6 +610,7 @@ func _produce_upgrades() -> void:
 
 		new_choice.setup(self, str(entry["id"]), str(entry["type"]), int(entry["cost"]))
 		new_choice._disable()
+		new_choice.rotation.y = PI
 		add_child(new_choice)
 		_pending_choices.append(new_choice)
 		new_choice.global_position = $ShopKeeper.global_position

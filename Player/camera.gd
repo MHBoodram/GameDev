@@ -5,6 +5,7 @@ extends Camera3D
 
 signal marker_returned
 
+@export var use_bar_stool_rig: bool = true
 @export var max_offset := Vector2(0.15, 0.15)
 @export var max_roll := 0.05
 @export var decay := 1.5
@@ -45,10 +46,14 @@ const MAX_TILT_PITCH: float = 2.0
 func _ready() -> void:
 	noise.seed = randi()
 	noise.frequency = 1.0
-	position.y += CAMERA_Y_OFFSET + FRONT_CAMERA_Y_OFFSET
-	position.z += FRONT_CAMERA_Z_OFFSET
-	default_camera_local_pos = position
-	call_deferred("_setup_stool_markers")
+	if use_bar_stool_rig:
+		position.y += CAMERA_Y_OFFSET + FRONT_CAMERA_Y_OFFSET
+		position.z += FRONT_CAMERA_Z_OFFSET
+		default_camera_local_pos = position
+		call_deferred("_setup_stool_markers")
+	else:
+		default_camera_local_pos = position
+		base_camera_rotation = rotation_degrees
 
 # aligns stool movement offsets to match the 3D scene seat markers
 func _setup_stool_markers() -> void:
@@ -112,7 +117,7 @@ func _update_mouse_tilt(delta: float) -> void:
 
 # slides the player between the 3 stools
 func moving_around(right: bool) -> void:
-	if down or is_transitioning or is_moving or not player_node:
+	if not use_bar_stool_rig or down or is_transitioning or is_moving or not player_node:
 		return
 	if right:
 		if current_position > 1:
@@ -136,7 +141,7 @@ func _on_stool_move_finished() -> void:
 
 # toggles between facing front or back counter
 func bendover() -> void:
-	if is_transitioning or is_moving or _is_at_marker:
+	if not use_bar_stool_rig or is_transitioning or is_moving or _is_at_marker:
 		return
 	is_transitioning = true
 	if down:
