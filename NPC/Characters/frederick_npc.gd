@@ -15,10 +15,10 @@ func _init() -> void:
 	disallowed_modifiers = ["GHOST"]
 
 	npc_resource_path = "res://NPC/Resources/frederick.tres"
-	sprite_sheet_path = "res://Assets/NPC/Tiny/tiny.webp"
-	hframes = 10
+	sprite_sheet_path = "res://Assets/NPC/Tiny/Jimmy-Sheet.png"
+	hframes = 6
 	npc_scale = Vector3(0.05, 0.05, 0.05)
-	seat_offset = Vector3(0.0, -0.45, 0.35)
+	seat_offset = Vector3(0.0, -5, 0.35)
 	patience_y_offset = 8.5
 	logo_frame = 1
 	dialogue_path = "res://NPC/Dialogue/Frederick.dialogue"

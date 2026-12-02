@@ -13,7 +13,8 @@ func _init() -> void:
 
 	can_be_ghost = false
 	disallowed_modifiers = ["GHOST"]
-
+	
+	
 	npc_resource_path = "res://NPC/Resources/cesti.tres"
 	sprite_sheet_path = "res://Assets/NPC/Vampire/Cesti-Sheet.png"
 	hframes = 8
