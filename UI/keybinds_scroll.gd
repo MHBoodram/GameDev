@@ -56,13 +56,7 @@ func ensure_rows_built() -> void:
 	keybinds_list.add_theme_constant_override("separation", row_separation)
 
 	var normal_sb := InkTheme.make_box_style("paper", true, Vector4(8.0, 3.0, 8.0, 3.0))
-	var hover_sb := InkTheme.make_box_style("gold_hover", true, Vector4(8.0, 3.0, 8.0, 3.0))
-	var pressed_sb := InkTheme.make_box_style("pressed", true, Vector4(8.0, 4.0, 8.0, 2.0))
 	var icon_normal_sb := InkTheme.make_box_style("paper", true, Vector4(4.0, 3.0, 4.0, 3.0))
-	var icon_hover_sb := InkTheme.make_box_style("gold_hover", true, Vector4(4.0, 3.0, 4.0, 3.0))
-	var icon_pressed_sb := InkTheme.make_box_style("pressed", true, Vector4(4.0, 4.0, 4.0, 2.0))
-	var del_hover_sb := InkTheme.make_box_style("primary_hover", true, Vector4(4.0, 3.0, 4.0, 3.0))
-	var del_pressed_sb := InkTheme.make_box_style("primary_pressed", true, Vector4(4.0, 4.0, 4.0, 2.0))
 	var focus_sb := StyleBoxEmpty.new()
 
 	var reset_icon := SettingState.get_reset_arrow_icon()
@@ -108,6 +102,8 @@ func ensure_rows_built() -> void:
 		bind_btn.custom_minimum_size = button_min_size
 		bind_btn.focus_mode = Control.FOCUS_NONE
 		bind_btn.text = SettingState._key_to_string(action_name)
+		var hover_sb := InkTheme.make_box_style("gold_hover", true, Vector4(8.0, 3.0, 8.0, 3.0), bind_btn, "hover")
+		var pressed_sb := InkTheme.make_box_style("pressed", true, Vector4(8.0, 4.0, 8.0, 2.0), bind_btn, "pressed")
 		_apply_button_theme(bind_btn, eff_font, button_font_size, normal_sb, hover_sb, pressed_sb, focus_sb)
 		row.add_child(bind_btn)
 
@@ -119,6 +115,8 @@ func ensure_rows_built() -> void:
 		reset_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		reset_btn.expand_icon = true
 		reset_btn.add_theme_constant_override("icon_max_width", 18)
+		var icon_hover_sb := InkTheme.make_box_style("gold_hover", true, Vector4(4.0, 3.0, 4.0, 3.0), reset_btn, "hover")
+		var icon_pressed_sb := InkTheme.make_box_style("pressed", true, Vector4(4.0, 4.0, 4.0, 2.0), reset_btn, "pressed")
 		_apply_button_theme(reset_btn, eff_font, button_font_size, icon_normal_sb, icon_hover_sb, icon_pressed_sb, focus_sb)
 		var reset_body := "Reset to default (%s)." % default_key if default_key != "" else "Reset to default."
 		TooltipManager.set_tooltip(reset_btn, reset_body, "Reset Keybind")
@@ -132,6 +130,8 @@ func ensure_rows_built() -> void:
 		delete_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		delete_btn.expand_icon = true
 		delete_btn.add_theme_constant_override("icon_max_width", 18)
+		var del_hover_sb := InkTheme.make_box_style("primary_hover", true, Vector4(4.0, 3.0, 4.0, 3.0), delete_btn, "hover")
+		var del_pressed_sb := InkTheme.make_box_style("primary_pressed", true, Vector4(4.0, 4.0, 4.0, 2.0), delete_btn, "pressed")
 		_apply_button_theme(delete_btn, eff_font, button_font_size, icon_normal_sb, del_hover_sb, del_pressed_sb, focus_sb)
 		TooltipManager.set_tooltip(delete_btn, "Remove this keybind.", "Clear Keybind")
 		row.add_child(delete_btn)

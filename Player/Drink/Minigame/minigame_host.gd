@@ -13,7 +13,6 @@ const ICE_GAME_SCENE := preload("res://Player/Drink/Minigame/Ice/IceMinigame.tsc
 
 var is_minigame_active: bool = false
 var current_minigame_instance: Node = null
-var _saved_jukebox_visible: bool = true
 
 func start_blood_minigame(host_parent: Node, player_node: Node3D) -> void:
 	if is_minigame_active:
@@ -116,10 +115,3 @@ func _lock_player_and_ui(player_node: Node3D, lock: bool) -> void:
 			GameState.gameplay_ui._in_down_minigame()
 		elif not lock and GameState.gameplay_ui.has_method("_out_down_minigame"):
 			GameState.gameplay_ui._out_down_minigame()
-		var jukebox_ui := GameState.gameplay_ui.get_node_or_null("JukeboxUI") as Control
-		if is_instance_valid(jukebox_ui):
-			if lock:
-				_saved_jukebox_visible = jukebox_ui.visible
-				jukebox_ui.visible = false
-			else:
-				jukebox_ui.visible = _saved_jukebox_visible

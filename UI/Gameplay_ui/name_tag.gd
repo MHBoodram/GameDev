@@ -117,11 +117,12 @@ func _process(_delta: float) -> void:
 			look_at(cam.global_position, Vector3.UP, true)
 
 func _build_styles() -> void:
+	InkTheme.clear_animated_owner(tag_button)
 	if bg_color == Color.WHITE and border_color == Color.BLACK:
 		var pad := Vector4(10.0, 6.0, 10.0, 6.0)
 		_normal_style = InkTheme.make_box_style("paper", true, pad)
-		_hover_style = InkTheme.make_box_style("gold_hover", true, pad)
-		_pressed_style = InkTheme.make_box_style("pressed", true, pad)
+		_hover_style = InkTheme.make_box_style("gold_hover", true, pad, tag_button, "normal_slot")
+		_pressed_style = InkTheme.make_box_style("pressed", true, pad, tag_button, "normal_slot")
 		_disabled_style = InkTheme.make_box_style("disabled", true, pad)
 	else:
 		_normal_style = _make_style(bg_color)

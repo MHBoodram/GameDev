@@ -504,66 +504,84 @@ shadow_mesh = SubResource("ArrayMesh_wgeq8")
 [node name="new_bar" unique_id=47131528 instance=ExtResource("1_rlfhi")]
 script = ExtResource("2_rlfhi")
 
-[node name="Inner Frame 1_001" parent="." index="16" unique_id=1320176406]
+[node name="Floor_001" parent="." index="8" unique_id=68793641]
+transform = Transform3D(1.1906344, 0, 0, 0, 1, 0, 0, 0, 1, -0.875, 0, 0)
+
+[node name="Inner Frame 1_001" parent="." index="17" unique_id=2026286832]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.1456814, 1.9784865, -23.531063)
 
-[node name="Pillar_020" parent="." index="39" unique_id=1714491413]
+[node name="Jukebox" parent="." index="19" unique_id=1328141408]
+transform = Transform3D(0, 3.3973968e-09, -0.05051334, -3.3974035e-09, -0.04499988, -3.813651e-09, -0.04499997, 3.3973968e-09, 2.879227e-16, -1.1354346, 2.125925, -4.233788)
+
+[node name="Jukebox bottom button" parent="." index="20" unique_id=1508345820]
+transform = Transform3D(0, 3.3973968e-09, -0.05051334, -3.3974035e-09, -0.04499988, -3.813651e-09, -0.04499997, 3.3973968e-09, 2.879227e-16, -1.1354346, 2.125925, -4.453685)
+
+[node name="Jukebox top button" parent="." index="21" unique_id=818261798]
+transform = Transform3D(0, 3.3973968e-09, -0.05051334, -3.3974035e-09, -0.04499988, -3.813651e-09, -0.04499997, 3.3973968e-09, 2.879227e-16, -1.1354346, 2.125925, -4.453685)
+
+[node name="Pillar_020" parent="." index="43" unique_id=416554057]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2564135, 2, -3.4499998)
 
-[node name="Point_001" parent="." index="65" unique_id=1474254591]
+[node name="Point_001" parent="." index="67" unique_id=99995471]
 light_energy = 0.0
 
-[node name="Point_003" parent="." index="66" unique_id=85643638]
+[node name="Point_003" parent="." index="68" unique_id=1578420994]
 light_energy = 0.0
 
-[node name="Point_004" parent="." index="67" unique_id=1891398397]
+[node name="Point_004" parent="." index="69" unique_id=787085575]
 light_energy = 0.0
 
-[node name="Point_005" parent="." index="68" unique_id=2079902897]
+[node name="Point_005" parent="." index="70" unique_id=1595205163]
 light_energy = 0.0
 
-[node name="Sofa" parent="." index="86" unique_id=400380881]
+[node name="Sofa" parent="." index="92" unique_id=1252446621]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.4131675, 0.823902, -5.6000957)
 
-[node name="Sofa_001" parent="." index="87" unique_id=1523158822]
+[node name="Sofa_001" parent="." index="93" unique_id=1333099147]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.1368285, 0.823902, -5.817791)
 
-[node name="Spot" parent="." index="88" unique_id=1613102924]
+[node name="Sofa_002" parent="." index="94" unique_id=1740944340]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.3268294, 0.823902, -5.6742373)
+
+[node name="Sofa_003" parent="." index="95" unique_id=1855533485]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.56039, 0.823902, -5.6742373)
+
+[node name="Spot" parent="." index="96" unique_id=704474439]
 transform = Transform3D(1, 0, 0, 0, 0.52348036, 0.8520377, 0, -0.8520377, 0.52348036, -1.74248, 3.6886117, 0.33077997)
 light_energy = 0.0
 
-[node name="Spot_001" parent="." index="89" unique_id=306257945]
+[node name="Spot_001" parent="." index="97" unique_id=1681696783]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, -5.8461695, 3.668208, -0.3)
 visible = false
 
-[node name="Spot_002" parent="." index="90" unique_id=501985880]
+[node name="Spot_002" parent="." index="98" unique_id=1641381226]
 transform = Transform3D(1, 0, 0, 0, 0.52348036, 0.8520377, 0, -0.8520377, 0.52348036, 1.569, 3.668, 0.331)
 light_energy = 0.0
 
-[node name="Spot_003" parent="." index="91" unique_id=1942202683]
+[node name="Spot_003" parent="." index="99" unique_id=1750738422]
 transform = Transform3D(1, 0, 0, 0, 0.29237163, 0.9563048, 0, -0.9563048, 0.29237163, 0, 3.668208, 0.099420905)
 light_energy = 0.0
 
-[node name="stool_001" parent="." index="93" unique_id=576424984]
+[node name="stool_001" parent="." index="101" unique_id=796727736]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -9.601018)
 
-[node name="stool_002" parent="." index="94" unique_id=2028125010]
+[node name="stool_002" parent="." index="102" unique_id=1693928931]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.0174596, 0, -9.601018)
 
-[node name="stool_003" parent="." index="95" unique_id=901418217]
+[node name="stool_003" parent="." index="103" unique_id=914762829]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -9.601018)
 
-[node name="Table" parent="." index="96" unique_id=1788004214]
+[node name="Table" parent="." index="104" unique_id=1239114044]
 transform = Transform3D(-4.3711385e-08, 0, 2.5855079, 0, 1, 0, -0.99999994, 0, -1.13016135e-07, -0.53692126, 0.72027624, -7.038196)
 
-[node name="Wall" parent="." index="98" unique_id=48016907]
+[node name="Table_001" parent="." index="105" unique_id=1127269966]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.4722295, 0.61388886, -5.674239)
+
+[node name="Wall" parent="." index="107" unique_id=1120632728]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6097739, 2, 2.5624604)
 
-[node name="Wall_001" parent="." index="99" unique_id=1768014013]
+[node name="Wall_001" parent="." index="108" unique_id=1836661965]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6470625, 2, 3.5129783)
-
-[node name="Wall_008" parent="." index="106" unique_id=1253217796]
-transform = Transform3D(4.911937, 0, 0, 0, 1, 0, 0, 0, 1, 0.34101558, 2, -2.7200525)
 
 [node name="Shop" type="AnimationPlayer" parent="." index="113" unique_id=1523723590]
 libraries/ = SubResource("AnimationLibrary_urscl")
@@ -619,6 +637,9 @@ mesh = SubResource("ArrayMesh_y28ti")
 [node name="Shop_Shelf" type="MeshInstance3D" parent="Top_Shop_Shelf" index="0" unique_id=1219887723]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.153731, 0.01406455, 0)
 mesh = SubResource("ArrayMesh_y28ti")
+
+[node name="Wall_008" parent="." index="127" unique_id=54696206]
+transform = Transform3D(4.911937, 0, 0, 0, 1, 0, 0, 0, 1, 0.34101558, 2, -2.7200525)
 
 [node name="shelf_spot2" type="SpotLight3D" parent="." index="128" unique_id=1967159661]
 transform = Transform3D(1, 0, 0, 0, 0.52348036, 0.8520377, 0, -0.8520377, 0.52348036, -2.5060534, 3.6886117, 0.33077997)

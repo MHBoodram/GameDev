@@ -42,7 +42,7 @@ static func _register_defaults() -> void:
 	}))
 	register_upgrade(UpgradeDef.from_dict({
 		"id": "Jukebox",
-		"description": "Trade patience for a big payout bonus.",
+		"description": "Unlock the jukebox to trade between patience and payout.",
 		"sort_order": 1,
 		"base_cost": 60,
 		"cost_per_night_mult": 1.25,

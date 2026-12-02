@@ -13,6 +13,7 @@ const BASE_SHOP_SLOTS := 4
 const SLOTS_PER_UPGRADE := 2
 const MAX_SHOP_SLOTS := 8
 const REROLL_UPGRADE_ID := "Reroll"
+const REROLL_MARKER_ID := 3
 const SUMMARY_FF_SCOPE := "afternight_summary"
 const SHOP_FF_SCOPE := "afternight_shop"
 
@@ -372,30 +373,37 @@ func _produce_upgrades() -> void:
 
 	var total_slots: int = _get_shop_slot_count()
 	var spawn_entries: Array[Dictionary] = []
+	var available_markers: Array[int] = []
+	for marker_idx in range(1, total_slots + 1):
+		available_markers.append(marker_idx)
 
 	var reroll_upg := UpgradeRegistry.get_upgrade(REROLL_UPGRADE_ID)
 	if reroll_upg != null and reroll_upg.can_purchase(PlayerStats):
+		available_markers.erase(REROLL_MARKER_ID)
 		spawn_entries.append({
 			"id": reroll_upg.upgrade_id,
 			"type": "Upgrades",
 			"cost": reroll_upg.get_shop_cost(GameState.night, PlayerStats),
+			"marker_id": REROLL_MARKER_ID,
 		})
 
-	var random_slots: int = mini(maxi(0, total_slots - spawn_entries.size()), pool.size())
-	for _i in random_slots:
+	var random_slots: int = mini(available_markers.size(), pool.size())
+	for i in random_slots:
 		var random = randi_range(0, pool.size() - 1)
-		spawn_entries.append(pool.pop_at(random))
+		var chosen_entry: Dictionary = pool.pop_at(random)
+		chosen_entry["marker_id"] = available_markers[i]
+		spawn_entries.append(chosen_entry)
 
 	_used_shop_slots = 0
 	var last_tween: Tween = null
 	for x in spawn_entries.size():
 		if not is_inside_tree():
 			return
-		var obtain_node = $new_bar._get_marker(x + 1)
+		var entry: Dictionary = spawn_entries[x]
+		var obtain_node = $new_bar._get_marker(int(entry["marker_id"]))
 		if obtain_node == null:
 			continue
-		_used_shop_slots = x + 1
-		var entry: Dictionary = spawn_entries[x]
+		_used_shop_slots += 1
 		var new_choice = choices.instantiate()
 
 		new_choice.setup(self, str(entry["id"]), str(entry["type"]), int(entry["cost"]))
