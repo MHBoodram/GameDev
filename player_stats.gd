@@ -5,7 +5,7 @@ signal overall_reputation_changed(new_value: float, delta: float)
 signal species_reputation_changed(species_name: String, new_value: float, delta: float)
 
 const MIN_INGREDIENT_UNLOCK_NIGHT: int = 3
-const INITIAL_MONEY: float = 500.0
+const INITIAL_MONEY: float = 0.0
 
 const INGREDIENT_UNLOCK_NIGHTS := {
 	"Hand": 1,

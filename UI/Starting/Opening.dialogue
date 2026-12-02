@@ -1,0 +1,44 @@
+~ start
+Bartender: Last drink okay...
+Bartender: It's been a long day already bud
+- Uhhhhhhh...
+	Bartender: Please don't throw up in here like last time
+- Yeah last drink for sureeee
+	Bartender: For sure okay
+- ...
+	Bartender: Always the silent type
+Bartender: ...
+Bartender: Work be rough uh
+Bartender: The job hunt was so bad but when you got the position...
+Bartender: You were so happy
+Bartender: Now ...
+- Drink
+	do _change_frame()
+	Bartender: Chill out on the drink
+do _change_frame()
+Bartender: Go out safe
+set speaking_title = "storyboard2"
+do _change_scene()
+=> END
+
+~ storyboard2
+In the alley, going back home
+do _alley_animation()
+AHHH
+set speaking_title = "storyboard3"
+do _change_scene()
+=> END
+
+~ storyboard3
+do _open_light()
+[wave amp=25 freq=5]Where am I[/wave]
+This is where my story begins
+set speaking_title = "storyboard4"
+do _change_scene()
+=> END
+
+~ storyboard4
+I loaned money from a loan shark
+and opened my bar
+do _into_game()
+=> END
