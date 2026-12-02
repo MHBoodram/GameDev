@@ -290,6 +290,19 @@ func build_runtime_npc_resource(species_def: SpeciesBase = null) -> NPC:
 	runtime.hframe = get_effective_hframes(species_def)
 	runtime.patience_time = get_effective_patience(species_def)
 	runtime.dialogue_resource = get_dialogue_resource(species_def)
+	if display_name != "":
+		runtime.npc_name = display_name
+	runtime.is_named = is_named
+	if not expressions.is_empty():
+		var flat_expressions: Dictionary = {}
+		for k in expressions.keys():
+			var val: Variant = expressions[k]
+			if val is int:
+				flat_expressions[k] = val
+			elif val is Dictionary and ((val as Dictionary).has("frame") or (val as Dictionary).has("closed")):
+				flat_expressions[k] = int((val as Dictionary).get("closed", (val as Dictionary).get("frame", 0)))
+		if not flat_expressions.is_empty():
+			runtime.expressions = flat_expressions
 	if "npc_id" in runtime:
 		runtime.set("npc_id", npc_id)
 	if "display_name" in runtime:

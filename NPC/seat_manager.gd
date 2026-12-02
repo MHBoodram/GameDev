@@ -248,8 +248,10 @@ func spawn_customer(npc_source: Variant, patience: float = 90.0, dialogue_title:
 func spawn_customer_by_species(sp: SpeciesBase, patience: float = -1.0, dialogue_title: String = "start", forced_modifier: String = "") -> Base_NPC:
 	if sp == null:
 		return null
-	var effective_patience := patience if patience > 0.0 else sp.default_patience
-	return spawn_customer(sp.get_npc_resource(), effective_patience, dialogue_title, forced_modifier)
+	var chosen_char := NPCRegistry.pick_character_for_species(sp.species_id, PlayerStats)
+	var npc_res: NPC = chosen_char.build_runtime_npc_resource(sp) if chosen_char != null else sp.get_npc_resource()
+	var effective_patience := patience if patience > 0.0 else (npc_res.patience_time if (npc_res != null and npc_res.patience_time > 0.0) else sp.default_patience)
+	return spawn_customer(npc_res, effective_patience, dialogue_title, forced_modifier)
 
 func _pick_weighted_species(weighted_entries: Array[Dictionary]) -> SpeciesBase:
 	if weighted_entries.is_empty():

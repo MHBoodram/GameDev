@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=15
+type="Resource"
+uid="uid://tc8d025a5ad5"
+path="res://.godot/imported/Tapioca.dialogue-c4f0454403c71d0ab477f0a2d21dc2eb.tres"
+
+[deps]
+
+source_file="res://NPC/Dialogue/Tapioca.dialogue"
+dest_files=["res://.godot/imported/Tapioca.dialogue-c4f0454403c71d0ab477f0a2d21dc2eb.tres"]
+
+[params]
+
+defaults=true
