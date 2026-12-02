@@ -72,7 +72,7 @@ func _check_money() -> void:
 	FastForward.end_scope(SUMMARY_FF_SCOPE)
 	#$Player/Secondary.current = true
 	#$Player/Camera3D.current = false
-	
+
 func _open_light():
 	await $new_bar._open_light()
 
@@ -101,6 +101,7 @@ func _setup_shop_scene() -> void:
 	await $new_bar._setup_shop_scene()
 	$Player.in_shop = true
 	await _open_light()
+	MusicPlayer.play_afternight()
 	FastForward.end_scope(SHOP_FF_SCOPE)
 	if not is_inside_tree():
 		return
