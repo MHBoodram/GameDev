@@ -1,6 +1,7 @@
 extends Node3D
 
 const TITLE_INTRO_FF_SCOPE := "title_intro"
+const BarSettingScript := preload("res://Map/bar_setting.gd")
 
 @export var sub_viewport: SubViewport
 @onready var start_menu = get_node("Menu2/Menu3/Viewport/SubViewport/StartMenu")
@@ -19,6 +20,9 @@ func _ready() -> void:
 		GameState.pause_menu.close_menu()
 	if is_instance_valid(GameState.debug_menu):
 		GameState.debug_menu.visible = false
+	var bar_node := get_node_or_null("new_bar") as Node3D
+	if is_instance_valid(bar_node):
+		BarSettingScript.hide_all_banners(bar_node)
 	MusicPlayer.play_menu()
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	ToolController.align_hand_hotspot(hand_sprite)
