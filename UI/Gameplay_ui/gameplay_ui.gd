@@ -21,6 +21,7 @@ var _species_rep_entries: Dictionary = {}
 @onready var timer_card: PanelContainer = $"Left Container/TimerCard"
 @onready var night_badge: PanelContainer = $"Left Container/TimerCard/VBox/NightBadge"
 @onready var night_label: Label = $"Left Container/TimerCard/VBox/NightBadge/NightLabel"
+@onready var banner_icons: HBoxContainer = $"Left Container/TimerCard/VBox/BannerIcons"
 @onready var timer_bar: TextureProgressBar = $"Left Container/TimerCard/VBox/TimerWrap/Timer"
 @onready var time_label: Label = $"Left Container/TimerCard/VBox/TimerWrap/Timer/TimeLabel"
 @onready var quota_card: PanelContainer = $"Left Container/QuotaCard"
@@ -64,6 +65,7 @@ func _ready() -> void:
 	_sync_money_display(PlayerStats.money)
 	_update_quota(GameState.get_night_quota(GameState.night))
 	_update_night_display(GameState.night)
+	_refresh_banner_icons()
 	if is_instance_valid(timer_bar):
 		_set_max_time(GameState.night_duration)
 	set_shift_hud_visible(false)
@@ -474,3 +476,33 @@ func _tutorial_find_shark() -> Base_NPC:
 
 func _tutorial_start_drink() -> void:
 	tutorial_director.start_drink_tutorial(self)
+
+func _refresh_banner_icons() -> void:
+	for child in banner_icons.get_children():
+		child.queue_free()
+	for upgrade in PlayerStats.get_all_upgrades():
+		if upgrade.banner_species == "":
+			continue
+		var level := upgrade.get_level(PlayerStats)
+		if level <= 0:
+			continue
+
+		var icon_texture := upgrade.get_icon()
+		if icon_texture == null:
+			continue
+
+		var icon := TextureRect.new()
+		icon.texture = icon_texture
+		icon.custom_minimum_size = Vector2(32.0,32.0)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.mouse_filter = Control.MOUSE_FILTER_STOP
+		banner_icons.add_child(icon)
+
+		var bonus_percent := roundi(upgrade.effect_per_level * float(level) * 100.0)
+		TooltipManager.set_tooltip_data(icon, {
+			"title": upgrade.get_display_name(),
+			"body": "%s spawn weight increased by %d%%."
+			% [upgrade.banner_species, bonus_percent],
+			})

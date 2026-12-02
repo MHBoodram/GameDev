@@ -111,7 +111,7 @@ func _ready() -> void:
 	patient_2d._change_curent(max_patience)
 	camera = get_viewport().get_camera_3d()
 	_apply_species_scale()
-	
+
 
 	if not DialogueManager.dialogue_started.is_connected(_on_dialouge_started):
 		DialogueManager.dialogue_started.connect(_on_dialouge_started)
@@ -439,7 +439,7 @@ var _base_position: Vector3
 var _base_scale: Vector3
 var _idle_tween: Tween
 
-	
+
 
 func start_idle() -> void:
 	stop_idle()
