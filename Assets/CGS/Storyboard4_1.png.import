@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://lbmtpbrijaeg"
-path="res://.godot/imported/StoryBoard3.png-eba45691ca3487d2eb25855caa504f38.ctex"
+uid="uid://dfbh8jvd1mob0"
+path="res://.godot/imported/Storyboard4_1.png-90088f3fe66e1c66bafd6e232aaa020f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assets/CGS/StoryBoard3.png"
-dest_files=["res://.godot/imported/StoryBoard3.png-eba45691ca3487d2eb25855caa504f38.ctex"]
+source_file="res://Assets/CGS/Storyboard4_1.png"
+dest_files=["res://.godot/imported/Storyboard4_1.png-90088f3fe66e1c66bafd6e232aaa020f.ctex"]
 
 [params]
 

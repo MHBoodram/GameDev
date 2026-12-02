@@ -1,0 +1,119 @@
+[gd_scene format=3 uid="uid://rb3pq3uofytw"]
+
+[ext_resource type="Script" uid="uid://dwg32qejgcvcj" path="res://UI/Starting/opening_comic.gd" id="1_kulkk"]
+[ext_resource type="Texture2D" uid="uid://o1pd4gmeseld" path="res://Assets/CGS/StoryBoard1_1.png" id="2_sa0b0"]
+[ext_resource type="Texture2D" uid="uid://6sfbebk1yfeh" path="res://Assets/UI/Hand-Sheet.png" id="3_7f3vk"]
+
+[sub_resource type="Animation" id="Animation_ddoul"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:frame")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [0]
+}
+
+[sub_resource type="Animation" id="Animation_8g4oa"]
+resource_name = "hold"
+length = 0.7
+loop_mode = 2
+step = 0.05
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:frame")
+tracks/0/interp = 2
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.19999999, 0.39999998),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [3, 4, 5]
+}
+
+[sub_resource type="Animation" id="Animation_6ysni"]
+resource_name = "idle"
+length = 0.7
+loop_mode = 2
+step = 0.05
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:frame")
+tracks/0/interp = 2
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.19999999, 0.39999998),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [0, 1, 2]
+}
+
+[sub_resource type="Animation" id="Animation_vlldt"]
+resource_name = "interact"
+length = 0.7
+loop_mode = 2
+step = 0.05
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:frame")
+tracks/0/interp = 2
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.19999999, 0.39999998),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [6, 7, 8]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_v4gbv"]
+_data = {
+&"RESET": SubResource("Animation_ddoul"),
+&"hold": SubResource("Animation_8g4oa"),
+&"idle": SubResource("Animation_6ysni"),
+&"interact": SubResource("Animation_vlldt")
+}
+
+[node name="OpeningComic" type="Control" unique_id=1143120917]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_kulkk")
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=333977954]
+position = Vector2(640, 360)
+
+[node name="TextureRect" type="TextureRect" parent="." unique_id=2018436652]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+texture = ExtResource("2_sa0b0")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=1282505475]
+
+[node name="Hand" type="Sprite2D" parent="CanvasLayer" unique_id=403465175]
+top_level = true
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("3_7f3vk")
+hframes = 11
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="CanvasLayer/Hand" unique_id=1324229419]
+libraries/ = SubResource("AnimationLibrary_v4gbv")
+
+[node name="ColorRect" type="ColorRect" parent="CanvasLayer" unique_id=287117112]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 1)
