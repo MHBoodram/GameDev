@@ -55,9 +55,19 @@ var money : float = INITIAL_MONEY
 var overall_reputation : float = 0.0
 var reputation_species : Dictionary = {}
 var night_species_delta : Dictionary = {}
+var night_overall_delta : float = 0.0
 var overall_marketing : float = 1.0
 var species_marketing : Dictionary = {}
 var species_banners : Dictionary = {}
+
+var night_drinks_earned: float = 0.0
+var night_tips_earned: float = 0.0
+var night_instant_refill_spent: float = 0.0
+var night_jukebox_spent: float = 0.0
+var night_shortest_wait: float = -1.0
+var night_timeouts: int = 0
+var night_perfect_drinks: int = 0
+var night_longest_combo: int = 0
 
 var unlocks : Dictionary = DEFAULT_UNLOCKS.duplicate(true)
 
@@ -83,6 +93,7 @@ func reset_for_new_game() -> void:
 	UpgradeRegistry.reset_all_upgrades(self)
 	sync_species_registry()
 	sync_upgrade_registry()
+	reset_night_stats()
 
 func sync_species_registry() -> void:
 	for sp in SpeciesRegistry.get_all_species():
@@ -262,6 +273,7 @@ func add_overall_reputation(amount: float) -> void:
 	if amount > 0.0:
 		overall_reputation += amount
 	var applied_delta: float = overall_reputation - old_rep
+	night_overall_delta += applied_delta
 	print("[overall_reputation]: ", overall_reputation)
 	if not is_zero_approx(applied_delta):
 		overall_reputation_changed.emit(overall_reputation, applied_delta)
@@ -271,6 +283,7 @@ func change_overall_reputation(delta: float) -> void:
 	var updated_rep: float = maxf(0.0, old_rep + delta)
 	var applied_delta: float = updated_rep - old_rep
 	overall_reputation = updated_rep
+	night_overall_delta += applied_delta
 	print("[overall_reputation]: ", overall_reputation)
 	var display_delta: float = applied_delta if not is_zero_approx(applied_delta) else delta
 	if not is_zero_approx(display_delta):
@@ -307,8 +320,58 @@ func get_highest_gaining_species() -> String:
 	return highest_species
 
 func reset_night_reputation_gains() -> void:
+	night_overall_delta = 0.0
 	for species_key: String in night_species_delta.keys():
 		night_species_delta[species_key] = 0.0
+
+func reset_night_stats() -> void:
+	reset_night_reputation_gains()
+	night_drinks_earned = 0.0
+	night_tips_earned = 0.0
+	night_instant_refill_spent = 0.0
+	night_jukebox_spent = 0.0
+	night_shortest_wait = -1.0
+	night_timeouts = 0
+	night_perfect_drinks = 0
+	night_longest_combo = 0
+
+func record_night_earnings(drinks_amt: float, tips_amt: float, total_paid: float) -> void:
+	var safe_total := maxf(0.0, total_paid)
+	var safe_drinks := maxf(0.0, drinks_amt)
+	var safe_tips := maxf(0.0, tips_amt)
+	var sum_parts := safe_drinks + safe_tips
+	if safe_total <= 0.001:
+		return
+	if sum_parts <= 0.001:
+		night_drinks_earned += safe_total
+	else:
+		var scale := safe_total / sum_parts
+		night_drinks_earned += safe_drinks * scale
+		night_tips_earned += safe_tips * scale
+
+func record_instant_refill_expense(cost: float) -> void:
+	if cost > 0.0:
+		night_instant_refill_spent += cost
+
+func record_jukebox_expense(cost: float) -> void:
+	if cost > 0.0:
+		night_jukebox_spent += cost
+
+func record_customer_wait(wait_seconds: float) -> void:
+	if wait_seconds < 0.0:
+		return
+	if night_shortest_wait < 0.0 or wait_seconds < night_shortest_wait:
+		night_shortest_wait = wait_seconds
+
+func record_customer_timeout() -> void:
+	night_timeouts += 1
+
+func record_perfect_drink() -> void:
+	night_perfect_drinks += 1
+
+func record_combo_streak(streak: int) -> void:
+	if streak > night_longest_combo:
+		night_longest_combo = streak
 
 func get_spawn_rate() -> float:
 	var rate: float = 1.0 * overall_marketing

@@ -105,7 +105,8 @@ func on_npc_tool_click(npc: Sprite3D, tool_id: String, player: Node3D) -> bool:
 	if npc.has_method("set_highlight"):
 		npc.set_highlight(false)
 
-	var child_npc: Base_NPC = GameState.seat_manager.spawn_customer_by_species(self)
+	var child_source: Variant = npc.get("npc_resource") if is_instance_valid(npc) and npc.get("npc_resource") != null else get_npc_resource()
+	var child_npc: Base_NPC = GameState.seat_manager.spawn_customer(child_source, default_patience)
 	if not is_instance_valid(child_npc):
 		state["sliced"] = false
 		return true

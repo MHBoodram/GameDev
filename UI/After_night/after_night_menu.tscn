@@ -125,24 +125,24 @@ color = Color(0.980392, 0.960784, 0.894118, 1)
 
 [node name="Recipt" type="ColorRect" parent="." unique_id=211373774]
 layout_mode = 1
-anchors_preset = 9
+anchors_preset = 15
+anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 206.0
-offset_top = 4.0
-offset_right = 655.0
-offset_bottom = -113.0
+offset_left = 18.0
+offset_top = 12.0
+offset_right = -18.0
+offset_bottom = -12.0
+grow_horizontal = 2
 grow_vertical = 2
 theme = ExtResource("1_1i4lr")
 color = Color(0, 0, 0, 0)
 
 [node name="Recipt" type="ColorRect" parent="Recipt" unique_id=1196076897]
 layout_mode = 1
-anchors_preset = 9
+anchors_preset = 15
+anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 6.0
-offset_top = 6.0
-offset_right = 443.0
-offset_bottom = -6.8065186
+grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.980392, 0.960784, 0.894118, 1)
 
@@ -151,37 +151,46 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 14.0
-offset_top = 12.0
-offset_right = -14.0
-offset_bottom = -12.0
+offset_left = 20.0
+offset_top = 16.0
+offset_right = -20.0
+offset_bottom = -16.0
 grow_horizontal = 2
 grow_vertical = 2
 theme = ExtResource("1_1i4lr")
-theme_override_constants/separation = 14
+theme_override_constants/separation = 10
 
 [node name="Title" type="Label" parent="Recipt/Recipt/VBoxContainer" unique_id=1625296088]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
 theme_override_constants/outline_size = 0
-theme_override_font_sizes/font_size = 64
+theme_override_font_sizes/font_size = 46
 text = "Night Summary"
 horizontal_alignment = 1
 
 [node name="Top_species" type="HBoxContainer" parent="Recipt/Recipt/VBoxContainer" unique_id=1428160827]
+visible = false
 layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 1
 
 [node name="Top_Species" type="Label" parent="Recipt/Recipt/VBoxContainer/Top_species" unique_id=668691955]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
 theme_override_constants/outline_size = 0
-theme_override_font_sizes/font_size = 54
+theme_override_font_sizes/font_size = 30
 text = "Top Species:"
 horizontal_alignment = 1
+vertical_alignment = 1
 
-[node name="Top_species_sprite" type="Sprite2D" parent="Recipt/Recipt/VBoxContainer/Top_species" unique_id=489150621]
+[node name="SpriteHolder" type="Control" parent="Recipt/Recipt/VBoxContainer/Top_species" unique_id=489150620]
+custom_minimum_size = Vector2(44, 36)
+layout_mode = 2
+
+[node name="Top_species_sprite" type="Sprite2D" parent="Recipt/Recipt/VBoxContainer/Top_species/SpriteHolder" unique_id=489150621]
 texture_filter = 3
-position = Vector2(298, 24)
+position = Vector2(22, 18)
+scale = Vector2(0.85, 0.85)
 texture = ExtResource("3_vn6yi")
 hframes = 12
 frame = 7
@@ -190,64 +199,350 @@ frame = 7
 layout_mode = 2
 theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
 theme_override_constants/outline_size = 0
-theme_override_font_sizes/font_size = 54
+theme_override_font_sizes/font_size = 30
+vertical_alignment = 1
 
-[node name="Earning" type="HBoxContainer" parent="Recipt/Recipt/VBoxContainer" unique_id=132817310]
+[node name="HeaderDivider" type="ColorRect" parent="Recipt/Recipt/VBoxContainer" unique_id=2088100001]
+custom_minimum_size = Vector2(0, 4)
 layout_mode = 2
+color = Color(0.168627, 0.137255, 0.109804, 1)
 
-[node name="Earning" type="Label" parent="Recipt/Recipt/VBoxContainer/Earning" unique_id=1918690979]
+[node name="Columns" type="HBoxContainer" parent="Recipt/Recipt/VBoxContainer" unique_id=2088100002]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.24, 0.65, 0.12, 1)
+size_flags_vertical = 3
+theme_override_constants/separation = 18
+
+[node name="FinanceColumn" type="VBoxContainer" parent="Recipt/Recipt/VBoxContainer/Columns" unique_id=2088100004]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="FinanceHeader" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn" unique_id=2088100005]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.364706, 0.258824, 0.172549, 1)
 theme_override_constants/outline_size = 0
-theme_override_font_sizes/font_size = 54
-text = "Revenue: "
+theme_override_font_sizes/font_size = 32
+text = "Finances"
 horizontal_alignment = 1
 
-[node name="Number" type="Label" parent="Recipt/Recipt/VBoxContainer/Earning" unique_id=1908434857]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.24, 0.65, 0.12, 1)
-theme_override_constants/outline_size = 0
-theme_override_font_sizes/font_size = 54
-text = "0 {coin}"
-horizontal_alignment = 1
-
-[node name="Quota" type="HBoxContainer" parent="Recipt/Recipt/VBoxContainer" unique_id=627586182]
+[node name="Drinks" type="HBoxContainer" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn" unique_id=2088100006]
 visible = false
 layout_mode = 2
 
-[node name="Quota" type="Label" parent="Recipt/Recipt/VBoxContainer/Quota" unique_id=1400098842]
+[node name="Label" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Drinks" unique_id=2088100007]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.78431374, 0, 0, 1)
-theme_override_constants/outline_size = 0
-theme_override_font_sizes/font_size = 54
-text = "Quota: "
-horizontal_alignment = 1
-
-[node name="Number" type="Label" parent="Recipt/Recipt/VBoxContainer/Quota" unique_id=1146929424]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.78431374, 0, 0, 1)
-theme_override_constants/outline_size = 0
-theme_override_font_sizes/font_size = 54
-text = "0 {coin}"
-horizontal_alignment = 1
-
-[node name="Profits" type="Label" parent="Recipt/Recipt/VBoxContainer" unique_id=52133118]
-layout_mode = 2
-size_flags_vertical = 10
+size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
 theme_override_constants/outline_size = 0
-theme_override_font_sizes/font_size = 54
-text = "-Total Profits-"
-horizontal_alignment = 1
+theme_override_font_sizes/font_size = 28
+text = "Drinks:"
 
-[node name="Profit_number" type="Label" parent="Recipt/Recipt/VBoxContainer" unique_id=1851033859]
+[node name="Number" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Drinks" unique_id=2088100008]
 layout_mode = 2
-size_flags_vertical = 8
 theme_override_colors/font_color = Color(0.24, 0.65, 0.12, 1)
 theme_override_constants/outline_size = 0
-theme_override_font_sizes/font_size = 68
+theme_override_font_sizes/font_size = 28
+text = "0 {coin}"
+horizontal_alignment = 2
+
+[node name="Tips" type="HBoxContainer" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn" unique_id=2088100009]
+visible = false
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Tips" unique_id=2088100010]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 28
+text = "Tips:"
+
+[node name="Number" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Tips" unique_id=2088100011]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.24, 0.65, 0.12, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 28
+text = "0 {coin}"
+horizontal_alignment = 2
+
+[node name="Earning" type="HBoxContainer" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn" unique_id=132817310]
+visible = false
+layout_mode = 2
+
+[node name="Earning" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Earning" unique_id=1918690979]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.24, 0.65, 0.12, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 30
+text = "Revenue:"
+
+[node name="Number" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Earning" unique_id=1908434857]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.24, 0.65, 0.12, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 30
+text = "0 {coin}"
+horizontal_alignment = 2
+
+[node name="FinanceDivider1" type="ColorRect" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn" unique_id=2088100012]
+visible = false
+custom_minimum_size = Vector2(0, 4)
+layout_mode = 2
+color = Color(0.168627, 0.137255, 0.109804, 1)
+
+[node name="Quota" type="HBoxContainer" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn" unique_id=627586182]
+visible = false
+layout_mode = 2
+
+[node name="Quota" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Quota" unique_id=1400098842]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.78431374, 0, 0, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 28
+text = "Quota:"
+
+[node name="Number" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Quota" unique_id=1146929424]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78431374, 0, 0, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 28
+text = "0 {coin}"
+horizontal_alignment = 2
+
+[node name="InstantRefill" type="HBoxContainer" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn" unique_id=2088100013]
+visible = false
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/InstantRefill" unique_id=2088100014]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 28
+text = "Instant Refill:"
+
+[node name="Number" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/InstantRefill" unique_id=2088100015]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78431374, 0, 0, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 28
+text = "0 {coin}"
+horizontal_alignment = 2
+
+[node name="Jukebox" type="HBoxContainer" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn" unique_id=2088100016]
+visible = false
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Jukebox" unique_id=2088100017]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 28
+text = "Jukebox:"
+
+[node name="Number" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Jukebox" unique_id=2088100018]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78431374, 0, 0, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 28
+text = "0 {coin}"
+horizontal_alignment = 2
+
+[node name="Expenses" type="HBoxContainer" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn" unique_id=2088100019]
+visible = false
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Expenses" unique_id=2088100020]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.78431374, 0, 0, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 30
+text = "Expenses:"
+
+[node name="Number" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn/Expenses" unique_id=2088100021]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.78431374, 0, 0, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 30
+text = "0 {coin}"
+horizontal_alignment = 2
+
+[node name="FinanceDivider2" type="ColorRect" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn" unique_id=2088100022]
+visible = false
+custom_minimum_size = Vector2(0, 4)
+layout_mode = 2
+color = Color(0.168627, 0.137255, 0.109804, 1)
+
+[node name="Spacer" type="Control" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn" unique_id=2088100023]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Profits" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn" unique_id=52133118]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_colors/font_outline_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 1
+theme_override_font_sizes/font_size = 36
+text = "-Total Profit-"
+horizontal_alignment = 1
+
+[node name="Profit_number" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/FinanceColumn" unique_id=1851033859]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.24, 0.65, 0.12, 1)
+theme_override_colors/font_outline_color = Color(0.24, 0.65, 0.12, 1)
+theme_override_constants/outline_size = 1
+theme_override_font_sizes/font_size = 46
 text = "0 {coin}"
 horizontal_alignment = 1
+
+[node name="StatsCard" type="PanelContainer" parent="Recipt/Recipt/VBoxContainer/Columns" unique_id=2088100033]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="StatsVBox" type="VBoxContainer" parent="Recipt/Recipt/VBoxContainer/Columns/StatsCard" unique_id=2088100034]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StatsHeader" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox" unique_id=2088100035]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.364706, 0.258824, 0.172549, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 32
+text = "Stats"
+horizontal_alignment = 1
+
+[node name="RepSection" type="VBoxContainer" parent="Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox" unique_id=2088100026]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="RepHeader" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/RepSection" unique_id=2088100027]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.364706, 0.258824, 0.172549, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 26
+text = "Reputation"
+horizontal_alignment = 1
+
+[node name="OverallRep" type="HBoxContainer" parent="Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/RepSection" unique_id=2088100028]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/RepSection/OverallRep" unique_id=2088100029]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 24
+text = "Overall Rep:"
+
+[node name="Value" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/RepSection/OverallRep" unique_id=2088100030]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 24
+text = "0"
+horizontal_alignment = 2
+
+[node name="SpeciesRepList" type="VBoxContainer" parent="Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/RepSection" unique_id=2088100032]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="StatsDivider" type="ColorRect" parent="Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox" unique_id=2088100036]
+visible = false
+custom_minimum_size = Vector2(0, 4)
+layout_mode = 2
+color = Color(0.168627, 0.137255, 0.109804, 1)
+
+[node name="ShiftStatsSection" type="VBoxContainer" parent="Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox" unique_id=2088100049]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ShortestWait" type="HBoxContainer" parent="Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/ShiftStatsSection" unique_id=2088100037]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/ShiftStatsSection/ShortestWait" unique_id=2088100038]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 24
+text = "Shortest Wait:"
+
+[node name="Value" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/ShiftStatsSection/ShortestWait" unique_id=2088100039]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 24
+text = "--"
+horizontal_alignment = 2
+
+[node name="Timeouts" type="HBoxContainer" parent="Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/ShiftStatsSection" unique_id=2088100040]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/ShiftStatsSection/Timeouts" unique_id=2088100041]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 24
+text = "Timed Out:"
+
+[node name="Value" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/ShiftStatsSection/Timeouts" unique_id=2088100042]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 24
+text = "0"
+horizontal_alignment = 2
+
+[node name="PerfectDrinks" type="HBoxContainer" parent="Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/ShiftStatsSection" unique_id=2088100043]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/ShiftStatsSection/PerfectDrinks" unique_id=2088100044]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 24
+text = "Perfect Drinks:"
+
+[node name="Value" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/ShiftStatsSection/PerfectDrinks" unique_id=2088100045]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 24
+text = "0"
+horizontal_alignment = 2
+
+[node name="LongestCombo" type="HBoxContainer" parent="Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/ShiftStatsSection" unique_id=2088100046]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/ShiftStatsSection/LongestCombo" unique_id=2088100047]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 24
+text = "Longest Combo:"
+
+[node name="Value" type="Label" parent="Recipt/Recipt/VBoxContainer/Columns/StatsCard/StatsVBox/ShiftStatsSection/LongestCombo" unique_id=2088100048]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.117647, 0.101961, 0.086275, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 24
+text = "0"
+horizontal_alignment = 2
 
 [node name="Cracked" type="TextureRect" parent="Recipt/Recipt" unique_id=1708411994]
 visible = false
