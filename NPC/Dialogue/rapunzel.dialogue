@@ -1,0 +1,40 @@
+~ start
+Rapunzel: [[Hi|I bid thee|Good evening bartender]], I want {{_current_order_text()}}
+do _add_recipt()
+set speaking_title = "mid"
+=> END
+~ next_order
+Rapunzel: [[Another one, bartender|I require one more]], I want {{_current_order_text()}}
+do _add_recipt()
+set speaking_title = "mid"
+=> END
+~ mid
+Rapunzel: [[I am awaiting my drink sir|Why keep talking if the drink isn't ready?]]
+=> END
+~ finish
+Rapunzel: Finished
+=> END
+
+
+
+~ Positive
+set emo = "happy"
+Rapunzel: Didn't know ambrosia was made here
+Rapunzel: I thank you for the service sir
+do _give_payment()
+=> END
+
+~ Negative
+set emo = "mad"
+Rapunzel: I didn't live 1000 years to drink total sludge
+do _give_payment()
+=> END
+
+~ Mid
+Rapunzel: This will do good sir
+do _give_payment()
+=> END
+
+~ TimeWarning1
+Rapunzel: I've been alive for millenia, I will not wait any longer for a good drink
+=> END

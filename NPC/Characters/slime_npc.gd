@@ -15,8 +15,8 @@ func _init() -> void:
 	disallowed_modifiers = ["GHOST"]
 
 	npc_resource_path = "res://NPC/Resources/slime.tres"
-	sprite_sheet_path = "res://Assets/NPC/Slime/slime1.png"
-	hframes = 1
+	sprite_sheet_path = "res://Assets/NPC/Slime/slime-Sheet.png"
+	hframes = 6
 	dialogue_path = "res://NPC/Dialogue/Slime.dialogue"
 	patience_time = 90.0
 

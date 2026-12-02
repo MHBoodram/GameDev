@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="NPC" format=3 uid="uid://bxbm8d736yynt"]
+
+[ext_resource type="Script" uid="uid://cafgtw527fei4" path="res://NPC/npc_class.gd" id="1_0w5c1"]
+[ext_resource type="Resource" uid="uid://b3rswph0bi0lk" path="res://NPC/Dialogue/rapunzel.dialogue" id="1_1or1w"]
+[ext_resource type="Texture2D" uid="uid://trjwqi5q55jk" path="res://Assets/NPC/Vampire/Rapunzel-Sheet.png" id="3_q1bor"]
+
+[resource]
+script = ExtResource("1_0w5c1")
+sprite_sheet = ExtResource("3_q1bor")
+race = "VAMPIRE"
+dialogue_resource = ExtResource("1_1or1w")
+hframe = 6
+metadata/_custom_type_script = "uid://cafgtw527fei4"

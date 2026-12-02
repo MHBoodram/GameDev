@@ -15,7 +15,7 @@ func _init() -> void:
 	can_be_ghost = false
 	disallowed_modifiers = ["GHOST"]
 	
-	
+	npc_resource_path = "res://NPC/Resources/tapioca.tres"
 	sprite_sheet_path = "res://Assets/NPC/Slime/slime_girl-Sheet.png"
 	hframes = 6
 	dialogue_path = "res://NPC/Dialogue/Tapioca.dialogue"

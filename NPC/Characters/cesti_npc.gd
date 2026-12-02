@@ -16,7 +16,7 @@ func _init() -> void:
 
 	npc_resource_path = "res://NPC/Resources/cesti.tres"
 	sprite_sheet_path = "res://Assets/NPC/Vampire/Cesti-Sheet.png"
-	hframes = 10
+	hframes = 8
 	dialogue_path = "res://NPC/Dialogue/cesti.dialogue"
 	patience_time = 90.0
 
