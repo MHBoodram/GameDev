@@ -3,6 +3,7 @@ extends AudioStreamPlayer
 
 const MENU_MUSIC = preload("res://Audio/Music/Piano Solo 1.ogg")
 const GAME_MUSIC = preload("res://Audio/Music/Piano Saxophone.ogg")
+const AFTER_NIGHT_MUSIC = preload("res://Audio/Music/ShopTheme.ogg")
 
 const SILENT_DB := -60.0 # volume_db at the bottom of the fade (low taper fade is still massive 0.0 )
 const FADE_OUT := 0.5 # seconds to fade out the old song
@@ -16,6 +17,9 @@ func play_menu() -> void:
 
 func play_game() -> void:
 	_play(GAME_MUSIC)
+
+func play_afternight() -> void:
+	_play(AFTER_NIGHT_MUSIC)
 
 func _play(track: AudioStream) -> void:
 	if track == _target:

@@ -5,7 +5,10 @@ enum TrackType { EASY_LISTENING, UPBEAT }
 
 const HIGHLIGHT_COLOR := Color(1.5, 1.5, 0.4, 1.0)
 const COOLDOWN_GRAY_COLOR := Color(0.45, 0.43, 0.41, 1.0)
+const LOCKED_GRAY_COLOR := Color(0.16, 0.16, 0.16, 1.0)
 const DENY_FLASH_COLOR := Color(2.5, 0.35, 0.35, 1.0)
+
+static var _locked_overlay_mat: ShaderMaterial = null
 
 @export var track_type: TrackType = TrackType.EASY_LISTENING
 
@@ -18,8 +21,110 @@ var _collision_shape: CollisionShape3D = null
 
 var _is_hovered: bool = false
 var _is_cooling: bool = false
+var _is_unlocked_cached: bool = false
 var _deny_flash_t: float = 0.0
 var _deny_tween: Tween = null
+
+
+class JukeboxBodyGrayer extends Node:
+	var _meshes: Array[MeshInstance3D] = []
+	var _surface_records: Array[Dictionary] = []
+	var _last_unlocked: bool = true
+
+	func setup(body_meshes: Array[MeshInstance3D]) -> void:
+		_meshes = body_meshes
+		_surface_records = JukeboxButton._prepare_mesh_records(_meshes)
+		_last_unlocked = UpgradeRegistry.is_unlocked("Jukebox", PlayerStats)
+		_apply_state(_last_unlocked)
+
+	func _process(_delta: float) -> void:
+		var unlocked := UpgradeRegistry.is_unlocked("Jukebox", PlayerStats)
+		if unlocked != _last_unlocked:
+			_last_unlocked = unlocked
+			_apply_state(unlocked)
+
+	func _apply_state(unlocked: bool) -> void:
+		var locked_mat := JukeboxButton._get_locked_overlay_material()
+		for mesh_inst in _meshes:
+			if not is_instance_valid(mesh_inst):
+				continue
+			if not unlocked:
+				mesh_inst.material_overlay = locked_mat
+			elif mesh_inst.material_overlay == locked_mat:
+				mesh_inst.material_overlay = null
+
+		for rec in _surface_records:
+			var mat := rec["material"] as BaseMaterial3D
+			if not is_instance_valid(mat):
+				continue
+			var orig_albedo: Color = rec["orig_albedo"]
+			if not unlocked:
+				mat.albedo_color = JukeboxButton._to_locked_gray_color(orig_albedo)
+				mat.emission_enabled = false
+				mat.emission = Color.BLACK
+				mat.emission_energy_multiplier = 0.0
+			else:
+				mat.albedo_color = orig_albedo
+				mat.emission_enabled = bool(rec["orig_emission_enabled"])
+				mat.emission = rec["orig_emission"]
+				mat.emission_energy_multiplier = float(rec["orig_emission_energy"])
+
+
+static func _get_locked_overlay_material() -> ShaderMaterial:
+	if not is_instance_valid(_locked_overlay_mat):
+		var sh := Shader.new()
+		sh.code = """shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled;
+
+void fragment() {
+	ALBEDO = vec3(0.11, 0.11, 0.11);
+	ALPHA = 0.82;
+}
+"""
+		_locked_overlay_mat = ShaderMaterial.new()
+		_locked_overlay_mat.shader = sh
+	return _locked_overlay_mat
+
+
+static func _to_locked_gray_color(orig_albedo: Color) -> Color:
+	var luma := orig_albedo.r * 0.299 + orig_albedo.g * 0.587 + orig_albedo.b * 0.114
+	return Color(luma, luma, luma, orig_albedo.a) * LOCKED_GRAY_COLOR
+
+
+static func _prepare_mesh_records(meshes: Array[MeshInstance3D]) -> Array[Dictionary]:
+	var records: Array[Dictionary] = []
+	for mesh_inst in meshes:
+		if not is_instance_valid(mesh_inst) or mesh_inst.mesh == null:
+			continue
+		var surf_count := mesh_inst.mesh.get_surface_count()
+		for s in surf_count:
+			var orig_mat := mesh_inst.get_active_material(s)
+			var mat_copy: BaseMaterial3D = null
+			if orig_mat is BaseMaterial3D:
+				mat_copy = orig_mat.duplicate() as BaseMaterial3D
+			elif orig_mat == null:
+				mat_copy = StandardMaterial3D.new()
+			if mat_copy != null:
+				mesh_inst.set_surface_override_material(s, mat_copy)
+				records.append({
+					"material": mat_copy,
+					"orig_albedo": mat_copy.albedo_color,
+					"orig_emission_enabled": mat_copy.emission_enabled,
+					"orig_emission": mat_copy.emission,
+					"orig_emission_energy": mat_copy.emission_energy_multiplier,
+				})
+	return records
+
+
+static func _has_jukebox_ancestor(node: Node, stop_root: Node) -> bool:
+	var cur: Node = node
+	while is_instance_valid(cur):
+		if cur.name.to_lower().contains("jukebox"):
+			return true
+		if cur == stop_root:
+			break
+		cur = cur.get_parent()
+	return false
 
 
 static func setup_bar_jukebox_buttons(root: Node3D) -> void:
@@ -33,6 +138,33 @@ static func setup_bar_jukebox_buttons(root: Node3D) -> void:
 	var bottom_node := _find_jukebox_button_node(root, "jukebox bottom button")
 	if is_instance_valid(bottom_node):
 		_attach_button(bottom_node, TrackType.UPBEAT)
+
+	_setup_jukebox_body_grayer(root, top_node, bottom_node)
+
+
+static func _setup_jukebox_body_grayer(root: Node3D, top_node: Node3D, bottom_node: Node3D) -> void:
+	if not is_instance_valid(root) or root.get_node_or_null("JukeboxBodyGrayer") != null:
+		return
+
+	var body_meshes: Array[MeshInstance3D] = []
+	for child in root.find_children("*", "MeshInstance3D", true, false):
+		if not (child is MeshInstance3D):
+			continue
+		var mesh_inst := child as MeshInstance3D
+		if is_instance_valid(top_node) and (mesh_inst == top_node or top_node.is_ancestor_of(mesh_inst)):
+			continue
+		if is_instance_valid(bottom_node) and (mesh_inst == bottom_node or bottom_node.is_ancestor_of(mesh_inst)):
+			continue
+		if _has_jukebox_ancestor(mesh_inst, root):
+			body_meshes.append(mesh_inst)
+
+	if body_meshes.is_empty():
+		return
+
+	var grayer := JukeboxBodyGrayer.new()
+	grayer.name = "JukeboxBodyGrayer"
+	root.add_child(grayer)
+	grayer.setup(body_meshes)
 
 
 static func _find_jukebox_button_node(root: Node3D, target_normalized: String) -> Node3D:
@@ -75,6 +207,16 @@ func _ready() -> void:
 		mouse_exited.connect(_on_mouse_exited)
 
 
+func _process(_delta: float) -> void:
+	var unlocked_now := _is_unlocked()
+	if unlocked_now != _is_unlocked_cached:
+		_is_unlocked_cached = unlocked_now
+		if not unlocked_now:
+			_is_hovered = false
+			TooltipManager.hide_target_tooltip(self)
+		_sync_visual_state()
+
+
 func _exit_tree() -> void:
 	TooltipManager.hide_target_tooltip(self)
 	CooldownManager.unbind_3d(self)
@@ -106,6 +248,7 @@ func setup(target_node: Node3D, p_track_type: TrackType) -> void:
 		if runtime.has_signal("cooldown_finished") and not runtime.cooldown_finished.is_connected(_on_cooldown_finished):
 			runtime.cooldown_finished.connect(_on_cooldown_finished)
 
+	_is_unlocked_cached = _is_unlocked()
 	_is_cooling = CooldownManager.is_on_cooldown(JukeboxManager.COOLDOWN_ID)
 	_sync_visual_state()
 
@@ -139,23 +282,7 @@ func _collect_meshes_and_bounds() -> void:
 			else:
 				combined = combined.expand(pt)
 
-		var surf_count := mesh_inst.mesh.get_surface_count()
-		for s in surf_count:
-			var orig_mat := mesh_inst.get_active_material(s)
-			var mat_copy: BaseMaterial3D = null
-			if orig_mat is BaseMaterial3D:
-				mat_copy = orig_mat.duplicate() as BaseMaterial3D
-			elif orig_mat == null:
-				mat_copy = StandardMaterial3D.new()
-			if mat_copy != null:
-				mesh_inst.set_surface_override_material(s, mat_copy)
-				_surface_records.append({
-					"material": mat_copy,
-					"orig_albedo": mat_copy.albedo_color,
-					"orig_emission_enabled": mat_copy.emission_enabled,
-					"orig_emission": mat_copy.emission,
-					"orig_emission_energy": mat_copy.emission_energy_multiplier,
-				})
+	_surface_records = _prepare_mesh_records(_meshes)
 
 	if has_bounds:
 		_local_aabb = combined
@@ -272,6 +399,16 @@ func _on_cooldown_finished(cooldown_id: String) -> void:
 
 
 func _sync_visual_state() -> void:
+	var unlocked := _is_unlocked()
+	var locked_mat := _get_locked_overlay_material()
+	for mesh_inst in _meshes:
+		if not is_instance_valid(mesh_inst):
+			continue
+		if not unlocked:
+			mesh_inst.material_overlay = locked_mat
+		elif mesh_inst.material_overlay == locked_mat:
+			mesh_inst.material_overlay = null
+
 	for rec in _surface_records:
 		var mat := rec["material"] as BaseMaterial3D
 		if not is_instance_valid(mat):
@@ -281,7 +418,12 @@ func _sync_visual_state() -> void:
 		var orig_em: Color = rec["orig_emission"]
 		var orig_em_energy: float = float(rec["orig_emission_energy"])
 
-		if _deny_flash_t > 0.0:
+		if not unlocked:
+			mat.albedo_color = _to_locked_gray_color(orig_albedo)
+			mat.emission_enabled = false
+			mat.emission = Color.BLACK
+			mat.emission_energy_multiplier = 0.0
+		elif _deny_flash_t > 0.0:
 			var base_tint := COOLDOWN_GRAY_COLOR if _is_cooling else Color.WHITE
 			var flash_tint := base_tint.lerp(DENY_FLASH_COLOR, _deny_flash_t)
 			mat.albedo_color = orig_albedo * flash_tint
