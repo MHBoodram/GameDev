@@ -5,15 +5,42 @@ extends RefCounted
 
 enum NightPhase { BEFORE_NIGHT, DURING_NIGHT, AFTER_NIGHT }
 
+const TINY_IDEAL_FILL_RATIO := 0.25
+
+const SPECIES_DISPLAY_NAMES := {
+	"HUMAN": "Human",
+	"VAMPIRE": "Vampire",
+	"SLIME": "Slime",
+	"TINY": "Tiny",
+	"FISH": "Fish",
+}
+
+const GARNISH_DISPLAY_NAMES := {
+	"herbs": "Herb",
+	"cherries": "Cherry",
+	"olives": "Olive",
+	"lemon_whole": "Lemon Whole",
+	"lemon_half": "Lemon Half",
+	"lemon_sliced": "Lemon Sliced",
+	"lemon whole": "Lemon Whole",
+	"lemon half": "Lemon Half",
+	"lemon sliced": "Lemon Sliced",
+	"ice_ball": "Ice Ball",
+	"ice ball": "Ice Ball",
+}
+
 var npc_id: String = ""
+var species_id: String = ""
 var display_name: String = ""
-var species_id: String = "HUMAN"
 var is_named: bool = true
-var is_default_for_species: bool = false
 var sort_order: int = 100
 
 var can_spawn_randomly: bool = false
 var spawn_weight: float = 1.0
+var base_spawn_weight: float = -1.0
+var default_marketing_weight: float = 1.0
+var can_be_marketed: bool = true
+var can_have_reputation: bool = true
 var min_night: int = 1
 var max_night: int = 999
 
@@ -22,7 +49,8 @@ var sprite_sheet_path: String = ""
 var sprite_sheet: Texture2D = null
 var hframes: int = -1
 var vframes: int = 1
-var npc_scale: Vector3 = Vector3.ZERO
+var npc_scale: Vector3 = Vector3(0.5, 0.5, 0.5)
+var patience_scale: float = 1.0
 var seat_y_offset: float = 0.0
 var seat_offset: Vector3 = Vector3.ZERO
 var patience_y_offset: float = 0.0
@@ -30,7 +58,7 @@ var patience_offset: Vector3 = Vector3.ZERO
 var tint: Color = Color.WHITE
 var flip_h: bool = false
 
-var logo_frame: int = -1
+var logo_frame: int = 10
 var icon_texture_path: String = ""
 var icon_texture: Texture2D = null
 
@@ -38,7 +66,7 @@ var icon_texture: Texture2D = null
 var expressions: Dictionary = {}
 # Alternate spritesheets/textures: {"monster": {"texture": "res://...", "hframes": 4, "vframes": 1, "expressions": {...}}}
 var sprite_variants: Dictionary = {}
-# Optional visual/stat variations for unnamed default NPCs
+# Optional visual/stat variations
 var random_variants: Array[Dictionary] = []
 
 var dialogue_path: String = ""
@@ -52,13 +80,20 @@ var negative_title: String = "Negative"
 var afternight_title: String = "afternight_1"
 
 var patience_time: float = -1.0
+var default_patience: float = 90.0
 var talk_only: bool = false
 var leave_on_timeout: bool = true
 
 var can_be_ghost: bool = true
+var can_be_wanted: bool = true
 var disallowed_modifiers: Array[String] = []
+var liked_drinks: Dictionary = {}
+var required_ingredients: Array[String] = []
+var required_drinks: Array[String] = []
 var custom_drink_pool: Array[String] = []
 var default_order_count: int = -1
+var is_tiny_summonable: bool = false
+var is_fish_summonable: bool = false
 
 var appearances: Array[Dictionary] = []
 
@@ -70,6 +105,35 @@ func create_instance() -> NPCCharacterBase:
 	if script_res and script_res.can_instantiate():
 		return script_res.new() as NPCCharacterBase
 	return NPCCharacterBase.new()
+
+func get_species_id() -> String:
+	var clean := species_id.to_upper().strip_edges()
+	if clean != "":
+		return clean
+	var res_npc := get_loaded_npc_resource()
+	if res_npc and res_npc.race.strip_edges() != "":
+		return res_npc.race.to_upper().strip_edges()
+	var lower_icon := icon_texture_path.to_lower()
+	if lower_icon.contains("vampire"):
+		return "VAMPIRE"
+	if lower_icon.contains("slime"):
+		return "SLIME"
+	if lower_icon.contains("tiny"):
+		return "TINY"
+	if lower_icon.contains("fish"):
+		return "FISH"
+	if lower_icon.contains("human"):
+		return "HUMAN"
+	return "HUMAN"
+
+func get_species_display_name() -> String:
+	var sid := get_species_id()
+	if SPECIES_DISPLAY_NAMES.has(sid):
+		return str(SPECIES_DISPLAY_NAMES[sid])
+	var sp := SpeciesRegistry.get_species(sid)
+	if sp != null and sp.display_name.strip_edges() != "":
+		return sp.display_name
+	return sid.capitalize()
 
 func add_appearance(phase: int, night_num: int = -1, dialogue_title: String = "", trigger_time: float = 0.0, options: Dictionary = {}) -> void:
 	var resolved_title := dialogue_title
@@ -83,8 +147,60 @@ func add_appearance(phase: int, night_num: int = -1, dialogue_title: String = ""
 		"options": options.duplicate(true)
 	})
 
+func get_seat_offset() -> Vector3:
+	return Vector3(seat_offset.x, seat_offset.y + seat_y_offset, seat_offset.z)
+
+func get_patience_offset() -> Vector3:
+	return Vector3(patience_offset.x, patience_offset.y + patience_y_offset, patience_offset.z)
+
+func _get_character_constant(const_name: String, fallback: Variant) -> Variant:
+	var script_res := get_script() as Script
+	while script_res != null:
+		var const_map := script_res.get_script_constant_map()
+		if const_map.has(const_name):
+			return const_map[const_name]
+		script_res = script_res.get_base_script()
+	return fallback
+
+func get_liked_drinks() -> Dictionary:
+	var cleaned: Dictionary = {}
+	var raw_liked: Variant = liked_drinks if not liked_drinks.is_empty() else _get_character_constant("LIKED_DRINKS", {})
+	if not (raw_liked is Dictionary):
+		return cleaned
+	for k in (raw_liked as Dictionary).keys():
+		var clean_key := str(k).to_lower().strip_edges()
+		if clean_key == "":
+			continue
+		cleaned[clean_key] = maxf(0.0, float(raw_liked[k]))
+	return cleaned
+
+func get_required_ingredients() -> Array[String]:
+	var raw_reqs: Variant = required_ingredients if not required_ingredients.is_empty() else _get_character_constant("REQUIRED_INGREDIENTS", [])
+	var cleaned: Array[String] = []
+	if raw_reqs is Array:
+		for item in raw_reqs:
+			var ing_id := str(item).to_lower().strip_edges()
+			if ing_id != "" and not cleaned.has(ing_id):
+				cleaned.append(ing_id)
+	return cleaned
+
+func get_required_drinks() -> Array[String]:
+	var raw_reqs: Variant = required_drinks if not required_drinks.is_empty() else _get_character_constant("REQUIRED_DRINKS", [])
+	var cleaned: Array[String] = []
+	if raw_reqs is Array:
+		for item in raw_reqs:
+			var drink_id := str(item).to_lower().strip_edges()
+			if drink_id != "" and not cleaned.has(drink_id):
+				cleaned.append(drink_id)
+	return cleaned
+
 func is_unlocked(_stats: Node = null) -> bool:
 	return true
+
+func is_unlocked_for_marketing(stats: Node = null) -> bool:
+	if not can_be_marketed:
+		return false
+	return is_unlocked(stats)
 
 func can_spawn_on_night(night: int, stats: Node = null) -> bool:
 	if not can_spawn_randomly:
@@ -103,16 +219,28 @@ func can_accept_modifier(modifier_id: String) -> bool:
 			return false
 	if normalized == "GHOST" and not can_be_ghost:
 		return false
+	if normalized == "WANTED" and not can_be_wanted:
+		return false
 	return true
 
-func get_speaker_name(species_def: SpeciesBase = null) -> String:
+func get_base_spawn_weight() -> float:
+	if base_spawn_weight >= 0.0:
+		return base_spawn_weight
+	return maxf(0.0, spawn_weight)
+
+func get_spawn_weight(stats: Node = null) -> float:
+	if stats and stats.has_method("get_character_spawn_weight"):
+		return float(stats.get_character_spawn_weight(npc_id if npc_id != "" else display_name))
+	return get_base_spawn_weight()
+
+func on_ingredient_unlocked(_ingredient_key: String, _stats: Node = null) -> void:
+	pass
+
+func get_speaker_name() -> String:
 	if display_name.strip_edges() != "":
 		return display_name
-	if species_def and species_def.display_name.strip_edges() != "":
-		return species_def.display_name
-	var sp := SpeciesRegistry.get_species_or_default(species_id)
-	if sp and sp.display_name.strip_edges() != "":
-		return sp.display_name
+	if npc_id.strip_edges() != "":
+		return npc_id.capitalize()
 	return "Patron"
 
 func get_loaded_npc_resource() -> NPC:
@@ -125,35 +253,32 @@ func get_loaded_npc_resource() -> NPC:
 			return _cached_npc_resource
 	return null
 
-func get_sprite_sheet(species_def: SpeciesBase = null) -> Texture2D:
+func get_sprite_sheet() -> Texture2D:
 	if sprite_sheet != null:
 		return sprite_sheet
-	if sprite_sheet_path != "" and ResourceLoader.exists(sprite_sheet_path):
-		return load(sprite_sheet_path) as Texture2D
 	var res_npc := get_loaded_npc_resource()
 	if res_npc and res_npc.sprite_sheet != null:
 		return res_npc.sprite_sheet
-	var sp := species_def if species_def != null else SpeciesRegistry.get_species_or_default(species_id)
-	if sp:
-		var sp_res := sp.get_npc_resource()
-		if sp_res and sp_res.sprite_sheet != null:
-			return sp_res.sprite_sheet
-		if sp.fallback_texture_path != "" and ResourceLoader.exists(sp.fallback_texture_path):
-			return load(sp.fallback_texture_path) as Texture2D
+	if sprite_sheet_path != "" and ResourceLoader.exists(sprite_sheet_path):
+		return load(sprite_sheet_path) as Texture2D
 	return null
 
-func get_effective_hframes(species_def: SpeciesBase = null) -> int:
+func get_effective_hframes() -> int:
 	if hframes > 0:
 		return hframes
 	var res_npc := get_loaded_npc_resource()
 	if res_npc and res_npc.hframe > 0:
 		return res_npc.hframe
-	var sp := species_def if species_def != null else SpeciesRegistry.get_species_or_default(species_id)
-	if sp:
-		var sp_res := sp.get_npc_resource()
-		if sp_res and sp_res.hframe > 0:
-			return sp_res.hframe
-		return maxi(1, sp.fallback_hframes)
+	var tex := get_sprite_sheet()
+	if tex != null:
+		var tw := tex.get_width()
+		var th := tex.get_height()
+		if th > 0 and tw > th and tw % th == 0:
+			var ratio := tw / th
+			if ratio in [2, 3, 4, 5, 6, 8, 10, 12]:
+				return ratio
+	if sprite_sheet_path.to_lower().contains("-sheet"):
+		return 6
 	return 1
 
 func get_effective_vframes() -> int:
@@ -164,18 +289,15 @@ func get_effective_vframes() -> int:
 		return vframes
 	return 1
 
-func get_effective_patience(species_def: SpeciesBase = null) -> float:
+func get_effective_patience() -> float:
 	if patience_time > 0.0:
 		return patience_time
 	var res_npc := get_loaded_npc_resource()
 	if res_npc and res_npc.patience_time > 0.0:
 		return res_npc.patience_time
-	var sp := species_def if species_def != null else SpeciesRegistry.get_species_or_default(species_id)
-	if sp and sp.default_patience > 0.0:
-		return sp.default_patience
-	return 90.0
+	return default_patience if default_patience > 0.0 else 90.0
 
-func get_effective_scale(species_def: SpeciesBase = null) -> Vector3:
+func get_effective_scale() -> Vector3:
 	if npc_scale != Vector3.ZERO:
 		return npc_scale
 	var res_npc := get_loaded_npc_resource()
@@ -183,34 +305,24 @@ func get_effective_scale(species_def: SpeciesBase = null) -> Vector3:
 		var res_scale: Variant = res_npc.get("npc_scale")
 		if res_scale is Vector3 and (res_scale as Vector3) != Vector3.ZERO:
 			return res_scale as Vector3
-	var sp := species_def if species_def != null else SpeciesRegistry.get_species_or_default(species_id)
-	if sp:
-		return sp.npc_scale
 	return Vector3(0.5, 0.5, 0.5)
 
-func get_effective_seat_offset(species_def: SpeciesBase = null) -> Vector3:
-	if seat_offset != Vector3.ZERO or not is_zero_approx(seat_y_offset):
-		return Vector3(seat_offset.x, seat_offset.y + seat_y_offset, seat_offset.z)
-	var sp := species_def if species_def != null else SpeciesRegistry.get_species_or_default(species_id)
-	return sp.get_seat_offset() if sp else Vector3.ZERO
+func get_effective_seat_offset() -> Vector3:
+	return get_seat_offset()
 
-func get_effective_patience_offset(species_def: SpeciesBase = null) -> Vector3:
-	if patience_offset != Vector3.ZERO or not is_zero_approx(patience_y_offset):
-		return Vector3(patience_offset.x, patience_offset.y + patience_y_offset, patience_offset.z)
-	var sp := species_def if species_def != null else SpeciesRegistry.get_species_or_default(species_id)
-	return sp.get_patience_offset() if sp else Vector3.ZERO
+func get_effective_patience_offset() -> Vector3:
+	return get_patience_offset()
 
-func get_effective_seat_y_offset(species_def: SpeciesBase = null) -> float:
-	return get_effective_seat_offset(species_def).y
+func get_effective_seat_y_offset() -> float:
+	return get_effective_seat_offset().y
 
-func get_effective_logo_frame(species_def: SpeciesBase = null) -> int:
+func get_effective_logo_frame() -> int:
 	if logo_frame >= 0:
 		return logo_frame
 	var res_npc := get_loaded_npc_resource()
 	if res_npc and "logo_frame" in res_npc and int(res_npc.get("logo_frame")) >= 0:
 		return int(res_npc.get("logo_frame"))
-	var sp := species_def if species_def != null else SpeciesRegistry.get_species_or_default(species_id)
-	return sp.logo_frame if sp else -1
+	return 10
 
 func get_icon_texture() -> Texture2D:
 	if icon_texture != null:
@@ -220,9 +332,9 @@ func get_icon_texture() -> Texture2D:
 	var res_npc := get_loaded_npc_resource()
 	if res_npc and "icon_texture" in res_npc and res_npc.get("icon_texture") is Texture2D:
 		return res_npc.get("icon_texture") as Texture2D
-	return null
+	return TextIcons.get_icon_texture(npc_id)
 
-func get_dialogue_resource(species_def: SpeciesBase = null) -> DialogueResource:
+func get_dialogue_resource() -> DialogueResource:
 	if dialogue_resource != null:
 		return dialogue_resource
 	if _cached_dialogue_resource != null:
@@ -236,17 +348,13 @@ func get_dialogue_resource(species_def: SpeciesBase = null) -> DialogueResource:
 		if loaded is DialogueResource:
 			_cached_dialogue_resource = loaded as DialogueResource
 			return _cached_dialogue_resource
-	var sp := species_def if species_def != null else SpeciesRegistry.get_species_or_default(species_id)
-	if sp and not is_named and sp.has_method("get_fallback_dialogue_resource_for_name"):
-		_cached_dialogue_resource = sp.get_fallback_dialogue_resource_for_name(get_speaker_name(sp))
-		return _cached_dialogue_resource
-	var fallback_text := get_fallback_dialogue_text(species_def)
+	var fallback_text := get_fallback_dialogue_text()
 	if fallback_text != "":
 		_cached_dialogue_resource = DialogueManager.create_resource_from_text(fallback_text)
 	return _cached_dialogue_resource
 
-func get_fallback_dialogue_text(species_def: SpeciesBase = null) -> String:
-	var speaker := get_speaker_name(species_def)
+func get_fallback_dialogue_text() -> String:
+	var speaker := get_speaker_name()
 	return """~ start
 %s: [[Hi|Hello|Evening]], I'd like {{_current_order_text()}}
 do _add_recipt()
@@ -282,18 +390,29 @@ do _give_payment()
 => END
 """ % [speaker, waiting_title, speaker, waiting_title, speaker, speaker, speaker, speaker, speaker, speaker]
 
-func build_runtime_npc_resource(species_def: SpeciesBase = null) -> NPC:
+func build_runtime_npc_resource() -> NPC:
 	var existing := get_loaded_npc_resource()
 	var runtime := (existing.duplicate() as NPC) if existing != null else NPC.new()
-	runtime.race = species_id if species_id != "" else (existing.race if existing else "HUMAN")
-	runtime.sprite_sheet = get_sprite_sheet(species_def)
-	runtime.hframe = get_effective_hframes(species_def)
-	runtime.patience_time = get_effective_patience(species_def)
-	runtime.dialogue_resource = get_dialogue_resource(species_def)
-	if "npc_id" in runtime:
-		runtime.set("npc_id", npc_id)
-	if "display_name" in runtime:
-		runtime.set("display_name", display_name)
+	runtime.sprite_sheet = get_sprite_sheet()
+	runtime.hframe = get_effective_hframes()
+	runtime.patience_time = get_effective_patience()
+	runtime.dialogue_resource = get_dialogue_resource()
+	if display_name != "":
+		runtime.npc_name = display_name
+	runtime.is_named = is_named
+	runtime.npc_id = npc_id
+	runtime.race = get_species_id()
+	runtime.set_meta("npc_id", npc_id)
+	if not expressions.is_empty():
+		var flat_expressions: Dictionary = {}
+		for k in expressions.keys():
+			var val: Variant = expressions[k]
+			if val is int:
+				flat_expressions[k] = val
+			elif val is Dictionary and ((val as Dictionary).has("frame") or (val as Dictionary).has("closed")):
+				flat_expressions[k] = int((val as Dictionary).get("closed", (val as Dictionary).get("frame", 0)))
+		if not flat_expressions.is_empty():
+			runtime.expressions = flat_expressions
 	return runtime
 
 func resolve_variant() -> Dictionary:
@@ -412,35 +531,184 @@ func get_appearances_for(night: int, phase: int, stats: Node = null) -> Array[Di
 		matched.append(copy)
 	return matched
 
-func generate_orders(npc: Sprite3D, modifier: RefCounted = null, stats: Node = null) -> Array[DrinkOrder]:
-	if custom_drink_pool.is_empty() and default_order_count <= 0:
-		return []
+func get_drink_pool(stats: Node = null) -> Array[String]:
+	if not custom_drink_pool.is_empty():
+		return custom_drink_pool.duplicate()
+	var pool: Array[String] = ["beer", "gin"]
+	if stats and "unlocks" in stats and stats.unlocks.has("Drinks"):
+		for d in stats.unlocks["Drinks"]:
+			var key := str(d)
+			if stats.unlocks["Drinks"][d] and not pool.has(key):
+				pool.append(key)
+	return pool
 
-	var sp := SpeciesRegistry.get_species_or_default(species_id)
-	var count := default_order_count if default_order_count > 0 else (sp.get_order_count(npc, modifier) if sp else 1)
+func get_order_count(_npc: Sprite3D, _modifier: RefCounted = null) -> int:
+	return default_order_count if default_order_count > 0 else 1
+
+func pick_recipe_for_order(stats: Node = null) -> DrinkRecipe:
+	var req_ingredients := get_required_ingredients()
+	var req_drinks := get_required_drinks()
+	var matching_recipes := DrinkRegistry.get_matching_recipes(req_ingredients, stats, true, npc_id, req_drinks)
+	if matching_recipes.is_empty():
+		return null
+
+	var liked := get_liked_drinks()
+	if liked.is_empty():
+		return matching_recipes.pick_random() as DrinkRecipe
+
+	var weights: Array[float] = []
+	var total_weight := 0.0
+	for recipe in matching_recipes:
+		var w := 1.0
+		var r_id := recipe.recipe_id.to_lower().strip_edges()
+		var r_name := recipe.display_name.to_lower().strip_edges()
+		if liked.has(r_id):
+			w = float(liked[r_id])
+		elif liked.has(r_name):
+			w = float(liked[r_name])
+		weights.append(w)
+		total_weight += w
+
+	if total_weight <= 0.0:
+		return matching_recipes.pick_random() as DrinkRecipe
+
+	var roll := randf_range(0.0, total_weight)
+	var acc := 0.0
+	var last_positive: DrinkRecipe = null
+	for i in range(matching_recipes.size()):
+		var w := weights[i]
+		if w <= 0.0:
+			continue
+		last_positive = matching_recipes[i]
+		acc += w
+		if roll <= acc:
+			return last_positive
+
+	return last_positive if last_positive != null else matching_recipes.pick_random() as DrinkRecipe
+
+func generate_orders(npc: Sprite3D, modifier: RefCounted = null, stats: Node = null) -> Array[DrinkOrder]:
+	var orders: Array[DrinkOrder] = []
+	var count := maxi(1, get_order_count(npc, modifier))
 	if modifier and modifier.has_method("modify_order_count"):
 		count = maxi(1, int(modifier.modify_order_count(npc, count)))
 
-	var orders: Array[DrinkOrder] = []
-	if custom_drink_pool.is_empty():
-		for _i in range(maxi(1, count)):
-			var recipe := DrinkRegistry.pick_random_recipe(stats, species_id)
+	if not custom_drink_pool.is_empty():
+		for _i in range(count):
+			var drink_name := str(custom_drink_pool.pick_random())
+			var recipe := DrinkRegistry.get_recipe(drink_name)
 			if recipe:
-				orders.append(DrinkRegistry.create_order_from_recipe(recipe, species_id, true))
+				orders.append(DrinkRegistry.create_order_from_recipe(recipe, npc_id, true, stats))
+			else:
+				var order := DrinkOrder.new()
+				order.character_id = npc_id
+				order.ingredients[drink_name.to_lower().strip_edges()] = 1.0
+				order.ice_preference = DrinkRegistry.roll_ice_preference(DrinkRecipe.IcePreference.DONT_CARE, stats)
+				orders.append(order)
 		return orders
 
-	for _i in range(maxi(1, count)):
-		var drink_name := str(custom_drink_pool.pick_random())
-		var recipe := DrinkRegistry.get_recipe(drink_name)
+	var req_ingredients := get_required_ingredients()
+	var req_drinks := get_required_drinks()
+	for _i in range(count):
+		var recipe := pick_recipe_for_order(stats)
 		if recipe:
-			orders.append(DrinkRegistry.create_order_from_recipe(recipe, species_id, true))
+			orders.append(DrinkRegistry.create_order_from_recipe(recipe, npc_id, true, stats))
 		else:
-			var order := DrinkOrder.new()
-			order.species_id = species_id
-			order.ingredients[drink_name.to_lower().strip_edges()] = 1.0
-			order.ice_preference = DrinkRegistry.roll_ice_preference(DrinkRecipe.IcePreference.DONT_CARE)
-			orders.append(order)
+			var fallback := DrinkOrder.new()
+			fallback.character_id = npc_id
+			if not req_ingredients.is_empty():
+				var share := 1.0 / float(req_ingredients.size())
+				for ing_id in req_ingredients:
+					fallback.ingredients[ing_id] = share
+			elif not req_drinks.is_empty():
+				fallback.ingredients[str(req_drinks.pick_random())] = 1.0
+			else:
+				fallback.ingredients["gin"] = 1.0
+			fallback.ice_preference = DrinkRegistry.roll_ice_preference(DrinkRecipe.IcePreference.DONT_CARE, stats)
+			orders.append(fallback)
 	return orders
+
+func format_garnish_name(garnish_id: String) -> String:
+	var clean_g := garnish_id.to_lower().strip_edges()
+	if GARNISH_DISPLAY_NAMES.has(clean_g):
+		return str(GARNISH_DISPLAY_NAMES[clean_g])
+	return clean_g.replace("_", " ").capitalize()
+
+func format_order_text(order: DrinkOrder, base_text: String) -> String:
+	if order == null:
+		return base_text
+	var out := base_text
+	if order.recipe_name != "":
+		out += order.recipe_name + "\n"
+	if not order.garnishes.is_empty():
+		var garnish_counts: Dictionary = {}
+		var garnish_order: Array[String] = []
+		for g in order.garnishes:
+			var clean_g := str(g).to_lower().strip_edges()
+			if clean_g == "":
+				continue
+			if not garnish_counts.has(clean_g):
+				garnish_counts[clean_g] = 0
+				garnish_order.append(clean_g)
+			garnish_counts[clean_g] = int(garnish_counts[clean_g]) + 1
+		if not garnish_order.is_empty():
+			var garnish_names := PackedStringArray()
+			for g_key in garnish_order:
+				var count := int(garnish_counts[g_key])
+				garnish_names.append(format_garnish_name(g_key) + " x" + str(count))
+			out += "Garnish: " + ", ".join(garnish_names) + "\n"
+	if order.ice_preference == DrinkRecipe.IcePreference.REQUIRED:
+		out += "Ice\n"
+	if not order.required_processing.is_empty():
+		var tags := PackedStringArray()
+		for tag in order.required_processing:
+			tags.append(str(tag).capitalize())
+		out += "(" + ", ".join(tags) + ")\n"
+	return out
+
+func modify_receipt_appearance(_receipt: Node, _receipt_2d: Control) -> void:
+	pass
+
+func apply_to_preview_cup(_cup: Area3D, _order: DrinkOrder) -> void:
+	pass
+
+func on_score_drink(_served: DrinkMix, _wanted: DrinkOrder, _score_data: Dictionary) -> void:
+	pass
+
+func on_score_drink_global(_served: DrinkMix, _wanted: DrinkOrder, _score_data: Dictionary) -> void:
+	pass
+
+func get_glass_resource_multiplier(_glass: Area3D, _liquid_id: String = "") -> float:
+	return 1.0
+
+func can_accept_drink(_npc: Sprite3D) -> bool:
+	return true
+
+func prepare_cup_delivery(_npc: Sprite3D, _drink: Area3D, default_target_pos: Vector3) -> Vector3:
+	return default_target_pos
+
+func evaluate_drink_attempt(_npc: Sprite3D, _mix: DrinkMix, _wanted: DrinkOrder) -> Dictionary:
+	return {}
+
+func consume_delivered_cup(_npc: Sprite3D, _drink: Area3D) -> bool:
+	return false
+
+func on_drink_served(_npc: Sprite3D, _mix: DrinkMix, _wanted: DrinkOrder, _score_data: Dictionary) -> void:
+	pass
+
+func modify_overall_reputation_delta(_npc: Sprite3D, base_delta: float, _is_satisfactory: bool, _drink_score: float) -> float:
+	return base_delta
+
+func modify_character_reputation_delta(_npc: Sprite3D, _char_name: String, base_delta: float, _is_satisfactory: bool, _drink_score: float) -> float:
+	return base_delta
+
+func modify_payout(_npc: Sprite3D, _base_price: float, _is_satisfactory: bool, _drink_score: float, current_payment: float) -> float:
+	return current_payment
+
+func modify_tip(_npc: Sprite3D, current_tip: float, _is_satisfactory: bool, _drink_score: float) -> float:
+	return current_tip
+
+func modify_patience_replenish(_npc: Sprite3D, base_replenish: float, _drink_score: float) -> float:
+	return base_replenish
 
 func on_npc_setup(_npc: Sprite3D) -> void:
 	pass
@@ -448,7 +716,7 @@ func on_npc_setup(_npc: Sprite3D) -> void:
 func on_npc_clear(_npc: Sprite3D) -> void:
 	pass
 
-func on_npc_process(_npc: Sprite3D, _delta: float) -> void:
+func on_npc_process(_npc: Sprite3D, _delta: float, _active_tool: String = "") -> void:
 	pass
 
 func on_dialogue_started(_npc: Node, _title: String) -> void:
@@ -457,35 +725,27 @@ func on_dialogue_started(_npc: Node, _title: String) -> void:
 func on_dialogue_ended(_npc: Node, _title: String) -> void:
 	pass
 
-func on_drink_served(_npc: Sprite3D, _mix: DrinkMix, _wanted: DrinkOrder, _score_data: Dictionary) -> void:
+func can_interact_with_tool(_npc: Sprite3D, _tool_id: String, _interaction_type: String) -> bool:
+	return true
+
+func on_npc_tool_click(_npc: Sprite3D, _tool_id: String, _player: Node3D) -> bool:
+	return false
+
+func on_npc_tool_hover(_npc: Sprite3D, _tool_id: String, _is_hovered: bool) -> void:
 	pass
 
-func modify_payout(_npc: Sprite3D, _base_price: float, _is_satisfactory: bool, _drink_score: float, current_payment: float) -> float:
-	return current_payment
+func on_tool_interact_glass(_tool_id: String, _glass: Area3D, _player: Node3D) -> bool:
+	return false
 
-func modify_tip(_npc: Sprite3D, current_tip: float, _is_satisfactory: bool, _drink_score: float) -> float:
-	return current_tip
+func should_consume_glass_click(_tool_id: String, _glass: Area3D) -> bool:
+	return false
 
-static func create_default_for_species(sp: SpeciesBase) -> NPCCharacterBase:
-	var c := NPCCharacterBase.new()
-	var sp_id := sp.species_id if sp else "HUMAN"
-	c.npc_id = "default_" + sp_id.to_lower()
-	c.display_name = sp.display_name if sp else "Patron"
-	c.species_id = sp_id
-	c.is_named = false
-	c.is_default_for_species = true
-	c.can_spawn_randomly = true
-	if sp:
-		c.npc_resource_path = sp.npc_resource_path
-		c.sprite_sheet_path = sp.fallback_texture_path
-		c.hframes = sp.fallback_hframes
-		c.patience_time = sp.default_patience
-		c.npc_scale = sp.npc_scale
-		c.seat_y_offset = sp.seat_y_offset
-		c.seat_offset = sp.seat_offset
-		c.patience_y_offset = sp.patience_y_offset
-		c.patience_offset = sp.patience_offset
-		c.logo_frame = sp.logo_frame
-		c.can_be_ghost = sp.can_be_ghost
-		c.disallowed_modifiers = sp.disallowed_modifiers.duplicate()
-	return c
+func can_highlight_glass(_tool_id: String, _glass: Area3D) -> int:
+	# -1 = no opinion, 0 = force false, 1 = force true
+	return -1
+
+func on_tool_counter_action(_tool_id: String, _player: Node3D, _main_node: Node3D) -> bool:
+	return false
+
+func on_tool_world_click(_tool_id: String, _player: Node3D) -> bool:
+	return false

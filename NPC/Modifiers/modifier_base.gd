@@ -1,12 +1,13 @@
 class_name ModifierBase
 extends RefCounted
 
-# Base class for all customer modifiers (ghost, etc.)
+# Base class for all customer modifiers such as Ghost
+# Put new modifier scripts in NPC/Modifiers and NPCRegistry auto discovers them
 
-var modifier_id: String = "NONE"
+var modifier_id: String = "NONE" # uppercase id such as GHOST
 var display_name: String = "None"
 var sort_order: int = 100
-var spawn_chance: float = 0.0
+var spawn_chance: float = 0.0 # chance 0 to 1 rolled on random customer spawn
 
 func create_instance() -> ModifierBase:
 	var script_res: Script = get_script()
@@ -14,12 +15,14 @@ func create_instance() -> ModifierBase:
 		return script_res.new() as ModifierBase
 	return ModifierBase.new()
 
-func can_apply_to_species(_species_id: String, is_unique: bool = false, _stats: Node = null) -> bool:
+# Return false to prevent this modifier from rolling on specific characters or story NPCs
+func can_apply_to_character(_character_id: String, is_unique: bool = false, _stats: Node = null) -> bool:
 	return not is_unique
 
-func get_spawn_chance(_species_id: String, _stats: Node = null) -> float:
+func get_spawn_chance(_character_id: String, _stats: Node = null) -> float:
 	return spawn_chance
 
+# Called right after Base_NPC initializes its character and modifier
 func on_npc_setup(_npc: Sprite3D) -> void:
 	pass
 
@@ -32,6 +35,7 @@ func on_npc_process(_npc: Sprite3D, _delta: float, _active_tool: String) -> void
 func modify_order_count(_npc: Sprite3D, current_count: int) -> int:
 	return current_count
 
+# Runs after orders are generated so modifiers can require extra tags like spectral
 func on_generate_orders(_npc: Sprite3D, _orders: Array[DrinkOrder]) -> void:
 	pass
 
@@ -59,6 +63,7 @@ func can_accept_drink(_npc: Sprite3D) -> bool:
 func prepare_cup_delivery(_npc: Sprite3D, _drink: Area3D, default_target_pos: Vector3) -> Vector3:
 	return default_target_pos
 
+# Return a non empty dictionary with rejected true to reject a drink before normal scoring
 func evaluate_drink_attempt(_npc: Sprite3D, _mix: DrinkMix, _wanted: DrinkOrder) -> Dictionary:
 	return {}
 
@@ -71,7 +76,7 @@ func on_drink_served(_npc: Sprite3D, _mix: DrinkMix, _wanted: DrinkOrder, _score
 func modify_overall_reputation_delta(_npc: Sprite3D, base_delta: float, _is_satisfactory: bool, _drink_score: float) -> float:
 	return base_delta
 
-func modify_species_reputation_delta(_npc: Sprite3D, _race_name: String, base_delta: float, _is_satisfactory: bool, _drink_score: float) -> float:
+func modify_character_reputation_delta(_npc: Sprite3D, _char_name: String, base_delta: float, _is_satisfactory: bool, _drink_score: float) -> float:
 	return base_delta
 
 func modify_payout(_npc: Sprite3D, _base_price: float, _is_satisfactory: bool, _drink_score: float, current_payment: float) -> float:
@@ -83,6 +88,7 @@ func modify_tip(_npc: Sprite3D, current_tip: float, _is_satisfactory: bool, _dri
 func modify_patience_replenish(_npc: Sprite3D, current_replenish: float, _drink_score: float) -> float:
 	return current_replenish
 
+# Handles clicking a glass while a non hand tool is active
 func on_tool_interact_glass(_tool_id: String, _glass: Area3D, _player: Node3D) -> bool:
 	return false
 

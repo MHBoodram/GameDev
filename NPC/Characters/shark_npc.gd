@@ -1,18 +1,21 @@
+# Example story character excluded from random spawning and scheduled via add_appearance
+# Use dialogue titles story_flags in Base_NPC and condition Callables in add_appearance for branching arcs
 class_name SharkNPC
-extends NPCCharacterBase
+extends HumanSpecies
 
+# Configures Shark flags dialogue outcome titles and scripted night appearances
 func _init() -> void:
 	npc_id = "shark"
 	display_name = "Shark"
-	species_id = "HUMAN"
-	sort_order = 10
+	sort_order = 90
 	is_named = true
 	can_spawn_randomly = false
+	can_be_marketed = false
+	can_have_reputation = false
 	can_be_ghost = false
 	disallowed_modifiers = ["GHOST"]
 
 	npc_resource_path = "res://NPC/Resources/shark.tres"
-	sprite_sheet_path = "res://Assets/NPC/Human/Loan-Sheet.png"
 	hframes = 6
 	dialogue_path = "res://NPC/Dialogue/shark.dialogue"
 	patience_time = 180.0

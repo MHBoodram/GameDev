@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="NPC" format=3 uid="uid://drwx4xpfjcq8j"]
+
+[ext_resource type="Script" uid="uid://cafgtw527fei4" path="res://NPC/npc_class.gd" id="1_2n0qu"]
+[ext_resource type="Resource" uid="uid://ch8co6wygp8b0" path="res://NPC/Dialogue/jimmy.dialogue" id="1_wygb7"]
+[ext_resource type="Texture2D" uid="uid://c14lbilri3hcp" path="res://Assets/NPC/Tiny/Tiny-Sheet.png" id="3_71jny"]
+
+[resource]
+script = ExtResource("1_2n0qu")
+sprite_sheet = ExtResource("3_71jny")
+race = "TINY"
+dialogue_resource = ExtResource("1_wygb7")
+hframe = 6
+metadata/_custom_type_script = "uid://cafgtw527fei4"

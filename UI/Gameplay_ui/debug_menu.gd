@@ -23,7 +23,7 @@ var _cursor_over_debug: bool = false
 @onready var take_orders_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/OrderRow/Take_Orders
 @onready var low_patience_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/OrderRow/Low_Patience
 @onready var spawn_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/HBoxContainer/Add_NPC_Specific
-@onready var species_option: OptionButton = $TextureRect/VBoxContainer/HBoxContainer/HBoxContainer/OptionButton
+@onready var character_option: OptionButton = $TextureRect/VBoxContainer/HBoxContainer/HBoxContainer/OptionButton
 @onready var modifier_option: OptionButton = $TextureRect/VBoxContainer/HBoxContainer/HBoxContainer/ModifierOptionButton
 @onready var unlock_all_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/ItemsRow/Unlock_All
 @onready var refill_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/ItemsRow/Refill_Bottles
@@ -34,14 +34,14 @@ var _cursor_over_debug: bool = false
 @onready var add_money_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/MoneyRow/Add_Money
 @onready var sub_money_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/MoneyRow/Sub_Money
 @onready var add_rep_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/RepRow/Add_Rep
-@onready var add_species_rep_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/RepRow/Add_Species_Rep
+@onready var add_character_rep_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/RepRow/Add_Species_Rep
 
 func _ready() -> void:
 	camera = get_viewport().get_camera_3d()
 	_apply_ink_theme()
 	_disable_focus_recursive(box_root)
 	_populate_night_dropdown()
-	_populate_species_dropdown()
+	_populate_character_dropdown()
 	_populate_modifier_dropdown()
 
 	skip_tutorial_btn.pressed.connect(_on_skip_tutorial_pressed)
@@ -55,7 +55,7 @@ func _ready() -> void:
 	take_orders_btn.pressed.connect(_on_take_orders_pressed)
 	low_patience_btn.pressed.connect(_on_low_patience_pressed)
 	spawn_btn.pressed.connect(_on_spawn_pressed)
-	species_option.item_selected.connect(_on_species_option_selected)
+	character_option.item_selected.connect(_on_character_option_selected)
 	unlock_all_btn.pressed.connect(_on_unlock_all_pressed)
 	refill_btn.pressed.connect(_on_refill_pressed)
 	blood_game_btn.pressed.connect(_on_blood_game_pressed)
@@ -65,7 +65,7 @@ func _ready() -> void:
 	add_money_btn.pressed.connect(_on_add_money_pressed)
 	sub_money_btn.pressed.connect(_on_sub_money_pressed)
 	add_rep_btn.pressed.connect(_on_add_rep_pressed)
-	add_species_rep_btn.pressed.connect(_on_add_species_rep_pressed)
+	add_character_rep_btn.pressed.connect(_on_add_character_rep_pressed)
 
 	visibility_changed.connect(_on_visibility_changed)
 
@@ -93,9 +93,9 @@ func reset_state() -> void:
 		speed_btn.text = "Speed: 1x"
 	if is_instance_valid(ready_check):
 		ready_check.button_pressed = false
-	if is_instance_valid(species_option) and species_option.item_count > 0:
-		species_option.select(0)
-		_update_species_rep_button_text()
+	if is_instance_valid(character_option) and character_option.item_count > 0:
+		character_option.select(0)
+		_update_character_rep_button_text()
 	if is_instance_valid(modifier_option) and modifier_option.item_count > 0:
 		modifier_option.select(0)
 	if is_instance_valid(night_option):
@@ -120,29 +120,31 @@ func _populate_night_dropdown() -> void:
 	var default_night := mini(GameState.night + 1, GameState.max_nights)
 	night_option.select(maxi(0, default_night - 1))
 
-func _populate_species_dropdown() -> void:
-	species_option.clear()
-	species_option.add_item("Random")
-	species_option.set_item_metadata(0, "")
-	for sp in SpeciesRegistry.get_all_species():
-		species_option.add_item(sp.display_name)
-		species_option.set_item_metadata(species_option.item_count - 1, sp.species_id)
-	species_option.select(0)
-	_update_species_rep_button_text()
+func _populate_character_dropdown() -> void:
+	character_option.clear()
+	character_option.add_item("Random")
+	character_option.set_item_metadata(0, "")
+	for ch in NPCRegistry.get_all_characters():
+		if not ch.can_have_reputation:
+			continue
+		character_option.add_item(ch.display_name)
+		character_option.set_item_metadata(character_option.item_count - 1, ch.npc_id)
+	character_option.select(0)
+	_update_character_rep_button_text()
 
-func _on_species_option_selected(_index: int) -> void:
-	_update_species_rep_button_text()
+func _on_character_option_selected(_index: int) -> void:
+	_update_character_rep_button_text()
 
-func _update_species_rep_button_text() -> void:
-	if not is_instance_valid(add_species_rep_btn) or not is_instance_valid(species_option):
+func _update_character_rep_button_text() -> void:
+	if not is_instance_valid(add_character_rep_btn) or not is_instance_valid(character_option):
 		return
-	var sp_id := str(species_option.get_selected_metadata()) if species_option.selected >= 0 else ""
-	if sp_id == "":
-		add_species_rep_btn.text = "+5 Random Rep"
+	var ch_id := str(character_option.get_selected_metadata()) if character_option.selected >= 0 else ""
+	if ch_id == "":
+		add_character_rep_btn.text = "+5 Random Sp. Rep"
 	else:
-		var sp := SpeciesRegistry.get_species_or_default(sp_id)
-		var sp_name := sp.display_name if sp else sp_id
-		add_species_rep_btn.text = "+5 %s Rep" % sp_name
+		var ch := NPCRegistry.get_character_or_default(ch_id)
+		var sp_name := ch.get_species_display_name() if ch else ch_id
+		add_character_rep_btn.text = "+5 %s Rep" % sp_name
 
 func _populate_modifier_dropdown() -> void:
 	modifier_option.clear()
@@ -150,7 +152,7 @@ func _populate_modifier_dropdown() -> void:
 	modifier_option.set_item_metadata(0, "__NATURAL__")
 	modifier_option.add_item("None")
 	modifier_option.set_item_metadata(1, "__NONE__")
-	for mod in SpeciesRegistry.get_all_modifiers():
+	for mod in NPCRegistry.get_all_modifiers():
 		modifier_option.add_item(mod.display_name)
 		modifier_option.set_item_metadata(modifier_option.item_count - 1, mod.modifier_id)
 	modifier_option.select(0)
@@ -170,7 +172,7 @@ func _update_cursor_visibility() -> void:
 	var mouse_pos := get_viewport().get_mouse_position()
 	var popup_open := (
 		night_option.get_popup().visible
-		or species_option.get_popup().visible
+		or character_option.get_popup().visible
 		or modifier_option.get_popup().visible
 	)
 	var should_show := popup_open or box_root.get_global_rect().has_point(mouse_pos)
@@ -181,7 +183,7 @@ func _update_cursor_visibility() -> void:
 func _on_visibility_changed() -> void:
 	if visible:
 		_populate_night_dropdown()
-		_update_species_rep_button_text()
+		_update_character_rep_button_text()
 	_update_cursor_visibility()
 
 func _get_counter_ref() -> Node3D:
@@ -381,7 +383,7 @@ func _on_spawn_cup_pressed() -> void:
 
 	var norm_ing := order.get_normalized_ingredients()
 	if norm_ing.is_empty() and not order.require_ingredient_match:
-		var pool := target_npc.species_def.get_drink_pool(PlayerStats) if target_npc.species_def else (["gin"] as Array[String])
+		var pool := target_npc.character_def.get_drink_pool(PlayerStats) if target_npc.character_def else (["gin"] as Array[String])
 		var chosen_ing := str(pool.pick_random()) if not pool.is_empty() else "gin"
 		norm_ing[chosen_ing] = 1.0
 	var fill_target := order.ideal_fill_ratio if (order.ideal_fill_ratio > 0.0 and order.is_tiny) else 1.0
@@ -424,9 +426,9 @@ func _on_low_patience_pressed() -> void:
 func _on_spawn_pressed() -> void:
 	if not is_instance_valid(GameState.seat_manager) or GameState.seat_manager.get_empty_seat_count() <= 0:
 		return
-	var sp_id := str(species_option.get_selected_metadata()) if species_option.selected >= 0 else ""
+	var ch_id := str(character_option.get_selected_metadata()) if character_option.selected >= 0 else ""
 	var mod_id := str(modifier_option.get_selected_metadata()) if modifier_option.selected >= 0 else "__NATURAL__"
-	GameState.seat_manager.spawn_custom_customer(sp_id, mod_id)
+	GameState.seat_manager.spawn_custom_customer(ch_id, mod_id)
 
 func _on_unlock_tools_pressed() -> void:
 	if PlayerStats.unlocks.has("Tools"):
@@ -440,7 +442,7 @@ func _on_unlock_ingredients_pressed() -> void:
 	if PlayerStats.unlocks.has("Ingredients"):
 		for ing in PlayerStats.unlocks["Ingredients"]:
 			PlayerStats.unlocks["Ingredients"][ing] = true
-			SpeciesRegistry.on_ingredient_unlocked(str(ing), PlayerStats)
+			NPCRegistry.on_ingredient_unlocked(str(ing), PlayerStats)
 	if is_instance_valid(GameState.shelf_manager) and is_instance_valid(GameState.main_node):
 		GameState.shelf_manager.refresh_shelf_bottles(GameState.main_node, _get_counter_ref())
 
@@ -491,14 +493,14 @@ func _on_sub_money_pressed() -> void:
 func _on_add_rep_pressed() -> void:
 	PlayerStats.add_overall_reputation(10.0)
 
-func _on_add_species_rep_pressed() -> void:
-	var sp_id := str(species_option.get_selected_metadata()) if species_option.selected >= 0 else ""
-	var sp: SpeciesBase = null
-	if sp_id == "":
-		var all_species := SpeciesRegistry.get_all_species()
+func _on_add_character_rep_pressed() -> void:
+	var ch_id := str(character_option.get_selected_metadata()) if character_option.selected >= 0 else ""
+	var sp_name := "Human"
+	if ch_id == "":
+		var all_species := NPCRegistry.get_reputation_species_list()
 		if not all_species.is_empty():
-			sp = all_species.pick_random()
+			sp_name = str(all_species.pick_random()["display_name"])
 	else:
-		sp = SpeciesRegistry.get_species_or_default(sp_id)
-	var sp_name := sp.display_name if sp else "Human"
+		var ch := NPCRegistry.get_character_or_default(ch_id)
+		sp_name = ch.get_species_display_name() if ch else ch_id
 	PlayerStats.change_species_reputation(sp_name, 5.0)

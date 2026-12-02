@@ -34,6 +34,10 @@ var customer_satisfaction: float = 1.0
 var _dialouge_paused_patience : float = -1.0
 var max_patience: float = 90.0
 var payment_global: float = 0.0
+var _session_drinks_earned: float = 0.0
+var _session_tips_earned: float = 0.0
+var _total_spawn_wait_seconds: float = 0.0
+var _active_order_wait_seconds: float = 0.0
 var _served_scores: Array[float] = []
 var _drink_combo_logs: Array[String] = []
 var jukebox_patience_multiplier: float = 1.0
@@ -43,8 +47,8 @@ var _is_highlighted: bool = false
 var _original_modulate: Color = Color.WHITE
 
 var modifier: ModifierBase = ModifierBase.new()
-var species_def: SpeciesBase = null
-var species_state: Dictionary = {}
+var character_def: SpeciesBase = null
+var character_state: Dictionary = {}
 var base_scale: Vector3 = Vector3(0.5, 0.5, 0.5)
 var visual_scale_multiplier: float = 1.0
 var _bounce_factor: float = 1.0
@@ -78,7 +82,7 @@ const TIP_MIN_AT_PERFECT := 18.0
 const TIP_MAX_AT_PERFECT := 22.0
 const MIN_SATISFACTORY_TIP := 1.0
 const TIP_OVERALL_REP_MULTIPLIER := 0.20
-const TIP_SPECIES_REP_MULTIPLIER := 0.50
+const TIP_CHARACTER_REP_MULTIPLIER := 0.50
 const PATIENCE_TIMEOUT_PAYOUT := 0.0
 
 const COMBO_MIN_INGREDIENTS := 2
@@ -88,47 +92,46 @@ const COMBO_SHAKEN_BONUS := 0.1
 const LOW_PATIENCE_THRESHOLD_RATIO := 0.25
 const LOW_PATIENCE_SATISFACTION_DRAIN_RATE := 0.05
 const OVERALL_REP_GAIN_ON_SATISFACTORY := 1.0
-const SPECIES_REP_GAIN_ON_SATISFACTORY := 1.0
-const SPECIES_REP_LOSS_MULTIPLIER := 2.0
+const CHARACTER_REP_GAIN_ON_SATISFACTORY := 1.0
+const CHARACTER_REP_LOSS_MULTIPLIER := 2.0
 
 var _bounce_tween: Tween
 
 func _ready() -> void:
 	if npc_resource:
+		character_def = NPCRegistry.from_npc_resource(npc_resource)
 		max_patience = npc_resource.patience_time
 		texture = npc_resource.sprite_sheet
 		hframes = npc_resource.hframe
 		vframes = npc_resource.vframe if "vframe" in npc_resource and npc_resource.vframe > 0 else 1
 		dialogue_resource = npc_resource.dialogue_resource
-		species_def = SpeciesRegistry.get_species_or_default(npc_resource.race)
 	else:
-		species_def = SpeciesRegistry.get_species_or_default("HUMAN")
+		character_def = NPCRegistry.get_character_or_default("scott")
 
 	patience_timer.wait_time = max_patience
 	patience_timer.start(max_patience)
-	patient_2d._setup(max_patience, npc_resource.race if npc_resource else "HUMAN")
+	patient_2d._setup(max_patience, character_def.npc_id if character_def else "scott")
 	patient_2d._change_max_progress(max_patience)
 	patient_2d._change_curent(max_patience)
 	camera = get_viewport().get_camera_3d()
-	_apply_species_scale()
-
+	_apply_character_scale()
 
 	if not DialogueManager.dialogue_started.is_connected(_on_dialouge_started):
 		DialogueManager.dialogue_started.connect(_on_dialouge_started)
 	if not DialogueManager.dialogue_ended.is_connected(_on_dialogue_ended):
 		DialogueManager.dialogue_ended.connect(_on_dialogue_ended)
 
-func _apply_species_scale() -> void:
-	base_scale = species_def.npc_scale if species_def else Vector3(0.5, 0.5, 0.5)
+func _apply_character_scale() -> void:
+	base_scale = character_def.get_effective_scale() if character_def else Vector3(0.5, 0.5, 0.5)
 	visual_scale_multiplier = 1.0
 	_refresh_visual_scale()
-	var p_scale: float = species_def.patience_scale if species_def else 1.0
+	var p_scale: float = character_def.patience_scale if character_def else 1.0
 	var patience_sprite := get_node_or_null("Sprite3D") as Sprite3D
 	if patience_sprite and base_scale.x > 0.01:
 		var inv_factor := minf(10.0, 0.5 / base_scale.x)
 		patience_sprite.scale = Vector3.ONE * (inv_factor * p_scale)
 	_update_patience_transform()
-	_sync_hitbox_to_standard(species_def.get_seat_offset() if species_def else Vector3.ZERO)
+	_sync_hitbox_to_standard(character_def.get_seat_offset() if character_def else Vector3.ZERO)
 
 func _get_sprite_top_local_y() -> float:
 	if texture == null:
@@ -194,7 +197,7 @@ func _update_patience_transform() -> void:
 	if not patience_sprite:
 		return
 	patience_sprite.render_priority = maxi(2, patience_sprite.render_priority)
-	var p_offset := species_def.get_patience_offset() if species_def and species_def.has_method("get_patience_offset") else Vector3.ZERO
+	var p_offset := character_def.get_patience_offset() if character_def and character_def.has_method("get_patience_offset") else Vector3.ZERO
 	var eff_scale_y := maxf(absf(scale.y), 0.001)
 	var eff_scale_z := maxf(absf(scale.z), 0.001)
 	var world_gap_local := PATIENCE_WORLD_GAP / eff_scale_y
@@ -247,16 +250,30 @@ func _get_tool_controller() -> ToolController:
 		return GameState.player.get("tool_controller") as ToolController
 	return null
 
-func _get_race_display_name() -> String:
-	if species_def:
-		return species_def.display_name
-	var fallback_sp := SpeciesRegistry.get_species_or_default(npc_resource.race if npc_resource else "")
-	return fallback_sp.display_name if fallback_sp else "Human"
+func _get_character_display_name() -> String:
+	if character_def:
+		return character_def.get_speaker_name()
+	return "Scott"
+
+func _get_species_display_name() -> String:
+	if character_def:
+		return character_def.get_species_display_name()
+	return "Human"
+
+func get_character_id() -> String:
+	if character_def and character_def.npc_id != "":
+		return character_def.npc_id
+	if npc_resource:
+		if "npc_id" in npc_resource and str(npc_resource.get("npc_id")).strip_edges() != "":
+			return str(npc_resource.get("npc_id")).to_lower().strip_edges()
+		if npc_resource.npc_name.strip_edges() != "":
+			return npc_resource.npc_name.to_lower().strip_edges()
+	return ""
 
 func _process(delta: float) -> void:
 	var active_tool := _get_active_tool()
-	if species_def:
-		species_def.on_npc_process(self, delta, active_tool)
+	if character_def:
+		character_def.on_npc_process(self, delta, active_tool)
 	if modifier:
 		modifier.on_npc_process(self, delta, active_tool)
 
@@ -268,6 +285,10 @@ func _process(delta: float) -> void:
 
 	if _dialouge_paused_patience >= 0.0:
 		return
+	if not is_leaving and not GameState.night_paused:
+		_total_spawn_wait_seconds += delta
+		if has_receipt_spawned:
+			_active_order_wait_seconds += delta
 	if max_patience > 0.0 and patience_left < max_patience * LOW_PATIENCE_THRESHOLD_RATIO:
 		var drain_rate: float = (1.0 - patience_left / (max_patience * LOW_PATIENCE_THRESHOLD_RATIO)) * LOW_PATIENCE_SATISFACTION_DRAIN_RATE * delta
 		customer_satisfaction = maxf(0.0, customer_satisfaction - drain_rate)
@@ -278,11 +299,15 @@ func setup_npc(npc_source: NPC, seat: int, rec_marker: Marker3D, patience: float
 	recipt_marker = rec_marker
 	has_receipt_spawned = false
 	payment_global = 0.0
+	_session_drinks_earned = 0.0
+	_session_tips_earned = 0.0
+	_total_spawn_wait_seconds = 0.0
+	_active_order_wait_seconds = 0.0
 	_served_scores.clear()
 	_drink_combo_logs.clear()
 	emo = "netural"
 	is_leaving = false
-	species_state.clear()
+	character_state.clear()
 	pixel_size = 0.01
 	modulate = Color.WHITE
 	_original_modulate = Color.WHITE
@@ -291,13 +316,17 @@ func setup_npc(npc_source: NPC, seat: int, rec_marker: Marker3D, patience: float
 	dialogue_tip_bonus = 0.0
 	dialogue_tip_multiplier = 1.0
 	_locked_frame = -1
-	SpeciesRegistry.clear_npc_visuals(self)
+	NPCRegistry.clear_npc_visuals(self)
 	GameState.play_sfx("play_entranto")
+
+	character_def = NPCRegistry.from_npc_resource(npc_resource)
 
 	if patience > 0.0:
 		max_patience = patience
 	elif npc_source and npc_source.patience_time > 0.0:
 		max_patience = npc_source.patience_time
+	elif character_def:
+		max_patience = character_def.get_effective_patience()
 	else:
 		max_patience = 90.0
 
@@ -309,41 +338,38 @@ func setup_npc(npc_source: NPC, seat: int, rec_marker: Marker3D, patience: float
 	unique_talk = (starting_dialogue != "start")
 	can_talk = (starting_dialogue != "tutorial_walk")
 
-	species_def = SpeciesRegistry.get_species_or_default(npc_resource.race if npc_resource else "HUMAN")
-
 	if npc_resource:
-		texture = npc_resource.sprite_sheet
-		hframes = npc_resource.hframe
-		vframes = npc_resource.vframe if "vframe" in npc_resource and npc_resource.vframe > 0 else 1
-		dialogue_resource = npc_resource.dialogue_resource
-		if dialogue_resource == null and species_def:
-			dialogue_resource = species_def.get_fallback_dialogue_resource()
-		patient_2d._setup(max_patience, npc_resource.race)
-	elif species_def:
-		var fallback_res := species_def.get_npc_resource()
+		texture = npc_resource.sprite_sheet if npc_resource.sprite_sheet != null else (character_def.get_sprite_sheet() if character_def else null)
+		hframes = npc_resource.hframe if npc_resource.hframe > 0 else (character_def.get_effective_hframes() if character_def else 1)
+		vframes = npc_resource.vframe if "vframe" in npc_resource and npc_resource.vframe > 0 else (character_def.get_effective_vframes() if character_def else 1)
+		dialogue_resource = npc_resource.dialogue_resource if npc_resource.dialogue_resource != null else (character_def.get_dialogue_resource() if character_def else null)
+		patient_2d._setup(max_patience, character_def.npc_id if character_def else "scott")
+	elif character_def:
+		var fallback_res := character_def.build_runtime_npc_resource()
 		if fallback_res:
 			texture = fallback_res.sprite_sheet
 			hframes = fallback_res.hframe
 			dialogue_resource = fallback_res.dialogue_resource
-		patient_2d._setup(max_patience, species_def.species_id)
+		patient_2d._setup(max_patience, character_def.npc_id)
 
-	_apply_species_scale()
+	_apply_character_scale()
 	patient_2d._change_max_progress(max_patience)
 	patient_2d._change_curent(max_patience)
 	if is_instance_valid(patient_2d) and patient_2d.has_method("_recipt_hide"):
 		patient_2d._recipt_hide()
 	customer_satisfaction = 1.0
 
-	var race_id := species_def.species_id if species_def else (npc_resource.race if npc_resource else "HUMAN")
+	var char_id := character_def.npc_id if character_def else "scott"
 	if forced_modifier != "":
-		modifier = SpeciesRegistry.create_modifier_for_species(forced_modifier, race_id, unique_talk, PlayerStats)
+		modifier = NPCRegistry.create_modifier_for_character(forced_modifier, char_id, unique_talk, PlayerStats, character_def)
 	else:
-		modifier = SpeciesRegistry.roll_modifier(race_id, unique_talk, PlayerStats)
+		modifier = NPCRegistry.roll_modifier(char_id, unique_talk, PlayerStats, character_def)
 
 	if modifier:
 		modifier.on_npc_setup(self)
-	if species_def:
-		species_def.on_npc_setup(self)
+	if character_def:
+		character_def.on_npc_setup(self)
+	_talking(false)
 
 func _institate(npc_source: NPC, seat: int, rec_marker: Marker3D, patience: float = 90.0, starting_dialogue: String = "start") -> void:
 	setup_npc(npc_source, seat, rec_marker, patience, starting_dialogue)
@@ -356,7 +382,7 @@ func talk() -> void:
 	if not unique_talk:
 		var tool_ctrl := _get_tool_controller()
 		var active_tool := _get_active_tool()
-		var can_talk_with_tool: bool = tool_ctrl.can_npc_interact_with_tool(self, "talk") if tool_ctrl else ((not species_def or species_def.can_interact_with_tool(self, active_tool, "talk")) and (not modifier or modifier.can_interact_with_tool(self, active_tool, "talk")))
+		var can_talk_with_tool: bool = tool_ctrl.can_npc_interact_with_tool(self, "talk") if tool_ctrl else ((not character_def or character_def.can_interact_with_tool(self, active_tool, "talk")) and (not modifier or modifier.can_interact_with_tool(self, active_tool, "talk")))
 		if not can_talk_with_tool:
 			if tool_ctrl:
 				tool_ctrl.handle_npc_click(self, GameState.player)
@@ -379,7 +405,7 @@ func can_accept_drink() -> bool:
 	var base_ok: bool = not is_leaving and drink_list.size() > 0 and has_receipt_spawned and not GameState.is_dialogue_open
 	if not base_ok:
 		return false
-	if species_def and not species_def.can_accept_drink(self):
+	if character_def and not character_def.can_accept_drink(self):
 		return false
 	if modifier and not modifier.can_accept_drink(self):
 		return false
@@ -405,7 +431,7 @@ func show_floating_feedback(message: String) -> void:
 	label3d.font_size = 48
 	label3d.outline_size = 12
 	label3d.modulate = Color(1.0, 0.9, 0.35, 1.0)
-	var p_scale: float = species_def.patience_scale if species_def else 1.0
+	var p_scale: float = character_def.patience_scale if character_def else 1.0
 	var inv := 0.5 / maxf(base_scale.x, 0.01)
 	label3d.scale = Vector3.ONE * (minf(10.0, inv) * p_scale)
 	label3d.position = Vector3(0.0, 1.35, 0.1)
@@ -420,7 +446,7 @@ func _moving_to(to: Marker3D) -> void:
 	var tween = get_tree().create_tween()
 	tween.set_trans(Tween.TRANS_SINE)
 	tween.set_ease(Tween.EASE_OUT)
-	var offset := species_def.get_seat_offset() if species_def else Vector3.ZERO
+	var offset := character_def.get_seat_offset() if character_def else Vector3.ZERO
 	tween.tween_property(self, "position", to.position + offset, 0.8)
 	current_state = State.SIT
 	await tween.finished
@@ -438,8 +464,6 @@ func _moving_to(to: Marker3D) -> void:
 var _base_position: Vector3
 var _base_scale: Vector3
 var _idle_tween: Tween
-
-
 
 func start_idle() -> void:
 	stop_idle()
@@ -493,7 +517,7 @@ func deliver_cup(glass: Glasses) -> void:
 	var handled := false
 	if modifier and modifier.consume_delivered_cup(self, glass):
 		handled = true
-	elif species_def and species_def.consume_delivered_cup(self, glass):
+	elif character_def and character_def.consume_delivered_cup(self, glass):
 		handled = true
 	if not handled:
 		glass._dranked()
@@ -503,12 +527,15 @@ func receive_drink(mix: DrinkMix) -> float:
 	if want == null:
 		return 0.0
 
+	var wait_seconds: float = _active_order_wait_seconds if has_receipt_spawned else _total_spawn_wait_seconds
+	PlayerStats.record_customer_wait(wait_seconds)
+
 	var wanted_order: DrinkOrder = want if want is DrinkOrder else DrinkOrder.from_legacy_want(want)
 	var attempt_override: Dictionary = modifier.evaluate_drink_attempt(self, mix, wanted_order) if modifier else {}
-	if not attempt_override.get("rejected", false) and species_def:
-		var species_override := species_def.evaluate_drink_attempt(self, mix, wanted_order)
-		if not species_override.is_empty():
-			attempt_override = species_override
+	if not attempt_override.get("rejected", false) and character_def:
+		var char_override := character_def.evaluate_drink_attempt(self, mix, wanted_order)
+		if not char_override.is_empty():
+			attempt_override = char_override
 
 	if attempt_override.get("rejected", false):
 		var override_score: float = float(attempt_override.get("score", 0.0))
@@ -539,8 +566,11 @@ func receive_drink(mix: DrinkMix) -> float:
 	var is_satisfactory: bool = drink_score >= SATISFACTORY_THRESHOLD
 	score_data["is_satisfactory"] = is_satisfactory
 
-	if species_def:
-		species_def.on_drink_served(self, mix, wanted_order, score_data)
+	if drink_score >= HudIndicators.SCORE_THRESHOLD_PERFECT:
+		PlayerStats.record_perfect_drink()
+
+	if character_def:
+		character_def.on_drink_served(self, mix, wanted_order, score_data)
 	if modifier:
 		modifier.on_drink_served(self, mix, wanted_order, score_data)
 
@@ -587,8 +617,8 @@ func _obtain_drink(drink: Variant) -> float:
 
 func _replenish_patience(drink_score: float) -> void:
 	var replenish_time := REPLENISH_BASE_TIME * drink_score
-	if species_def:
-		replenish_time = species_def.modify_patience_replenish(self, replenish_time, drink_score)
+	if character_def:
+		replenish_time = character_def.modify_patience_replenish(self, replenish_time, drink_score)
 	if modifier:
 		replenish_time = modifier.modify_patience_replenish(self, replenish_time, drink_score)
 	if replenish_time > 0.0:
@@ -596,25 +626,27 @@ func _replenish_patience(drink_score: float) -> void:
 		patience_timer.start(maxf(0.01, new_patience))
 
 func _apply_reputation_impact(is_satisfactory: bool, drink_score: float) -> void:
-	var race_name := _get_race_display_name()
+	var species_name := _get_species_display_name()
 	if is_satisfactory:
 		var overall_delta: float = OVERALL_REP_GAIN_ON_SATISFACTORY
-		var species_delta: float = SPECIES_REP_GAIN_ON_SATISFACTORY
-		if species_def:
-			overall_delta = species_def.modify_overall_reputation_delta(self, overall_delta, true, drink_score)
-			species_delta = species_def.modify_species_reputation_delta(self, race_name, species_delta, true, drink_score)
+		var species_delta: float = CHARACTER_REP_GAIN_ON_SATISFACTORY
+		if character_def:
+			overall_delta = character_def.modify_overall_reputation_delta(self, overall_delta, true, drink_score)
+			species_delta = character_def.modify_character_reputation_delta(self, species_name, species_delta, true, drink_score)
 		if modifier:
 			overall_delta = modifier.modify_overall_reputation_delta(self, overall_delta, true, drink_score)
-			species_delta = modifier.modify_species_reputation_delta(self, race_name, species_delta, true, drink_score)
+			species_delta = modifier.modify_character_reputation_delta(self, species_name, species_delta, true, drink_score)
 		PlayerStats.add_overall_reputation(overall_delta)
-		PlayerStats.change_species_reputation(race_name, species_delta)
+		if not character_def or character_def.can_have_reputation:
+			PlayerStats.change_species_reputation(species_name, species_delta)
 	else:
-		var species_delta: float = -((1.0 - drink_score) * SPECIES_REP_LOSS_MULTIPLIER)
-		if species_def:
-			species_delta = species_def.modify_species_reputation_delta(self, race_name, species_delta, false, drink_score)
+		var species_delta: float = -((1.0 - drink_score) * CHARACTER_REP_LOSS_MULTIPLIER)
+		if character_def:
+			species_delta = character_def.modify_character_reputation_delta(self, species_name, species_delta, false, drink_score)
 		if modifier:
-			species_delta = modifier.modify_species_reputation_delta(self, race_name, species_delta, false, drink_score)
-		PlayerStats.change_species_reputation(race_name, species_delta)
+			species_delta = modifier.modify_character_reputation_delta(self, species_name, species_delta, false, drink_score)
+		if not character_def or character_def.can_have_reputation:
+			PlayerStats.change_species_reputation(species_name, species_delta)
 
 func _calculate_combo(mix: DrinkMix, wanted_order: DrinkOrder, is_satisfactory: bool, serve_combo_data: Dictionary = {}) -> Dictionary:
 	var result := {
@@ -687,6 +719,7 @@ func _calculate_combo(mix: DrinkMix, wanted_order: DrinkOrder, is_satisfactory: 
 	return result
 
 func _get_tip_breakdown(drink_score: float, is_satisfactory: bool) -> Dictionary:
+	var species_name := _get_species_display_name()
 	if not is_satisfactory or drink_score < SATISFACTORY_THRESHOLD:
 		return {
 			"is_satisfactory": false,
@@ -696,9 +729,10 @@ func _get_tip_breakdown(drink_score: float, is_satisfactory: bool) -> Dictionary
 			"score_tip": 0.0,
 			"overall_rep": PlayerStats.overall_reputation,
 			"overall_rep_bonus": 0.0,
-			"species_name": _get_race_display_name(),
-			"species_rep": 0.0,
-			"species_rep_bonus": 0.0,
+			"character_name": species_name,
+			"species_name": species_name,
+			"character_rep": 0.0,
+			"character_rep_bonus": 0.0,
 			"raw_tip": 0.0
 		}
 
@@ -707,11 +741,10 @@ func _get_tip_breakdown(drink_score: float, is_satisfactory: bool) -> Dictionary
 	var max_tip := lerpf(TIP_MAX_AT_THRESHOLD, TIP_MAX_AT_PERFECT, t)
 	var score_tip := randf_range(min_tip, max_tip)
 
-	var race_name := _get_race_display_name()
-	var group_rep: float = PlayerStats.get_species_reputation(race_name)
+	var group_rep: float = PlayerStats.get_species_reputation(species_name) if (not character_def or character_def.can_have_reputation) else 0.0
 	var overall_bonus := PlayerStats.overall_reputation * TIP_OVERALL_REP_MULTIPLIER
-	var species_bonus := group_rep * TIP_SPECIES_REP_MULTIPLIER
-	var raw_tip := score_tip + overall_bonus + species_bonus
+	var char_bonus := group_rep * TIP_CHARACTER_REP_MULTIPLIER
+	var raw_tip := score_tip + overall_bonus + char_bonus
 
 	return {
 		"is_satisfactory": true,
@@ -721,9 +754,10 @@ func _get_tip_breakdown(drink_score: float, is_satisfactory: bool) -> Dictionary
 		"score_tip": score_tip,
 		"overall_rep": PlayerStats.overall_reputation,
 		"overall_rep_bonus": overall_bonus,
-		"species_name": race_name,
-		"species_rep": group_rep,
-		"species_rep_bonus": species_bonus,
+		"character_name": species_name,
+		"species_name": species_name,
+		"character_rep": group_rep,
+		"character_rep_bonus": char_bonus,
 		"raw_tip": raw_tip
 	}
 
@@ -744,18 +778,18 @@ func _get_base_drink_price(mix: DrinkMix) -> float:
 	return total_price
 
 func _calculate_payout(drink_score: float, is_satisfactory: bool, combo_data: Dictionary = {}, mix: DrinkMix = null) -> void:
-	var race_name := _get_race_display_name()
+	var char_name := _get_character_display_name()
 	var score_factor := drink_score if SCALE_BASE_PAYOUT_BY_SCORE else 1.0
 	var quality_mult := SATISFACTORY_PAYOUT_MULTIPLIER if is_satisfactory else UNSATISFACTORY_PAYOUT_MULTIPLIER
 	var base_price := _get_base_drink_price(mix) if mix != null else BASE_DRINK_PRICE
 	var base_payout := base_price * score_factor * quality_mult
 	var payment := base_payout
 
-	var after_species_payout := payment
-	if species_def:
-		after_species_payout = species_def.modify_payout(self, base_price, is_satisfactory, drink_score, payment)
-	var species_payout_delta := after_species_payout - payment
-	payment = after_species_payout
+	var after_char_payout := payment
+	if character_def:
+		after_char_payout = character_def.modify_payout(self, base_price, is_satisfactory, drink_score, payment)
+	var char_payout_delta := after_char_payout - payment
+	payment = after_char_payout
 
 	var after_mod_payout := payment
 	if modifier:
@@ -771,8 +805,8 @@ func _calculate_payout(drink_score: float, is_satisfactory: bool, combo_data: Di
 		var tip := raw_tip
 		if modifier:
 			tip = modifier.modify_tip(self, tip, is_satisfactory, drink_score)
-		if species_def:
-			tip = species_def.modify_tip(self, tip, is_satisfactory, drink_score)
+		if character_def:
+			tip = character_def.modify_tip(self, tip, is_satisfactory, drink_score)
 		final_tip = maxf(MIN_SATISFACTORY_TIP, roundf(tip * dialogue_tip_multiplier + dialogue_tip_bonus))
 	else:
 		final_tip = maxf(0.0, roundf(dialogue_tip_bonus)) if dialogue_tip_bonus > 0.0 else 0.0
@@ -789,7 +823,14 @@ func _calculate_payout(drink_score: float, is_satisfactory: bool, combo_data: Di
 		payment = pre_combo_payment * combo_multiplier
 		combo_bonus = payment - pre_combo_payment
 	payment = roundf(payment)
-	payment_global += payment * jukebox_payout_multiplier
+	var final_payment_with_jukebox := payment * jukebox_payout_multiplier
+	payment_global += final_payment_with_jukebox
+	if final_payment_with_jukebox > 0.0 and pre_combo_payment > 0.0:
+		var tip_ratio := clampf(final_tip / pre_combo_payment, 0.0, 1.0)
+		var tip_share := snappedf(final_payment_with_jukebox * tip_ratio, 0.01)
+		var drink_share := final_payment_with_jukebox - tip_share
+		_session_drinks_earned += drink_share
+		_session_tips_earned += tip_share
 	_payment_given = false
 
 	var drink_num := _served_scores.size()
@@ -806,15 +847,15 @@ func _calculate_payout(drink_score: float, is_satisfactory: bool, combo_data: Di
 	else:
 		_drink_combo_logs.append("Drink #%d: None (0%%, x1.00) | $%.2f" % [drink_num, payment])
 
-	print("Payout (Seat #%d, %s)" % [seat_num, race_name])
+	print("Payout (Seat #%d, %s)" % [seat_num, char_name])
 	print("  Base Drink Price: $%.2f (base=$%.2f, score=%.3f, score_factor=%.3f, quality_mult=%.2f, satisfactory=%s)" % [base_payout, base_price, drink_score, score_factor, quality_mult, str(is_satisfactory)])
-	if not is_zero_approx(species_payout_delta) or not is_zero_approx(mod_payout_delta):
-		print("  Payout Modifiers: species=%+.2f, modifier=%+.2f" % [species_payout_delta, mod_payout_delta])
+	if not is_zero_approx(char_payout_delta) or not is_zero_approx(mod_payout_delta):
+		print("  Payout Modifiers: character=%+.2f, modifier=%+.2f" % [char_payout_delta, mod_payout_delta])
 	if is_satisfactory:
 		print("  Tip Modifiers:")
 		print("    - Drink score (%.3f): $%.2f [range: $%.2f - $%.2f]" % [drink_score, float(tip_info["score_tip"]), float(tip_info["min_tip"]), float(tip_info["max_tip"])])
 		print("    - Overall rep (%.1f): +$%.2f" % [float(tip_info["overall_rep"]), float(tip_info["overall_rep_bonus"])])
-		print("    - Species rep (%s: %.1f): +$%.2f" % [str(tip_info["species_name"]), float(tip_info["species_rep"]), float(tip_info["species_rep_bonus"])])
+		print("    - Species rep (%s: %.1f): +$%.2f" % [str(tip_info["species_name"]), float(tip_info["character_rep"]), float(tip_info["character_rep_bonus"])])
 		print("  Final Tip: $%.2f" % final_tip)
 	else:
 		print("  Tip: $%.2f (Unsatisfactory drink score %.3f < %.2f)" % [final_tip, drink_score, SATISFACTORY_THRESHOLD])
@@ -868,6 +909,9 @@ func _give_payment() -> void:
 			print("  " + entry)
 		_drink_combo_logs.clear()
 	print("[Payout] Giving final payment: $%.2f" % payment_global)
+	PlayerStats.record_night_earnings(_session_drinks_earned, _session_tips_earned, payment_global)
+	_session_drinks_earned = 0.0
+	_session_tips_earned = 0.0
 	PlayerStats._change_money(PlayerStats.money + payment_global)
 	payment_global = 0.0
 	_payment_given = true
@@ -878,11 +922,16 @@ func _give_payment() -> void:
 
 # Orders
 func _make_order_from_name(drink_name: String) -> DrinkOrder:
-	var sp_id := species_def.species_id if species_def else "HUMAN"
+	var char_id := character_def.npc_id if character_def else "scott"
+	var sp_id := character_def.get_species_id() if character_def else "HUMAN"
 	var recipe := DrinkRegistry.get_recipe(drink_name)
 	if recipe:
-		return DrinkRegistry.create_order_from_recipe(recipe, sp_id, true)
+		var recipe_order := DrinkRegistry.create_order_from_recipe(recipe, char_id, true)
+		if recipe_order.species_id == "":
+			recipe_order.species_id = sp_id
+		return recipe_order
 	var order := DrinkOrder.new()
+	order.character_id = char_id
 	order.species_id = sp_id
 	order.ingredients[drink_name.to_lower().strip_edges()] = 1.0
 	order.ice_preference = DrinkRegistry.roll_ice_preference(DrinkRecipe.IcePreference.DONT_CARE)
@@ -891,7 +940,8 @@ func _make_order_from_name(drink_name: String) -> DrinkOrder:
 func _want_drink() -> Array:
 	if speaking_title == "tutorial_walk":
 		var tutorial_order := DrinkOrder.new()
-		tutorial_order.species_id = species_def.species_id if species_def else "HUMAN"
+		tutorial_order.character_id = character_def.npc_id if character_def else "shark"
+		tutorial_order.species_id = character_def.get_species_id() if character_def else "HUMAN"
 		tutorial_order.ingredients["gin"] = 1.0
 		drink_list.push_back(tutorial_order)
 		return drink_list.duplicate()
@@ -905,15 +955,15 @@ func _want_drink() -> Array:
 			modifier.on_generate_orders(self, typed)
 		return drink_list.duplicate()
 
-	if species_def:
-		var generated := species_def.generate_orders(self, modifier, PlayerStats)
+	if character_def:
+		var generated := character_def.generate_orders(self, modifier, PlayerStats)
 		if modifier:
 			modifier.on_generate_orders(self, generated)
 		for order in generated:
 			drink_list.push_back(order)
 	else:
-		var fallback_recipe := DrinkRegistry.pick_random_recipe(PlayerStats, "HUMAN")
-		var fallback_order := DrinkRegistry.create_order_from_recipe(fallback_recipe, "HUMAN", true) if fallback_recipe else _make_order_from_name("gin")
+		var fallback_recipe := DrinkRegistry.pick_random_recipe(PlayerStats, "scott")
+		var fallback_order := DrinkRegistry.create_order_from_recipe(fallback_recipe, "scott", true) if fallback_recipe else _make_order_from_name("gin")
 		var fallback_orders: Array[DrinkOrder] = [fallback_order]
 		if modifier:
 			modifier.on_generate_orders(self, fallback_orders)
@@ -934,8 +984,8 @@ func _item_print() -> String:
 		for ing_name in ing_dict:
 			var pct: int = int(round(float(ing_dict[ing_name]) * 100.0))
 			total += str(ing_name) + " " + str(pct) + "%\n"
-		if species_def:
-			total = species_def.format_order_text(order, total)
+		if character_def:
+			total = character_def.format_order_text(order, total)
 		if modifier:
 			total = modifier.format_order_text(order, total)
 	elif cup is Array:
@@ -974,11 +1024,12 @@ func _add_recipt() -> void:
 	if has_receipt_spawned or drink_list.is_empty():
 		return
 	has_receipt_spawned = true
+	_active_order_wait_seconds = 0.0
 	if is_instance_valid(patient_2d) and patient_2d.has_method("_recipt_hide"):
 		patient_2d._recipt_hide()
-	var race_name: String = species_def.species_id if species_def else (npc_resource.race if npc_resource else "")
+	var char_id: String = character_def.npc_id if character_def else get_character_id()
 	if GameState.seat_manager:
-		GameState.seat_manager.add_receipt(seat_num, str(_item_print()), race_name)
+		GameState.seat_manager.add_receipt(seat_num, str(_item_print()), char_id)
 
 func _leaving() -> void:
 	if is_leaving:
@@ -1001,6 +1052,7 @@ func _on_patience_timer_timeout() -> void:
 	if is_leaving:
 		return
 	patience_timer.stop()
+	PlayerStats.record_customer_timeout()
 	print("[Payout] Patience timed out (seat #%d) -> PATIENCE_TIMEOUT_PAYOUT: $%.2f" % [seat_num, PATIENCE_TIMEOUT_PAYOUT])
 	PlayerStats._change_money(PlayerStats.money + PATIENCE_TIMEOUT_PAYOUT)
 	if GameState.seat_manager:
@@ -1049,9 +1101,13 @@ func add_tip(amount: float) -> void:
 	if drink_list.size() > 0:
 		dialogue_tip_bonus += amount
 	elif not _payment_given:
+		var prev_global := payment_global
 		payment_global = maxf(0.0, payment_global + amount * _last_combo_multiplier)
+		_session_tips_earned = maxf(0.0, _session_tips_earned + (payment_global - prev_global))
 	else:
 		add_money(amount)
+		if amount > 0.0:
+			PlayerStats.night_tips_earned += amount
 
 func change_tip(amount: float) -> void:
 	add_tip(amount)
@@ -1070,20 +1126,26 @@ func add_rep(delta: float) -> void:
 	if not is_zero_approx(delta):
 		PlayerStats.change_overall_reputation(delta)
 
-func change_rep(overall_delta: float, species_delta: float = 0.0) -> void:
+func change_rep(overall_delta: float, char_delta: float = 0.0) -> void:
 	if not is_zero_approx(overall_delta):
 		PlayerStats.change_overall_reputation(overall_delta)
-	if not is_zero_approx(species_delta):
-		add_species_rep(species_delta)
+	if not is_zero_approx(char_delta):
+		add_character_rep(char_delta)
 
-func add_species_rep(delta: float, target_species: String = "") -> void:
+func add_character_rep(delta: float, target_character: String = "") -> void:
 	if is_zero_approx(delta):
 		return
-	var s_name := target_species if target_species != "" else _get_race_display_name()
-	PlayerStats.change_species_reputation(s_name, delta)
+	var target_name := target_character if target_character != "" else _get_species_display_name()
+	PlayerStats.change_species_reputation(target_name, delta)
+
+func change_character_rep(delta: float, target_character: String = "") -> void:
+	add_character_rep(delta, target_character)
+
+func add_species_rep(delta: float, target_species: String = "") -> void:
+	add_character_rep(delta, target_species)
 
 func change_species_rep(delta: float, target_species: String = "") -> void:
-	add_species_rep(delta, target_species)
+	add_character_rep(delta, target_species)
 
 func set_expression(expr_name: String) -> void:
 	emo = expr_name
@@ -1198,14 +1260,14 @@ func _on_area_3d_mouse_entered() -> void:
 	if tool_ctrl:
 		tool_ctrl.handle_npc_hover(self, true)
 	else:
-		if species_def:
-			species_def.on_npc_tool_hover(self, active_tool, true)
+		if character_def:
+			character_def.on_npc_tool_hover(self, active_tool, true)
 		if modifier:
 			modifier.on_npc_tool_hover(self, active_tool, true)
 	if not can_talk or speaking_title == "" or speaking_title == null:
 		return
 	if not unique_talk:
-		var can_hover: bool = tool_ctrl.can_npc_interact_with_tool(self, "hover") if tool_ctrl else ((not species_def or species_def.can_interact_with_tool(self, active_tool, "hover")) and (not modifier or modifier.can_interact_with_tool(self, active_tool, "hover")))
+		var can_hover: bool = tool_ctrl.can_npc_interact_with_tool(self, "hover") if tool_ctrl else ((not character_def or character_def.can_interact_with_tool(self, active_tool, "hover")) and (not modifier or modifier.can_interact_with_tool(self, active_tool, "hover")))
 		if not can_hover:
 			return
 	if GameState.player:
@@ -1219,8 +1281,8 @@ func _on_area_3d_mouse_exited() -> void:
 	if tool_ctrl:
 		tool_ctrl.handle_npc_hover(self, false)
 	else:
-		if species_def:
-			species_def.on_npc_tool_hover(self, active_tool, false)
+		if character_def:
+			character_def.on_npc_tool_hover(self, active_tool, false)
 		if modifier:
 			modifier.on_npc_tool_hover(self, active_tool, false)
 	if GameState.player:
@@ -1239,6 +1301,11 @@ func _talking(open_mouth: bool = false) -> void:
 	var total_frames := maxi(1, hframes * vframes)
 	if _locked_frame >= 0:
 		frame = clampi(_locked_frame, 0, total_frames - 1)
+		return
+
+	if character_def and not character_def.expressions.is_empty():
+		var resolved := character_def.resolve_expression(emo, open_mouth, hframes, vframes)
+		frame = clampi(int(resolved.get("frame", 0)), 0, total_frames - 1)
 		return
 
 	if npc_resource and "expressions" in npc_resource and npc_resource.expressions is Dictionary and npc_resource.expressions.has(emo):

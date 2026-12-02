@@ -53,6 +53,14 @@ static func _has_ingredient_unlock(key: String, stats: Node) -> bool:
 				return bool(ing_dict[k])
 	return true
 
+static func _append_clean_string_list(target: Array[String], raw_list: Variant) -> void:
+	if not (raw_list is Array):
+		return
+	for item in raw_list:
+		var clean_item := str(item).to_lower().strip_edges()
+		if clean_item != "" and not target.has(clean_item):
+			target.append(clean_item)
+
 static func _build_recipe(data: Dictionary) -> DrinkRecipe:
 	var recipe := DrinkRecipe.new()
 	recipe.recipe_id = str(data.get("id", data.get("recipe_id", ""))).to_lower().strip_edges()
@@ -96,12 +104,10 @@ static func _build_recipe(data: Dictionary) -> DrinkRecipe:
 			if clean_tag != "" and not recipe.processing.has(clean_tag):
 				recipe.processing.append(clean_tag)
 
-	var raw_species: Variant = data.get("allowed_species", [])
-	if raw_species is Array:
-		for sp in raw_species:
-			var clean_sp := str(sp).to_lower().strip_edges()
-			if clean_sp != "" and not recipe.allowed_species.has(clean_sp):
-				recipe.allowed_species.append(clean_sp)
+	_append_clean_string_list(recipe.allowed_species, data.get("allowed_species", []))
+	_append_clean_string_list(recipe.disallowed_species, data.get("disallowed_species", data.get("excluded_species", [])))
+	_append_clean_string_list(recipe.allowed_characters, data.get("allowed_characters", []))
+	_append_clean_string_list(recipe.disallowed_characters, data.get("disallowed_characters", data.get("excluded_characters", [])))
 
 	return recipe
 
@@ -126,12 +132,53 @@ static func get_recipe(id_or_name: String) -> DrinkRecipe:
 static func is_recipe_allowed_for_species(recipe: DrinkRecipe, species_id: String = "") -> bool:
 	if recipe == null:
 		return false
-	if recipe.allowed_species.is_empty():
-		return true
 	var clean_sp := species_id.to_lower().strip_edges()
 	if clean_sp == "":
 		return true
+	var sp := NPCRegistry.get_species(clean_sp)
+	if sp != null:
+		clean_sp = sp.get_species_id().to_lower().strip_edges()
+	if recipe.disallowed_species.has(clean_sp):
+		return false
+	if recipe.allowed_species.is_empty():
+		if recipe.allowed_characters.is_empty():
+			return true
+		return recipe.allowed_characters.has(clean_sp)
 	return recipe.allowed_species.has(clean_sp)
+
+static func is_recipe_allowed_for_character(recipe: DrinkRecipe, character_id: String = "") -> bool:
+	if recipe == null:
+		return false
+	var clean_id := character_id.to_lower().strip_edges()
+	if clean_id == "":
+		return true
+
+	var ch := NPCRegistry.get_character(clean_id)
+	var clean_sp := ""
+	if ch != null:
+		clean_sp = ch.get_species_id().to_lower().strip_edges()
+	else:
+		var sp := NPCRegistry.get_species(clean_id)
+		if sp != null:
+			clean_sp = sp.get_species_id().to_lower().strip_edges()
+
+	# Character-level overrides take precedence over species rules
+	if ch != null:
+		if recipe.disallowed_characters.has(clean_id):
+			return false
+		if recipe.allowed_characters.has(clean_id):
+			return true
+
+	# Species-level rules
+	if clean_sp != "" and recipe.disallowed_species.has(clean_sp):
+		return false
+	if clean_sp != "" and recipe.allowed_characters.has(clean_sp):
+		return true
+	if not recipe.allowed_species.is_empty():
+		return clean_sp != "" and recipe.allowed_species.has(clean_sp)
+	if not recipe.allowed_characters.is_empty():
+		return recipe.allowed_characters.has(clean_id)
+	return true
 
 static func is_recipe_unlocked(recipe: DrinkRecipe, stats: Node = null) -> bool:
 	if recipe == null:
@@ -187,15 +234,15 @@ static func is_recipe_unlocked(recipe: DrinkRecipe, stats: Node = null) -> bool:
 
 	return true
 
-static func get_available_recipes(stats: Node = null, species_id: String = "") -> Array[DrinkRecipe]:
+static func get_available_recipes(stats: Node = null, character_id: String = "") -> Array[DrinkRecipe]:
 	ensure_loaded()
 	var available: Array[DrinkRecipe] = []
 	for recipe in _ordered_recipes:
-		if is_recipe_unlocked(recipe, stats) and is_recipe_allowed_for_species(recipe, species_id):
+		if is_recipe_unlocked(recipe, stats) and is_recipe_allowed_for_character(recipe, character_id):
 			available.append(recipe)
 	if available.is_empty():
 		for recipe in _ordered_recipes:
-			if is_recipe_allowed_for_species(recipe, species_id):
+			if is_recipe_allowed_for_character(recipe, character_id):
 				available.append(recipe)
 	if available.is_empty():
 		available.assign(_ordered_recipes)
@@ -229,9 +276,9 @@ static func recipe_matches_drinks(recipe: DrinkRecipe, required_drinks: Array[St
 			return true
 	return not has_filter
 
-static func get_matching_recipes(required_ingredients: Array[String], stats: Node = null, include_locked_fallback: bool = false, species_id: String = "", required_drinks: Array[String] = []) -> Array[DrinkRecipe]:
+static func get_matching_recipes(required_ingredients: Array[String], stats: Node = null, include_locked_fallback: bool = false, character_id: String = "", required_drinks: Array[String] = []) -> Array[DrinkRecipe]:
 	ensure_loaded()
-	var pool := get_available_recipes(stats, species_id)
+	var pool := get_available_recipes(stats, character_id)
 	if required_ingredients.is_empty() and required_drinks.is_empty():
 		return pool
 
@@ -242,18 +289,18 @@ static func get_matching_recipes(required_ingredients: Array[String], stats: Nod
 
 	if matches.is_empty() and include_locked_fallback:
 		for recipe in _ordered_recipes:
-			if is_recipe_allowed_for_species(recipe, species_id) and recipe_matches_ingredients(recipe, required_ingredients) and recipe_matches_drinks(recipe, required_drinks):
+			if is_recipe_allowed_for_character(recipe, character_id) and recipe_matches_ingredients(recipe, required_ingredients) and recipe_matches_drinks(recipe, required_drinks):
 				matches.append(recipe)
 
 	return matches
 
-static func pick_random_recipe(stats: Node = null, species_id: String = "") -> DrinkRecipe:
-	if species_id.strip_edges() != "":
-		var sp := SpeciesRegistry.get_species(species_id)
-		if sp:
-			return sp.pick_recipe_for_order(stats)
+static func pick_random_recipe(stats: Node = null, character_id: String = "") -> DrinkRecipe:
+	if character_id.strip_edges() != "":
+		var ch := NPCRegistry.get_character(character_id)
+		if ch:
+			return ch.pick_recipe_for_order(stats)
 
-	var pool := get_available_recipes(stats, species_id)
+	var pool := get_available_recipes(stats, character_id)
 	if pool.is_empty():
 		return null
 	return pool.pick_random() as DrinkRecipe
@@ -266,12 +313,13 @@ static func roll_ice_preference(base_preference: int = DrinkRecipe.IcePreference
 		return base_preference
 	return DrinkRecipe.IcePreference.REQUIRED if randf() < 0.5 else DrinkRecipe.IcePreference.FORBIDDEN
 
-static func create_order_from_recipe(recipe: DrinkRecipe, species_id: String = "", roll_ice: bool = true, stats: Node = null) -> DrinkOrder:
+static func create_order_from_recipe(recipe: DrinkRecipe, character_id: String = "", roll_ice: bool = true, stats: Node = null) -> DrinkOrder:
 	if recipe == null:
 		return DrinkOrder.new()
 	var target_stats := _resolve_stats(stats)
 	var order := DrinkOrder.from_recipe(recipe)
-	order.species_id = species_id
+	order.character_id = character_id
+	order.species_id = NPCRegistry.get_species_id_for(character_id)
 	order.accepted_garnishes = recipe.accepted_garnishes.duplicate()
 	if target_stats != null and not _has_ingredient_unlock("Garnishes", target_stats):
 		order.garnishes.clear()

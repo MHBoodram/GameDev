@@ -2,11 +2,12 @@
 
 [ext_resource type="Resource" uid="uid://drm40ru8srhic" path="res://NPC/Dialogue/Slime.dialogue" id="1_5khnq"]
 [ext_resource type="Script" uid="uid://cafgtw527fei4" path="res://NPC/npc_class.gd" id="1_833r4"]
-[ext_resource type="Texture2D" uid="uid://ja6v0xypngdy" path="res://Assets/NPC/Slime/slime1.png" id="3_40qpv"]
+[ext_resource type="Texture2D" uid="uid://bwmomyccyro0e" path="res://Assets/NPC/Slime/slime-Sheet.png" id="3_am4xw"]
 
 [resource]
 script = ExtResource("1_833r4")
-sprite_sheet = ExtResource("3_40qpv")
+sprite_sheet = ExtResource("3_am4xw")
 race = "SLIME"
 dialogue_resource = ExtResource("1_5khnq")
+hframe = 6
 metadata/_custom_type_script = "uid://cafgtw527fei4"

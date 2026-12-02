@@ -1,7 +1,7 @@
 class_name DrinkScorer
 extends RefCounted
 
-# handles base drink scoring and sends species and modifier drink rules to SpeciesRegistry
+# handles base drink scoring and sends character and modifier drink rules to NPCRegistry
 
 const SATISFACTORY_THRESHOLD := 0.6
 
@@ -175,7 +175,7 @@ static func score_drink(served: DrinkMix, wanted: DrinkOrder, scoring_params: Di
 		"is_satisfactory": false
 	}
 
-	SpeciesRegistry.apply_drink_scoring_hooks(served, wanted, result)
+	NPCRegistry.apply_drink_scoring_hooks(served, wanted, result)
 
 	var final_score := clampf(float(result["score"]), 0.0, 1.0)
 	var hook_delta := final_score - pre_hooks_score

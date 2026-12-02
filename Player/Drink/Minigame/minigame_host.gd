@@ -10,6 +10,7 @@ signal minigame_finished(game_name: String, result: Variant)
 const BLOOD_GAME_SCENE := preload("res://Player/Drink/Minigame/Blood/BloodMinigame.tscn")
 const LEMON_GAME_SCENE := preload("res://Player/Drink/Minigame/Lemon/LemonMinigame.tscn")
 const ICE_GAME_SCENE := preload("res://Player/Drink/Minigame/Ice/IceMinigame.tscn")
+const FISHING_GAME_SCENE := preload("res://Player/Drink/Minigame/Fishing/FishingMinigame.tscn")
 
 var is_minigame_active: bool = false
 var current_minigame_instance: Node = null
@@ -38,6 +39,35 @@ func start_lemon_minigame(host_parent: Node, player_node: Node3D, garnish_item: 
 
 func start_ice_minigame(host_parent: Node, player_node: Node3D, garnish_item: GarnishItem) -> void:
 	_start_garnish_slice_minigame(ICE_GAME_SCENE, "ice", host_parent, player_node, garnish_item, false)
+
+func start_fishing_minigame(host_parent: Node, player_node: Node3D, on_finished: Callable = Callable()) -> void:
+	if is_minigame_active or not is_instance_valid(host_parent):
+		return
+
+	is_minigame_active = true
+	_lock_player_and_ui(player_node, true)
+
+	var game_instance := FISHING_GAME_SCENE.instantiate()
+	current_minigame_instance = game_instance
+	host_parent.add_child(game_instance)
+	minigame_started.emit("fishing")
+
+	var result_box := {"result": "cancelled"}
+	if game_instance.has_signal("finished"):
+		game_instance.finished.connect(func(res: String) -> void:
+			result_box["result"] = res
+		, CONNECT_ONE_SHOT)
+
+	game_instance.tree_exited.connect(func() -> void:
+		is_minigame_active = false
+		current_minigame_instance = null
+		_lock_player_and_ui(player_node, false)
+
+		var final_result := str(result_box["result"])
+		if on_finished.is_valid():
+			on_finished.call(final_result)
+		minigame_finished.emit("fishing", final_result)
+	, CONNECT_ONE_SHOT)
 
 func _start_garnish_slice_minigame(
 	game_scene: PackedScene,

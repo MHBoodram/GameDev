@@ -1,18 +1,10 @@
 class_name DrinkDefinitions
 extends RefCounted
 
-# - id / recipe_id (String)
-# - display_name (String)
-# - ingredients (Dictionary: ingredient_id -> ratio/amount)
-# - garnishes (Array[String])
-# - accepted_garnishes (Array[String])
-# - processing_tags / processing (Array[String])
-# - required_glass (String: "", "beer", "shot")
-# - ice_preference (DrinkRecipe.IcePreference, defaults to DONT_CARE which allows Ice or No Ice)
-# - is_alcoholic (bool)
-# - allowed_species (Array[String], empty means any species)
+# Table for all cocktail recipes and valid garnish ids
+# DrinkRegistry reads DEFINITIONS to build DrinkRecipe objects and filter them by unlocks and species
 
-const GARNISHES: Array[String] = [
+const GARNISHES: Array[String] = [ # list of garnish ids recognized by DrinkMix and DrinkScorer
 	"herb",
 	"cherry",
 	"olive",
@@ -22,7 +14,7 @@ const GARNISHES: Array[String] = [
 	"ice_ball",
 ]
 
-const DEFINITIONS: Array[Dictionary] = [
+const DEFINITIONS: Array[Dictionary] = [ # add new recipes here with id display_name ingredients garnishes processing_tags and optional species filters
 	{
 		"id": "gum",
 		"display_name": "Gum",

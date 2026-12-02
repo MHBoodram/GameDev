@@ -4,8 +4,6 @@ extends SpeciesBase
 const LIKED_DRINKS: Dictionary = {
 	"the_king_slime": 30,
 }
-const REQUIRED_INGREDIENTS: Array[String] = []
-const REQUIRED_DRINKS: Array[String] = []
 
 const SPLIT_SCALE_MULTIPLIER := 0.75
 const SATISFACTORY_BONUS_MULTIPLIER := 1.0
@@ -13,32 +11,27 @@ const UNSATISFACTORY_BONUS_MULTIPLIER := 0.0
 
 func _init() -> void:
 	species_id = "SLIME"
-	display_name = "Slime"
-	sort_order = 3
+	species_display_name = "Slime"
+	species_sort_order = 3
 	logo_frame = 7
-	npc_resource_path = "res://NPC/Resources/slime.tres"
-	fallback_texture_path = "res://Assets/NPC/Slime/slime1.png"
-	fallback_hframes = 1
-	base_spawn_weight = 2.0
-	default_marketing_weight = 1.0
-	spawn_randomly = true
+	icon_texture_path = "res://Assets/NPC/UI/slime.png"
 	can_be_ghost = false
 	disallowed_modifiers = ["GHOST"]
 
 func is_unlocked(stats: Node = null) -> bool:
-	# Appears rarely once another random-spawning species besides Human is unlocked
-	for sp in SpeciesRegistry.get_all_species():
-		if sp.species_id == species_id or sp.species_id == "HUMAN":
-			continue
-		if sp.spawn_randomly and sp.is_unlocked(stats):
+	if not super.is_unlocked(stats):
+		return false
+	if stats == null:
+		return false
+	if stats.has_method("has_knife_unlock") and stats.has_knife_unlock(false):
+		return true
+	if stats.has_method("has_unlock"):
+		if stats.has_unlock("Ingredients", "Blood") or stats.has_unlock("Ingredients", "Mag") or stats.has_unlock("Tools", "Fishing_Rod"):
 			return true
-	return false
+	return GameState != null and GameState.night >= 2
 
 func get_order_count(_npc: Sprite3D, _modifier: RefCounted = null) -> int:
 	return randi_range(1, 3)
-
-func get_drink_pool(stats: Node = null) -> Array[String]:
-	return super.get_drink_pool(stats)
 
 func modify_payout(_npc: Sprite3D, base_price: float, is_satisfactory: bool, _drink_score: float, current_payment: float) -> float:
 	var mult := SATISFACTORY_BONUS_MULTIPLIER if is_satisfactory else UNSATISFACTORY_BONUS_MULTIPLIER
@@ -49,8 +42,9 @@ func modify_payout(_npc: Sprite3D, base_price: float, is_satisfactory: bool, _dr
 func on_npc_setup(npc: Sprite3D) -> void:
 	if not is_instance_valid(npc):
 		return
-	var raw_state: Variant = npc.get("species_state")
+	var raw_state: Variant = npc.get("character_state")
 	if raw_state is Dictionary:
+		raw_state["is_slime"] = true
 		raw_state["sliced"] = false
 		raw_state["is_split_child"] = false
 
@@ -67,6 +61,9 @@ func on_npc_tool_click(npc: Sprite3D, tool_id: String, player: Node3D) -> bool:
 		return false
 	if not _is_slime_npc(npc):
 		return false
+	var target_ch: SpeciesBase = npc.get("character_def") as SpeciesBase
+	if target_ch == null or target_ch.get_script() != get_script():
+		return false
 	if "is_leaving" in npc and npc.is_leaving:
 		return true
 	if "unique_talk" in npc and npc.unique_talk:
@@ -80,7 +77,7 @@ func on_npc_tool_click(npc: Sprite3D, tool_id: String, player: Node3D) -> bool:
 	if ShakerMinigame.active:
 		return true
 
-	var raw_state: Variant = npc.get("species_state")
+	var raw_state: Variant = npc.get("character_state")
 	if not (raw_state is Dictionary):
 		return false
 	var state: Dictionary = raw_state
@@ -105,23 +102,28 @@ func on_npc_tool_click(npc: Sprite3D, tool_id: String, player: Node3D) -> bool:
 	if npc.has_method("set_highlight"):
 		npc.set_highlight(false)
 
-	var child_npc: Base_NPC = GameState.seat_manager.spawn_customer_by_species(self)
+	var child_source: NPC = target_ch.build_runtime_npc_resource()
+	var child_npc: Base_NPC = GameState.seat_manager.spawn_customer(child_source, target_ch.get_effective_patience())
 	if not is_instance_valid(child_npc):
 		state["sliced"] = false
 		return true
 
-	child_npc.species_state["sliced"] = true
-	child_npc.species_state["is_split_child"] = true
+	child_npc.character_state["is_slime"] = true
+	child_npc.character_state["sliced"] = true
+	child_npc.character_state["is_split_child"] = true
 
-	_play_slime_sfx(npc)
+	_play_slime_sfx()
 	_animate_split(npc, child_npc)
 	return true
 
 func _is_slime_npc(npc: Sprite3D) -> bool:
 	if not is_instance_valid(npc):
 		return false
-	var target_sp: SpeciesBase = npc.get("species_def") as SpeciesBase
-	return target_sp != null and target_sp.species_id == species_id
+	var raw_state: Variant = npc.get("character_state")
+	if raw_state is Dictionary and bool(raw_state.get("is_slime", false)):
+		return true
+	var target_ch: SpeciesBase = npc.get("character_def") as SpeciesBase
+	return target_ch is SlimeSpecies
 
 func _can_slice(npc: Sprite3D) -> bool:
 	if not _is_slime_npc(npc):
@@ -130,13 +132,13 @@ func _can_slice(npc: Sprite3D) -> bool:
 		return false
 	if "unique_talk" in npc and npc.unique_talk:
 		return false
-	var raw_state: Variant = npc.get("species_state")
+	var raw_state: Variant = npc.get("character_state")
 	if not (raw_state is Dictionary):
 		return false
 	var state: Dictionary = raw_state
 	return not state.get("sliced", false) and not state.get("is_split_child", false)
 
-func _play_slime_sfx(_context_node: Node = null) -> void:
+func _play_slime_sfx() -> void:
 	GameState.play_sfx("play_stab")
 	GameState.play_sfx("play_slime")
 

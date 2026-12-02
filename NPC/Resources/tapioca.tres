@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="NPC" format=3 uid="uid://dd3kbnjv3e7lu"]
+
+[ext_resource type="Resource" uid="uid://b1frdkgqlcdbh" path="res://NPC/Dialogue/Tapioca.dialogue" id="1_3aab4"]
+[ext_resource type="Script" uid="uid://cafgtw527fei4" path="res://NPC/npc_class.gd" id="1_ufprd"]
+[ext_resource type="Texture2D" uid="uid://dkqs14a0yr4ef" path="res://Assets/NPC/Slime/slime_girl-Sheet.png" id="3_d48g1"]
+
+[resource]
+script = ExtResource("1_ufprd")
+sprite_sheet = ExtResource("3_d48g1")
+race = "SLIME"
+dialogue_resource = ExtResource("1_3aab4")
+hframe = 6
+metadata/_custom_type_script = "uid://cafgtw527fei4"

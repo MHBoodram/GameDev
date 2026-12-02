@@ -1,27 +1,22 @@
 class_name VampireSpecies
 extends SpeciesBase
 
-const LIKED_DRINKS: Dictionary = {}
 const REQUIRED_INGREDIENTS: Array[String] = [
 	"blood",
 ]
-const REQUIRED_DRINKS: Array[String] = []
 
 func _init() -> void:
 	species_id = "VAMPIRE"
-	display_name = "Vampire"
-	sort_order = 2
+	species_display_name = "Vampire"
+	species_sort_order = 2
 	logo_frame = 9
-	npc_resource_path = "res://NPC/Resources/cesti.tres"
-	fallback_texture_path = "res://Assets/NPC/Vampire/Cesti-Sheet.png"
-	fallback_hframes = 10
-	base_spawn_weight = 2.0
-	default_marketing_weight = 1.0
-	spawn_randomly = true
+	icon_texture_path = "res://Assets/NPC/UI/vampire.png"
 	can_be_ghost = false
 	disallowed_modifiers = ["GHOST"]
 
 func is_unlocked(stats: Node = null) -> bool:
+	if not super.is_unlocked(stats):
+		return false
 	if stats == null:
 		return false
 	if stats.has_method("has_unlock") and not stats.has_unlock("Ingredients", "Blood"):
@@ -31,12 +26,12 @@ func is_unlocked(stats: Node = null) -> bool:
 	return true
 
 func on_ingredient_unlocked(ingredient_key: String, stats: Node = null) -> void:
-	if stats == null:
+	if stats == null or display_name == "":
 		return
 	var lower := ingredient_key.to_lower().strip_edges()
 	if lower == "blood" or lower == "knife":
-		if stats.has_method("set_species_marketing"):
-			stats.set_species_marketing(display_name, 1.0)
+		if stats.has_method("set_character_marketing"):
+			stats.set_character_marketing(display_name, 1.0)
 
 func get_drink_pool(stats: Node = null) -> Array[String]:
 	var pool := super.get_drink_pool(stats)

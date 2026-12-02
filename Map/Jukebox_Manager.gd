@@ -51,6 +51,7 @@ func _activate(mode: int) -> String:
 		return "insufficient_funds"
 
 	PlayerStats._change_money(PlayerStats.money - COST)
+	PlayerStats.record_jukebox_expense(float(COST))
 	active_mode = mode
 	effect_time_left = EFFECT_SECONDS
 	CooldownManager.start(COOLDOWN_ID, COOLDOWN_SECONDS, {

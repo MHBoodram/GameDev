@@ -1,3 +1,5 @@
+# Controls the post shift scene flow from Shark quota check to ShopKeeper upgrades
+# Dialogue calls _check_money _setup_shop_scene _go_next and _finished_night to step through phases
 extends Node3D
 
 enum ShopPhase {
@@ -28,10 +30,10 @@ const SHOP_FF_SCOPE := "afternight_shop"
 @onready var night_timer: Timer = $Night_Time
 @onready var counter: Node3D = $Coutner
 @onready var shopkeeper = $ShopKeeper
-var shop_phase : ShopPhase = ShopPhase.NONE
+var shop_phase : ShopPhase = ShopPhase.NONE # tracks current shop step to prevent double transitions
 var ingredient_picked : bool = false
 var drink_picked : bool = false
-var upgrade_time : bool = false
+var upgrade_time : bool = false # true once free picks finish and paid shop upgrades spawn
 var _is_advancing_shop : bool = false
 var _is_finishing_night : bool = false
 var _pending_choices : Array = []
@@ -60,6 +62,7 @@ func _exit_tree() -> void:
 	FastForward.end_scope(SUMMARY_FF_SCOPE)
 	FastForward.end_scope(SHOP_FF_SCOPE)
 
+# Plays the receipt summary tween and deducts quota from PlayerStats money
 func _check_money() -> void:
 	FastForward.begin_scope(SUMMARY_FF_SCOPE, {
 		"duration": summary_fast_forward_duration,
@@ -82,7 +85,10 @@ func _close_light_bar():
 	tween.tween_property($Viewport,"modulate:a",0,0)
 	await $new_bar._close_light()
 
+# Swaps out the loan shark visitor and reveals the ShopKeeper shelf setup
 func _setup_shop_scene() -> void:
+	var tween = get_tree().create_tween()
+	tween.tween_property($SpotLight3D,"light_energy",0,1)
 	FastForward.begin_scope(SHOP_FF_SCOPE, {
 		"duration": shop_fast_forward_duration,
 		"allow_when_dialogue_open": false,
@@ -99,6 +105,9 @@ func _setup_shop_scene() -> void:
 		FastForward.end_scope(SHOP_FF_SCOPE)
 		return
 	$ShopKeeper.show()
+	var tween2 = get_tree().create_tween()
+	
+	tween2.tween_property($SpotLight3D,"light_energy",3,1)
 	await $new_bar._setup_shop_scene()
 	$Player.in_shop = true
 	await _open_light()
@@ -114,6 +123,7 @@ func _reset_night():
 		PlayerStats.reset_night_reputation_gains()
 		get_tree().change_scene_to_file("res://Main3D.tscn")
 
+# Advances GameState to the next night and transitions back to Main3D
 func _finished_night():
 	if _is_finishing_night:
 		return
@@ -172,6 +182,7 @@ func _enable_choices(choices_list: Array) -> void:
 		if is_instance_valid(node) and not node.is_queued_for_deletion() and node.has_method("_enable"):
 			node._enable()
 
+# Advances from intro to free Drinks pick then free Ingredients pick then paid Upgrades
 func _go_next() -> void:
 	if shop_phase == ShopPhase.TRANSITIONING or shop_phase == ShopPhase.FINISHING:
 		return
@@ -290,6 +301,7 @@ func _advance_shop_step() -> void:
 		shopkeeper.can_talk = true
 
 
+# Spawns up to 3 free ChoiceButton options from locked Drinks or Ingredients
 func _produce_unlocks_pick_3(pick: String = "Ingredients") -> void:
 	var temp_array = _get_available_unlocks(pick)
 	print("Temp_array",temp_array)
@@ -368,6 +380,7 @@ func _build_upgrade_shop_pool(exclude_active_choices: bool = false) -> Array[Dic
 
 	return pool
 
+# Populates the paid shop shelf markers using UpgradeRegistry and buyable Ingredients
 func _produce_upgrades() -> void:
 	var pool := _build_upgrade_shop_pool()
 	print("Temp_array", pool)
@@ -423,6 +436,7 @@ func _produce_upgrades() -> void:
 	if is_instance_valid(last_tween) and last_tween.is_running():
 		await last_tween.finished
 
+# Clears current shop items and respawns a fresh set of upgrades
 func _reroll_shop() -> void:
 	if not upgrade_time or _is_advancing_shop or _is_finishing_night:
 		return

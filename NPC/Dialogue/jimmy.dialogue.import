@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=15
+type="Resource"
+uid="uid://ch8co6wygp8b0"
+path="res://.godot/imported/jimmy.dialogue-12c9c36f0264a85207a1113d46d706af.tres"
+
+[deps]
+
+source_file="res://NPC/Dialogue/jimmy.dialogue"
+dest_files=["res://.godot/imported/jimmy.dialogue-12c9c36f0264a85207a1113d46d706af.tres"]
+
+[params]
+
+defaults=true

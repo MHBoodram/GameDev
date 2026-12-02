@@ -101,7 +101,7 @@ func _apply_ink_theme() -> void:
 		quota_title_label.add_theme_constant_override("outline_size", 0)
 
 	if is_instance_valid(ledger_card):
-		InkTheme.apply_panel_variant(ledger_card, "cream", false, Vector4(12.0, 9.0, 12.0, 10.0))
+		InkTheme.apply_panel_variant(ledger_card, "cream", false, Vector4(9.0, 6.0, 9.0, 7.0))
 	if is_instance_valid(money_title_label):
 		money_title_label.add_theme_font_override("font", ink_font)
 		money_title_label.add_theme_color_override("font_color", InkTheme.INK_SEPIA_TITLE)
@@ -136,22 +136,30 @@ func _setup_reputation_hud() -> void:
 		child.queue_free()
 	_species_rep_entries.clear()
 
+	species_grid.columns = 3
+	species_grid.add_theme_constant_override("h_separation", 4)
+	species_grid.add_theme_constant_override("v_separation", 3)
+
 	PlayerStats.sync_species_registry()
 	var ink_font := InkTheme.get_font()
 
 	var chip_style := StyleBoxFlat.new()
 	chip_style.bg_color = InkTheme.KRAFT_CARD
 	chip_style.set_border_width_all(0)
-	chip_style.set_corner_radius_all(5)
-	chip_style.content_margin_left = 7.0
-	chip_style.content_margin_top = 3.0
-	chip_style.content_margin_right = 7.0
-	chip_style.content_margin_bottom = 3.0
+	chip_style.set_corner_radius_all(4)
+	chip_style.content_margin_left = 5.0
+	chip_style.content_margin_top = 2.0
+	chip_style.content_margin_right = 5.0
+	chip_style.content_margin_bottom = 2.0
 	chip_style.anti_aliasing = false
 
-	for sp in SpeciesRegistry.get_all_species():
+	for sp_info in NPCRegistry.get_reputation_species_list():
+		var sp_id := str(sp_info["species_id"])
+		var sp_name := str(sp_info["display_name"])
+		var sp_icon_key := str(sp_info.get("icon_key", sp_id.to_lower()))
+
 		var chip := PanelContainer.new()
-		chip.name = "Rep_" + sp.species_id
+		chip.name = "Rep_" + sp_id.to_lower()
 		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		chip.set_meta("_ink_paper_styled", true)
@@ -159,26 +167,30 @@ func _setup_reputation_hud() -> void:
 
 		var hbox := HBoxContainer.new()
 		hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hbox.add_theme_constant_override("separation", 4)
+		hbox.add_theme_constant_override("separation", 3)
 		chip.add_child(hbox)
 
-		var icon_tex := TextIcons.get_icon_texture(sp.species_id.to_lower())
+		var icon_tex: Texture2D = TextIcons.get_icon_texture(sp_icon_key)
+		if icon_tex == null and sp_info.get("icon_texture") is Texture2D:
+			icon_tex = sp_info.get("icon_texture") as Texture2D
+
 		if icon_tex != null:
-			var icon_rect := TextureRect.new()
-			icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			icon_rect.texture = icon_tex
-			icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			icon_rect.custom_minimum_size = Vector2(20.0, 20.0)
-			icon_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			hbox.add_child(icon_rect)
+			var sp_icon := TextureRect.new()
+			sp_icon.name = "Icon"
+			sp_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			sp_icon.texture = icon_tex
+			sp_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			sp_icon.custom_minimum_size = Vector2(18.0, 18.0)
+			sp_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			sp_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			sp_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			hbox.add_child(sp_icon)
 		else:
 			var sp_lbl := Label.new()
 			sp_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			sp_lbl.text = sp.display_name.left(3)
+			sp_lbl.text = sp_name
 			sp_lbl.add_theme_font_override("font", ink_font)
-			sp_lbl.add_theme_font_size_override("font_size", 20)
+			sp_lbl.add_theme_font_size_override("font_size", 16)
 			sp_lbl.add_theme_color_override("font_color", InkTheme.INK_SEPIA_TITLE)
 			sp_lbl.add_theme_constant_override("outline_size", 0)
 			hbox.add_child(sp_lbl)
@@ -190,14 +202,15 @@ func _setup_reputation_hud() -> void:
 		val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		val_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		val_lbl.add_theme_font_override("font", ink_font)
-		val_lbl.add_theme_font_size_override("font_size", 22)
+		val_lbl.add_theme_font_size_override("font_size", 18)
 		val_lbl.add_theme_color_override("font_color", InkTheme.INK_DARK)
 		val_lbl.add_theme_constant_override("outline_size", 0)
 		hbox.add_child(val_lbl)
 
 		species_grid.add_child(chip)
-		_species_rep_entries[sp.display_name.to_lower()] = {
-			"species": sp,
+		_species_rep_entries[sp_name.to_lower()] = {
+			"species_id": sp_id,
+			"display_name": sp_name,
 			"chip": chip,
 			"label": val_lbl,
 		}
@@ -230,21 +243,22 @@ func _sync_reputation_display() -> void:
 		NumberInterpolator.set_number(overall_rep_value, ov, "", "", _rep_decimals(ov))
 	for key in _species_rep_entries.keys():
 		var entry: Dictionary = _species_rep_entries[key]
-		var sp := entry["species"] as SpeciesBase
+		var sp_name := str(entry["display_name"])
 		var lbl := entry["label"] as Label
-		if sp and is_instance_valid(lbl):
-			var sp_rep := PlayerStats.get_species_reputation(sp.display_name)
+		if is_instance_valid(lbl):
+			var sp_rep := PlayerStats.get_species_reputation(sp_name)
 			NumberInterpolator.set_number(lbl, sp_rep, "", "", _rep_decimals(sp_rep))
 	_refresh_species_unlock_states()
 
 func _refresh_species_unlock_states() -> void:
 	for key in _species_rep_entries.keys():
 		var entry: Dictionary = _species_rep_entries[key]
-		var sp := entry["species"] as SpeciesBase
+		var sp_id := str(entry["species_id"])
+		var sp_name := str(entry["display_name"])
 		var chip := entry["chip"] as PanelContainer
-		if not sp or not is_instance_valid(chip):
+		if not is_instance_valid(chip):
 			continue
-		var unlocked := sp.is_unlocked(PlayerStats) or PlayerStats.get_species_reputation(sp.display_name) > 0.001
+		var unlocked := NPCRegistry.is_species_unlocked(sp_id, PlayerStats) or PlayerStats.get_species_reputation(sp_name) > 0.001
 		var target_alpha := 1.0 if unlocked else 0.48
 		if not is_equal_approx(chip.modulate.a, target_alpha):
 			chip.modulate.a = target_alpha
@@ -256,9 +270,9 @@ func _on_overall_reputation_changed(new_value: float, _delta: float) -> void:
 func _on_species_reputation_changed(species_name: String, new_value: float, _delta: float) -> void:
 	var key := species_name.to_lower().strip_edges()
 	if not _species_rep_entries.has(key):
-		var sp := SpeciesRegistry.get_species(species_name)
-		if sp:
-			key = sp.display_name.to_lower()
+		var info := NPCRegistry.get_species_info(species_name)
+		if not info.is_empty():
+			key = str(info["display_name"]).to_lower()
 	if _species_rep_entries.has(key):
 		var entry: Dictionary = _species_rep_entries[key]
 		var lbl := entry["label"] as Label
@@ -481,7 +495,12 @@ func _refresh_banner_icons() -> void:
 	for child in banner_icons.get_children():
 		child.queue_free()
 	for upgrade in PlayerStats.get_all_upgrades():
-		if upgrade.banner_species == "":
+		var banner_targets: Array[String] = []
+		if not upgrade.banner_species.is_empty():
+			banner_targets = upgrade.banner_species
+		elif not upgrade.banner_characters.is_empty():
+			banner_targets = upgrade.banner_characters
+		if banner_targets.is_empty():
 			continue
 		var level := upgrade.get_level(PlayerStats)
 		if level <= 0:
@@ -503,6 +522,5 @@ func _refresh_banner_icons() -> void:
 		var bonus_percent := roundi(upgrade.effect_per_level * float(level) * 100.0)
 		TooltipManager.set_tooltip_data(icon, {
 			"title": upgrade.get_display_name(),
-			"body": "%s spawn weight increased by %d%%."
-			% [upgrade.banner_species, bonus_percent],
-			})
+			"body": "%s spawn weight increased by %d%%." % [", ".join(banner_targets), bonus_percent],
+		})

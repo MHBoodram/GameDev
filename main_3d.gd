@@ -16,6 +16,7 @@ func _ready() -> void:
 	if is_instance_valid(debug_menu):
 		debug_menu.queue_free()
 		debug_menu = null
+	PlayerStats.reset_night_stats()
 	GameState.register_subsystems(self, player, night_timer, world_environment, sun, counter)
 	PlayerStats.money = PlayerStats.previous_money
 	FastForward.begin_scope(OPENING_FF_SCOPE, {

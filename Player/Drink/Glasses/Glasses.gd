@@ -139,7 +139,7 @@ func get_ideal_fill_ratios() -> Array[float]:
 	if target_fill_ratio >= 0.0:
 		return [clampf(target_fill_ratio, 0.05, 1.0)]
 	if drink_mix != null and drink_mix.is_tiny:
-		return [TinySpecies.IDEAL_FILL_RATIO]
+		return [SpeciesBase.TINY_IDEAL_FILL_RATIO]
 
 	var ratios: Array[float] = []
 	if GameState and is_instance_valid(GameState.seat_manager):
@@ -305,7 +305,7 @@ func sync_garnish_visuals() -> void:
 		garnish_visuals.sync_from_mix(drink_mix)
 
 func get_resource_usage_multiplier(liquid_id: String = "") -> float:
-	return SpeciesRegistry.get_glass_resource_multiplier(self, liquid_id)
+	return NPCRegistry.get_glass_resource_multiplier(self, liquid_id)
 
 func _get_tool_controller() -> ToolController:
 	if GameState.player:
@@ -326,7 +326,7 @@ func can_highlight_on_hover() -> bool:
 	var tool_ctrl := _get_tool_controller()
 	if tool_ctrl:
 		return tool_ctrl.can_highlight_glass(self)
-	return SpeciesRegistry.can_highlight_glass(_get_active_tool_id(), self)
+	return NPCRegistry.can_highlight_glass(_get_active_tool_id(), self)
 
 func handle_immediate_tool_click() -> bool:
 	if GameState.is_dialogue_open or ShakerMinigame.active or _is_drag_blocked():

@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=15
+type="Resource"
+uid="uid://b3rswph0bi0lk"
+path="res://.godot/imported/rapunzel.dialogue-4ff124d615572a1b42ad1fdcd92a0295.tres"
+
+[deps]
+
+source_file="res://NPC/Dialogue/rapunzel.dialogue"
+dest_files=["res://.godot/imported/rapunzel.dialogue-4ff124d615572a1b42ad1fdcd92a0295.tres"]
+
+[params]
+
+defaults=true
