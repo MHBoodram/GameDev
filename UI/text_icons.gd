@@ -1026,9 +1026,13 @@ class TextIconsRuntime extends Node:
 		if not node.is_node_ready():
 			call_deferred("_deferred_sync", node)
 
-	func _deferred_sync(node: Node) -> void:
-		if is_instance_valid(node) and node.is_inside_tree():
-			TextIcons._sync_node(node)
+	func _deferred_sync(node_variant) -> void:
+		if not is_instance_valid(node_variant):
+			return
+		var node := node_variant as Node
+		if node == null or not node.is_inside_tree():
+			return
+		TextIcons._sync_node(node)
 
 	func _on_started_typing(node: Node) -> void:
 		if is_instance_valid(node) and node.is_inside_tree():
@@ -1042,6 +1046,8 @@ class TextIconsRuntime extends Node:
 
 	func _sync_all_watched() -> void:
 		var i := _watched_nodes.size() - 1
+		print("I: ",i)
+
 		while i >= 0:
 			var node := _watched_nodes[i]
 			if not is_instance_valid(node) or not node.is_inside_tree():
