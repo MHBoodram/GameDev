@@ -30,6 +30,7 @@ do _change_scene()
 => END
 
 ~ storyboard3
+do _open_light()
 [wave amp=25 freq=5]Where am I[/wave]
 This is where my story begins
 set speaking_title = "storyboard4"

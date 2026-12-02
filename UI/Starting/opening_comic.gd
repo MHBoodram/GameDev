@@ -36,6 +36,12 @@ func _alley_animation() -> void:
 	for i in 5:
 		_change_frame()
 		await get_tree().create_timer(0.5).timeout
+	var tween = get_tree().create_tween()
+	tween.tween_property($CanvasLayer/ColorRect,"modulate:a",1,1)
+
+func _open_light() -> void:
+	var tween = get_tree().create_tween()
+	tween.tween_property($CanvasLayer/ColorRect,"modulate:a",0,1)
 
 func _into_game() -> void:
 	var tween = get_tree().create_tween()
