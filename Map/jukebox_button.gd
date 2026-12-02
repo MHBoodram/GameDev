@@ -5,7 +5,7 @@ enum TrackType { EASY_LISTENING, UPBEAT }
 
 const HIGHLIGHT_COLOR := Color(1.5, 1.5, 0.4, 1.0)
 const COOLDOWN_GRAY_COLOR := Color(0.45, 0.43, 0.41, 1.0)
-const LOCKED_GRAY_COLOR := Color(0.36, 0.36, 0.36, 1.0)
+const LOCKED_GRAY_COLOR := Color(0.16, 0.16, 0.16, 1.0)
 const DENY_FLASH_COLOR := Color(2.5, 0.35, 0.35, 1.0)
 
 static var _locked_overlay_mat: ShaderMaterial = null
@@ -77,8 +77,8 @@ static func _get_locked_overlay_material() -> ShaderMaterial:
 render_mode blend_mix, depth_draw_never, cull_disabled;
 
 void fragment() {
-	ALBEDO = vec3(0.28, 0.28, 0.28);
-	ALPHA = 0.65;
+	ALBEDO = vec3(0.11, 0.11, 0.11);
+	ALPHA = 0.82;
 }
 """
 		_locked_overlay_mat = ShaderMaterial.new()

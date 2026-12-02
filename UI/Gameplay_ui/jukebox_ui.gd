@@ -1,6 +1,8 @@
 extends Control
 
-const LOCKED_MODULATE := Color(0.55, 0.55, 0.55, 0.85)
+const LOCKED_BG_MODULATE := Color(0.24, 0.24, 0.24, 1.0)
+const LOCKED_FONT_COLOR := Color(0.62, 0.62, 0.62, 1.0)
+const LOCKED_MODULATE := Color(0.80, 0.80, 0.80, 0.95)
 const DEFAULT_STATUS_TEXT := "Choose a track."
 const LOCKED_STATUS_TEXT := "Locked - Buy Jukebox in shop."
 
@@ -14,10 +16,16 @@ const LOCKED_STATUS_TEXT := "Locked - Buy Jukebox in shop."
 
 var _showing_live_status: bool = false
 var _is_unlocked: bool = false
+var _unlocked_disabled_sb: StyleBox = null
+var _locked_disabled_sb: StyleBoxTexture = null
 
 func _ready() -> void:
 	panel.hide()
 	_apply_ink_theme()
+	_unlocked_disabled_sb = toggle_button.get_theme_stylebox("disabled")
+	_locked_disabled_sb = InkTheme.make_box_style("disabled", false)
+	_locked_disabled_sb.modulate_color = LOCKED_BG_MODULATE
+
 	toggle_button.pressed.connect(_toggle_panel)
 	close_button.pressed.connect(_close_panel)
 	easy_button.pressed.connect(_on_easy_pressed)
@@ -44,6 +52,21 @@ func _ready() -> void:
 func _check_unlocked() -> bool:
 	return UpgradeRegistry.is_unlocked("Jukebox", PlayerStats)
 
+func _apply_locked_button_visuals(btn: Button, locked: bool) -> void:
+	if not is_instance_valid(btn):
+		return
+	if locked:
+		btn.disabled = true
+		if is_instance_valid(_locked_disabled_sb):
+			btn.add_theme_stylebox_override("disabled", _locked_disabled_sb)
+		btn.add_theme_color_override("font_disabled_color", LOCKED_FONT_COLOR)
+		btn.modulate = LOCKED_MODULATE
+	else:
+		if is_instance_valid(_unlocked_disabled_sb):
+			btn.add_theme_stylebox_override("disabled", _unlocked_disabled_sb)
+		btn.add_theme_color_override("font_disabled_color", InkTheme.INK_SOFT)
+		btn.modulate = Color.WHITE
+
 func _sync_unlock_state(force: bool = false) -> void:
 	var unlocked := _check_unlocked()
 	if not force and unlocked == _is_unlocked:
@@ -60,27 +83,24 @@ func _sync_unlock_state(force: bool = false) -> void:
 
 	_is_unlocked = unlocked
 	if unlocked:
+		_apply_locked_button_visuals(toggle_button, false)
 		toggle_button.disabled = false
-		toggle_button.modulate = Color.WHITE
 		TooltipManager.clear_tooltip(toggle_button)
 
 		var on_cd := CooldownManager.is_on_cooldown(JukeboxManager.COOLDOWN_ID)
+		_apply_locked_button_visuals(easy_button, false)
 		easy_button.disabled = on_cd
-		easy_button.modulate = Color.WHITE
+		_apply_locked_button_visuals(upbeat_button, false)
 		upbeat_button.disabled = on_cd
-		upbeat_button.modulate = Color.WHITE
 		if status_label.text == LOCKED_STATUS_TEXT:
 			status_label.text = DEFAULT_STATUS_TEXT
 	else:
 		panel.hide()
-		toggle_button.disabled = true
-		toggle_button.modulate = LOCKED_MODULATE
+		_apply_locked_button_visuals(toggle_button, true)
 		TooltipManager.set_tooltip(toggle_button, "Unlock Jukebox in the shop.", "Jukebox Locked")
 
-		easy_button.disabled = true
-		easy_button.modulate = LOCKED_MODULATE
-		upbeat_button.disabled = true
-		upbeat_button.modulate = LOCKED_MODULATE
+		_apply_locked_button_visuals(easy_button, true)
+		_apply_locked_button_visuals(upbeat_button, true)
 		status_label.text = LOCKED_STATUS_TEXT
 
 	TextIcons.sync_control_visuals(toggle_button)
