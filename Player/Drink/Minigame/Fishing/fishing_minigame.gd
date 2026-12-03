@@ -108,6 +108,7 @@ func _attempt_reel() -> void:
 		return
 	if _is_in_zone(_marker_angle, _target_angle):
 		_reels_completed += 1
+		GameState.player.camera_rig.add_shake(3)
 		_scored_target_angle = _target_angle
 		_must_leave_target = true
 		_target_angle = _choose_new_target_angle(_target_angle)
