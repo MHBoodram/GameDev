@@ -335,6 +335,8 @@ func _try_pump(idx: int) -> void:
 	_pump()
 
 func _pump() -> void:
+	GameState.player.camera_rig.add_shake(0.22)
+
 	_target_fill = minf(1.0, _target_fill + _active_pump_amount)
 	pumped.emit()
 	var tween := create_tween()

@@ -10,7 +10,8 @@ func _init() -> void:
 	base_spawn_weight = 3.0
 	spawn_weight = 3.0
 	default_marketing_weight = 1.0
-
+	
+	npc_resource_path = "res://NPC/Resources/fish.tres"
 	sprite_sheet_path = "res://Assets/NPC/Fish/Fishy-Sheet.png"
 	hframes = -1
 	patience_time = 90.0

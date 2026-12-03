@@ -35,7 +35,7 @@ Victoria: Finished
 #	do GameState.player.gameplay_ui._tutorial_start_drink() #Add Knife Tutorial
 You can hold Right Click to open the Tool Wheel
 Select the Knife
-Then press the bottom of your screen with the knife to start getting blood
+Then press the blood bottle with the knife to start getting blood
 It only works when you in your station 
 set speaking_title = "wait_tutorial"
 => END

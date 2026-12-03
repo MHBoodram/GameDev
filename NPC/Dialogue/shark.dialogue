@@ -99,7 +99,6 @@ Shark: I see the vision...
 Shark: Good luck man
 do night_popup()
 do _give_payment()
-
 do _leaving()
 => END
 
@@ -111,7 +110,6 @@ Shark: I feel my money coming back
 Shark: Yeah you got that, I believe
 do night_popup()
 do _give_payment()
-
 do _leaving()
 => END
 

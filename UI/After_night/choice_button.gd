@@ -109,6 +109,8 @@ func _on_input_event(camera: Node, event: InputEvent, event_position: Vector3, n
 				PlayerStats.unlock_upgrade(id)
 			elif type == "Tools" or (type == "Ingredients" and _is_tool_ingredient(id)):
 				PlayerStats.unlock_tool(id)
+				if(PlayerStats.last_night_ingredient == ""):
+					PlayerStats.last_night_ingredient = id
 			else:
 				PlayerStats.unlocks[type][id] = true
 				if type == "Ingredients":

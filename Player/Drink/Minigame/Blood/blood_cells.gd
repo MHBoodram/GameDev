@@ -22,6 +22,7 @@ func _ready() -> void:
 func _on_pressed() -> void:
 	cutted = true
 	disabled =true
+	GameState.player.camera_rig.add_shake(0.3)
 	var parent = get_parent()
 	#print($Button.scale.x)
 	#$AnimatedSprite2D.play("Cut")
