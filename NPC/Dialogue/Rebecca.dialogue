@@ -1,15 +1,15 @@
 ~ start
-Rebecca: [[Hi|Yo|Howdy]], I want {{_current_order_text()}}
+Rebecca: [[Hello|Whats up]], I woud like a {{_current_order_text()}}
 do _add_recipt()
 set speaking_title = "mid"
 => END
 ~ next_order
-Rebecca: [[Hit me with another|One more]], I want {{_current_order_text()}}
+Rebecca: [[Give me another|One more for the road]], I want {{_current_order_text()}}
 do _add_recipt()
 set speaking_title = "mid"
 => END
 ~ mid
-Rebecca: GET IT DONE
+Rebecca: [[Could you go any slower|Less Yap more Making]]
 => END
 ~ finish
 Rebecca: Finished
@@ -27,18 +27,18 @@ Rebecca: Finished
 
 ~ Positive
 set emo = "happy"
-Rebecca: Solid stuff, Thanks man
+Rebecca: Good stuff dude, I'm impressed with your work Mr.Bartender
 do _give_payment()
 => END
 
 ~ Negative
 set emo = "mad"
-Rebecca: Damn this taste like crap, I'm not definitely not tipping
+Rebecca: Damn this taste like sludge
 do _give_payment()
 => END
 
 ~ Mid
-Rebecca: I mean, it's aight but feels overpriced
+Rebecca: I could got something similar at the markets
 do _give_payment()
 => END
 

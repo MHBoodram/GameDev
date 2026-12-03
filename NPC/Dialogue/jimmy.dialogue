@@ -1,17 +1,17 @@
 ~ start
-Jimmy: [[HI!|HOY!|HELLO!]], I WOULD LIKE {{_current_order_text()}}
+Jimmy: [[YO!|WHATS UP!|HELLO!]], I WOULD LIKE {{_current_order_text()}} IF YOU DON'T MIND
 do _add_recipt()
 set speaking_title = "mid"
 => END
 
 ~ next_order
-Jimmy: [[MORE!|ANOTHER ONE!]], I WANT {{_current_order_text()}}
+Jimmy: [[ANOTHER!|ONE MORE PLEASE!]], I WOULD LIKE {{_current_order_text()}}
 do _add_recipt()
 set speaking_title = "mid"
 => END
 
 ~ mid
-Jimmy: [[STILL WAITING!|WHERE IS MY DRINK?!]]
+Jimmy: [[CHILL DUDE JUST TALK TO ME WHEN YOU GET MY DRINK|WHERE IS MY DRINK?!]]
 => END
 
 ~ finish
@@ -20,7 +20,7 @@ Jimmy: Finished
 
 ~ Positive
 set emo = "happy"
-Jimmy: TASTE GOOD THANK YOU!
+Jimmy: THANKS SUPER DISHLISH
 do _give_payment()
 => END
 
@@ -31,7 +31,7 @@ do _give_payment()
 => END
 
 ~ Mid
-Jimmy: MID.
+Jimmy: MID AS HELL
 do _give_payment()
 => END
 
