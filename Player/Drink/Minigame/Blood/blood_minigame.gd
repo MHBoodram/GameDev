@@ -124,7 +124,7 @@ func _return_blood(blood: float = 0.0, node_position: Vector2 = Vector2.ZERO) ->
 	blood_cells_total -= 1
 	if blood_cells_total <= 0 and is_instance_valid(_minigame_timer):
 		_minigame_timer.set_paused(true)
-	var explosion := make_red_particles_2d_explsion()
+	var explosion := make_red_particles_2d_explsion(node_position)
 	var particle := make_red_particles_2d()
 	explosion.global_position = node_position
 	particle.global_position = node_position
@@ -165,8 +165,8 @@ func set_fill(value: float) -> void:
 	if mat:
 		mat.set_shader_parameter("fill_amount", value)
 
-func make_red_particles_2d_explsion() -> CPUParticles2D:
-	SFXAudio.play_stab()
+func make_red_particles_2d_explsion(emitter_pos: Variant = null) -> CPUParticles2D:
+	SFXAudio.play_stab(emitter_pos)
 	var p := CPUParticles2D.new()
 	p.texture = make_tear_texture(16, 24)
 	p.emitting = true

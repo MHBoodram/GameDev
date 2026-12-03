@@ -174,7 +174,7 @@ func _on_area_3d_input_event(camera: Node, event: InputEvent, event_position: Ve
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		_is_transitioning = true
 		_set_menu_buttons_interactive(false)
-		UIAudio.play_click()
+		UIAudio.play_click(play_area)
 		var tween = get_tree().create_tween().set_parallel(true)
 		tween.set_trans(Tween.TRANS_SINE)
 		tween.set_ease(Tween.EASE_OUT)
@@ -211,7 +211,7 @@ func _on_setting_input_event(camera: Node, event: InputEvent, event_position: Ve
 	if _in_settings or _is_transitioning:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		UIAudio.play_click()
+		UIAudio.play_click(setting_area)
 		_moving_3d_to_2d()
 
 @warning_ignore("unused_parameter")
@@ -221,7 +221,7 @@ func _on_quit_input_event(camera: Node, event: InputEvent, event_position: Vecto
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		_is_transitioning = true
 		_set_menu_buttons_interactive(false)
-		UIAudio.play_click()
+		UIAudio.play_click(quit_area)
 		start_menu._on_quit_pressed()
 
 func _on_quit_mouse_entered() -> void:

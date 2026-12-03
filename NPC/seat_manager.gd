@@ -167,6 +167,8 @@ func reset_serve_combo(immediate: bool = false) -> void:
 	var hud := HudIndicators.get_current()
 	if hud and hud.has_method("hide_serve_combo_indicator"):
 		hud.hide_serve_combo_indicator(immediate)
+	else:
+		SFXAudio.reset_combo_sound()
 
 func _sync_serve_combo_hud() -> void:
 	var hud := HudIndicators.get_current()

@@ -471,7 +471,7 @@ func _on_input_event(camera: Node, event: InputEvent, event_position: Vector3, n
 			return
 		var result: String = jm.activate_easy_listening() if track_type == TrackType.EASY_LISTENING else jm.activate_upbeat()
 		if result == "activated":
-			UIAudio.play_click()
+			UIAudio.play_click(self)
 			_is_cooling = CooldownManager.is_on_cooldown(JukeboxManager.COOLDOWN_ID)
 			_sync_visual_state()
 			if GameState.player:

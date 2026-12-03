@@ -78,7 +78,7 @@ func _ready() -> void:
 	_build_ui()
 	_compute_target_geometry()
 	_spawn_cut_guides()
-	SFXAudio.play_draw()
+	SFXAudio.play_draw(_guide_center)
 	_timer.start(_time_limit)
 
 func _exit_tree() -> void:
@@ -384,11 +384,12 @@ func _evaluate_drag_cut(p0: Vector2, p1: Vector2) -> void:
 	_cuts_attempted += 1
 	_update_hint_label()
 
+	var cut_mid := (p0 + p1) * 0.5
 	match status:
 		"outside_zone":
 			_spawn_animated_slash(p0, p1, Color(1.0, 0.25, 0.25, 0.95), 0.65, false)
 			_shake_lemon(14.0)
-			SFXAudio.play_stab()
+			SFXAudio.play_stab(cut_mid)
 			if is_instance_valid(_lemon_rect_ctrl):
 				_lemon_rect_ctrl.modulate = Color(1.0, 0.45, 0.45, 0.75)
 			_finish("wasted", "Lemon wasted!", Color(1.0, 0.35, 0.35))
@@ -396,7 +397,7 @@ func _evaluate_drag_cut(p0: Vector2, p1: Vector2) -> void:
 			_wasted_cuts += 1
 			_spawn_animated_slash(p0, p1, Color(1.0, 0.68, 0.22, 0.90), 0.65, false)
 			_shake_lemon(5.0)
-			SFXAudio.play_draw()
+			SFXAudio.play_draw(cut_mid)
 			_show_feedback("Incomplete cut", Color(1.0, 0.68, 0.22))
 		"success":
 			var matched_guide := eval.get("guide", null) as DottedLine2D
@@ -405,7 +406,7 @@ func _evaluate_drag_cut(p0: Vector2, p1: Vector2) -> void:
 			_update_progress_label()
 			_spawn_animated_slash(p0, p1, Color(0.45, 1.0, 0.65, 1.0), 0.35, _cuts_completed < _required_cuts)
 			_shake_lemon(7.0)
-			SFXAudio.play_slice()
+			SFXAudio.play_slice(cut_mid)
 			if GameState.player and GameState.player.camera_rig and GameState.player.camera_rig.has_method("add_shake"):
 				GameState.player.camera_rig.add_shake(0.12)
 

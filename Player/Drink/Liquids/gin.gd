@@ -323,7 +323,7 @@ func _pour() -> void:
 				var poured_variant = pouring_into._pouring(liquid_resource.id, amount, pour_info)
 				var actual_poured: float = float(poured_variant) if (poured_variant is float or poured_variant is int) else amount
 				set_liquid_amount(current_liquid - actual_poured * cost_mult)
-				last_sfx_ms = PourStreamVisual.play_throttled_pour_sfx(last_sfx_ms, SFX_INTERVAL_MS)
+				last_sfx_ms = PourStreamVisual.play_throttled_pour_sfx(last_sfx_ms, SFX_INTERVAL_MS, pouring_into)
 			else:
 				last_sfx_ms = -1
 			await get_tree().create_timer(POUR_INTERVAL).timeout
