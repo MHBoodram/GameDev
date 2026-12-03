@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://cidirpdmn2j5"]
 
 [ext_resource type="Script" uid="uid://bb47ejc8w3kgp" path="res://Player/After_Night_Player/after_night_player.gd" id="1_g5rpj"]
-[ext_resource type="Script" path="res://Player/camera.gd" id="2_luurr"]
+[ext_resource type="Script" uid="uid://cu12y683bfyk7" path="res://Player/camera.gd" id="2_luurr"]
 [ext_resource type="PackedScene" uid="uid://bj1r8mex1y0rh" path="res://UI/After_night/AfterNightGameplay_UI.tscn" id="3_g5rpj"]
 [ext_resource type="Texture2D" uid="uid://6sfbebk1yfeh" path="res://Assets/UI/Hand-Sheet.png" id="4_7dlo3"]
 
@@ -120,7 +120,7 @@ process_mode = 3
 top_level = true
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("4_7dlo3")
-hframes = 11
+hframes = 12
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="GameplayUi/Hand" unique_id=136180300]
 libraries/ = SubResource("AnimationLibrary_s1rgi")

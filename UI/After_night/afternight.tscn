@@ -60,9 +60,6 @@ transform = Transform3D(1, 0, 0, 0, 0.99999994, 0, 0, 0, 0.99999994, -0.23479146
 transform = Transform3D(-1, 2.4536629e-08, -8.390873e-08, 2.188741e-08, 0.99950594, 0.031428188, 8.463841e-08, 0.03142818, -0.99950594, 0.1278956, 1.439866, -2.7864196)
 fov = 57.0
 
-[node name="Hand" parent="Player/GameplayUi" parent_id_path=PackedInt32Array(1043279115, 8092202) index="10" unique_id=597545569]
-hframes = 12
-
 [node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=48239868]
 root_node = NodePath("../Player")
 libraries/ = SubResource("AnimationLibrary_cotfs")
