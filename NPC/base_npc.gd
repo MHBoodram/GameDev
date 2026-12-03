@@ -929,12 +929,18 @@ func _give_payment() -> void:
 	_leaving()
 
 # Orders
+func _is_drink_name_unlocked(drink_name: String) -> bool:
+	var recipe := DrinkRegistry.get_recipe(drink_name)
+	if recipe:
+		return DrinkRegistry.is_recipe_unlocked(recipe, PlayerStats)
+	return DrinkRegistry.is_ingredient_unlocked(drink_name, PlayerStats)
+
 func _make_order_from_name(drink_name: String) -> DrinkOrder:
 	var char_id := character_def.npc_id if character_def else "scott"
 	var sp_id := character_def.get_species_id() if character_def else "HUMAN"
 	var recipe := DrinkRegistry.get_recipe(drink_name)
 	if recipe:
-		var recipe_order := DrinkRegistry.create_order_from_recipe(recipe, char_id, true)
+		var recipe_order := DrinkRegistry.create_order_from_recipe(recipe, char_id, true, PlayerStats)
 		if recipe_order.species_id == "":
 			recipe_order.species_id = sp_id
 		return recipe_order
@@ -942,7 +948,7 @@ func _make_order_from_name(drink_name: String) -> DrinkOrder:
 	order.character_id = char_id
 	order.species_id = sp_id
 	order.ingredients[drink_name.to_lower().strip_edges()] = 1.0
-	order.ice_preference = DrinkRegistry.roll_ice_preference(DrinkRecipe.IcePreference.DONT_CARE)
+	order.ice_preference = DrinkRegistry.roll_ice_preference(DrinkRecipe.IcePreference.DONT_CARE, PlayerStats)
 	return order
 
 func _want_drink() -> Array:
@@ -956,12 +962,15 @@ func _want_drink() -> Array:
 
 	if npc_resource and "default_orders" in npc_resource and not npc_resource.default_orders.is_empty():
 		for d in npc_resource.default_orders:
-			drink_list.push_back(_make_order_from_name(str(d)))
-		if modifier:
-			var typed: Array[DrinkOrder] = []
-			typed.assign(drink_list)
-			modifier.on_generate_orders(self, typed)
-		return drink_list.duplicate()
+			var d_str := str(d)
+			if _is_drink_name_unlocked(d_str):
+				drink_list.push_back(_make_order_from_name(d_str))
+		if not drink_list.is_empty():
+			if modifier:
+				var typed: Array[DrinkOrder] = []
+				typed.assign(drink_list)
+				modifier.on_generate_orders(self, typed)
+			return drink_list.duplicate()
 
 	if character_def:
 		var generated := character_def.generate_orders(self, modifier, PlayerStats)
@@ -971,7 +980,7 @@ func _want_drink() -> Array:
 			drink_list.push_back(order)
 	else:
 		var fallback_recipe := DrinkRegistry.pick_random_recipe(PlayerStats, "scott")
-		var fallback_order := DrinkRegistry.create_order_from_recipe(fallback_recipe, "scott", true) if fallback_recipe else _make_order_from_name("gin")
+		var fallback_order := DrinkRegistry.create_order_from_recipe(fallback_recipe, "scott", true, PlayerStats) if fallback_recipe else _make_order_from_name("gin")
 		var fallback_orders: Array[DrinkOrder] = [fallback_order]
 		if modifier:
 			modifier.on_generate_orders(self, fallback_orders)

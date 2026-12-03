@@ -53,6 +53,49 @@ static func _has_ingredient_unlock(key: String, stats: Node) -> bool:
 				return bool(ing_dict[k])
 	return true
 
+static func is_ingredient_unlocked(ingredient_id: String, stats: Node = null) -> bool:
+	var clean_ing := ingredient_id.to_lower().strip_edges()
+	if clean_ing == "" or clean_ing == "beer":
+		return true
+	var target_stats := _resolve_stats(stats)
+	if target_stats == null:
+		return true
+	if clean_ing == "blood":
+		return _has_ingredient_unlock("Blood", target_stats)
+	if clean_ing == "ice" or clean_ing == "ice_ball":
+		if not _has_ingredient_unlock("Ice", target_stats):
+			return false
+		if clean_ing == "ice_ball" and target_stats.has_method("has_knife_unlock"):
+			return target_stats.has_knife_unlock(false)
+		return true
+	if is_valid_garnish(clean_ing):
+		if not _has_ingredient_unlock("Garnishes", target_stats):
+			return false
+		if (clean_ing == "lemon_half" or clean_ing == "lemon_sliced") and target_stats.has_method("has_knife_unlock"):
+			if not target_stats.has_knife_unlock(false):
+				return false
+		if "unlocks" in target_stats and target_stats.unlocks.has("Ingredients"):
+			var ing_dict: Dictionary = target_stats.unlocks["Ingredients"]
+			for k in ing_dict.keys():
+				if str(k).to_lower().strip_edges() == clean_ing and not bool(ing_dict[k]):
+					return false
+		return true
+
+	if "unlocks" in target_stats:
+		if target_stats.unlocks.has("Drinks"):
+			var drinks_dict: Dictionary = target_stats.unlocks["Drinks"]
+			for d in drinks_dict.keys():
+				if str(d).to_lower().strip_edges() == clean_ing:
+					return bool(drinks_dict[d])
+		if target_stats.unlocks.has("Ingredients"):
+			var ing_dict: Dictionary = target_stats.unlocks["Ingredients"]
+			for k in ing_dict.keys():
+				if str(k).to_lower().strip_edges() == clean_ing:
+					return bool(ing_dict[k])
+		if target_stats.unlocks.has("Drinks"):
+			return false
+	return true
+
 static func _append_clean_string_list(target: Array[String], raw_list: Variant) -> void:
 	if not (raw_list is Array):
 		return
@@ -183,49 +226,44 @@ static func is_recipe_allowed_for_character(recipe: DrinkRecipe, character_id: S
 static func is_recipe_unlocked(recipe: DrinkRecipe, stats: Node = null) -> bool:
 	if recipe == null:
 		return false
-	if stats == null:
+	var target_stats := _resolve_stats(stats)
+	if target_stats == null:
 		return true
 
 	for ing_key in recipe.ingredients.keys():
 		var clean_ing := str(ing_key).to_lower().strip_edges()
-		if clean_ing == "" or clean_ing == "beer":
-			continue
-		if clean_ing == "blood":
-			if stats.has_method("has_unlock") and not stats.has_unlock("Ingredients", "Blood"):
-				return false
-			continue
-		if "unlocks" in stats and stats.unlocks.has("Drinks"):
-			var drinks_dict: Dictionary = stats.unlocks["Drinks"]
-			var found_drink := false
-			var is_unlocked := false
-			for d in drinks_dict.keys():
-				if str(d).to_lower().strip_edges() == clean_ing:
-					found_drink = true
-					is_unlocked = bool(drinks_dict[d])
-					break
-			if found_drink and not is_unlocked:
-				return false
+		if not is_ingredient_unlocked(clean_ing, target_stats):
+			return false
 
 	for tag in recipe.processing:
 		var clean_tag := str(tag).to_lower().strip_edges()
-		if clean_tag == "spectral" and stats.has_method("has_knife_unlock"):
-			if not stats.has_knife_unlock(true):
+		if clean_tag == "spectral" and target_stats.has_method("has_knife_unlock"):
+			if not target_stats.has_knife_unlock(false):
 				return false
 
-	if not recipe.garnishes.is_empty() and not _has_ingredient_unlock("Garnishes", stats):
+	var has_non_ice_garnish := false
+	for g in recipe.garnishes:
+		var clean_g := str(g).to_lower().strip_edges()
+		if clean_g == "":
+			continue
+		if clean_g == "ice" or clean_g == "ice_ball":
+			if not _has_ingredient_unlock("Ice", target_stats):
+				return false
+			if clean_g == "ice_ball" and target_stats.has_method("has_knife_unlock") and not target_stats.has_knife_unlock(false):
+				return false
+		else:
+			has_non_ice_garnish = true
+			if (clean_g == "lemon_half" or clean_g == "lemon_sliced") and target_stats.has_method("has_knife_unlock") and not target_stats.has_knife_unlock(false):
+				return false
+
+	if has_non_ice_garnish and not _has_ingredient_unlock("Garnishes", target_stats):
 		return false
 
-	if recipe.garnishes.has("ice_ball"):
-		if not _has_ingredient_unlock("Ice", stats):
-			return false
-		if stats.has_method("has_knife_unlock") and not stats.has_knife_unlock(true):
-			return false
-
-	if recipe.ice_preference == DrinkRecipe.IcePreference.REQUIRED and not _has_ingredient_unlock("Ice", stats):
+	if recipe.ice_preference == DrinkRecipe.IcePreference.REQUIRED and not _has_ingredient_unlock("Ice", target_stats):
 		return false
 
-	if "unlocks" in stats and stats.unlocks.has("Ingredients"):
-		var ing_dict: Dictionary = stats.unlocks["Ingredients"]
+	if "unlocks" in target_stats and target_stats.unlocks.has("Ingredients"):
+		var ing_dict: Dictionary = target_stats.unlocks["Ingredients"]
 		for g in recipe.garnishes:
 			var clean_g := str(g).to_lower().strip_edges()
 			for k in ing_dict.keys():
@@ -236,16 +274,15 @@ static func is_recipe_unlocked(recipe: DrinkRecipe, stats: Node = null) -> bool:
 
 static func get_available_recipes(stats: Node = null, character_id: String = "") -> Array[DrinkRecipe]:
 	ensure_loaded()
+	var target_stats := _resolve_stats(stats)
 	var available: Array[DrinkRecipe] = []
 	for recipe in _ordered_recipes:
-		if is_recipe_unlocked(recipe, stats) and is_recipe_allowed_for_character(recipe, character_id):
+		if is_recipe_unlocked(recipe, target_stats) and is_recipe_allowed_for_character(recipe, character_id):
 			available.append(recipe)
 	if available.is_empty():
 		for recipe in _ordered_recipes:
-			if is_recipe_allowed_for_character(recipe, character_id):
+			if is_recipe_unlocked(recipe, target_stats):
 				available.append(recipe)
-	if available.is_empty():
-		available.assign(_ordered_recipes)
 	return available
 
 static func recipe_matches_ingredients(recipe: DrinkRecipe, required_ingredients: Array[String]) -> bool:
@@ -278,7 +315,8 @@ static func recipe_matches_drinks(recipe: DrinkRecipe, required_drinks: Array[St
 
 static func get_matching_recipes(required_ingredients: Array[String], stats: Node = null, include_locked_fallback: bool = false, character_id: String = "", required_drinks: Array[String] = []) -> Array[DrinkRecipe]:
 	ensure_loaded()
-	var pool := get_available_recipes(stats, character_id)
+	var target_stats := _resolve_stats(stats)
+	var pool := get_available_recipes(target_stats, character_id)
 	if required_ingredients.is_empty() and required_drinks.is_empty():
 		return pool
 
@@ -295,12 +333,13 @@ static func get_matching_recipes(required_ingredients: Array[String], stats: Nod
 	return matches
 
 static func pick_random_recipe(stats: Node = null, character_id: String = "") -> DrinkRecipe:
+	var target_stats := _resolve_stats(stats)
 	if character_id.strip_edges() != "":
 		var ch := NPCRegistry.get_character(character_id)
 		if ch:
-			return ch.pick_recipe_for_order(stats)
+			return ch.pick_recipe_for_order(target_stats)
 
-	var pool := get_available_recipes(stats, character_id)
+	var pool := get_available_recipes(target_stats, character_id)
 	if pool.is_empty():
 		return null
 	return pool.pick_random() as DrinkRecipe

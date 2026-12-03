@@ -616,25 +616,44 @@ func get_appearances_for(night: int, phase: int, stats: Node = null) -> Array[Di
 	return matched
 
 func get_drink_pool(stats: Node = null) -> Array[String]:
+	var target_stats := DrinkRegistry._resolve_stats(stats)
 	if not custom_drink_pool.is_empty():
-		return custom_drink_pool.duplicate()
+		var unlocked_custom: Array[String] = []
+		for raw_d in custom_drink_pool:
+			var d_name := str(raw_d).strip_edges()
+			var r := DrinkRegistry.get_recipe(d_name)
+			if r != null:
+				if DrinkRegistry.is_recipe_unlocked(r, target_stats):
+					unlocked_custom.append(d_name)
+			elif DrinkRegistry.is_ingredient_unlocked(d_name, target_stats):
+				unlocked_custom.append(d_name)
+		if not unlocked_custom.is_empty():
+			return unlocked_custom
 	var pool: Array[String] = ["beer", "gin"]
-	if stats and "unlocks" in stats and stats.unlocks.has("Drinks"):
-		for d in stats.unlocks["Drinks"]:
+	if target_stats and "unlocks" in target_stats and target_stats.unlocks.has("Drinks"):
+		for d in target_stats.unlocks["Drinks"]:
 			var key := str(d)
-			if stats.unlocks["Drinks"][d] and not pool.has(key):
+			if target_stats.unlocks["Drinks"][d] and not pool.has(key):
 				pool.append(key)
 	return pool
 
 func get_order_count(_npc: Sprite3D, _modifier: RefCounted = null) -> int:
 	return default_order_count if default_order_count > 0 else 1
 
+func _get_order_character_key() -> String:
+	if npc_id != "" and NPCRegistry.get_character(npc_id) != null:
+		return npc_id
+	return get_species_id().to_lower()
+
 # Chooses an unlocked recipe weighted by LIKED_DRINKS and HATED_DRINKS
 func pick_recipe_for_order(stats: Node = null) -> DrinkRecipe:
+	var target_stats := DrinkRegistry._resolve_stats(stats)
 	var req_ingredients := get_required_ingredients()
 	var req_drinks := get_required_drinks()
-	var char_key := npc_id if npc_id != "" else get_species_id().to_lower()
-	var matching_recipes := DrinkRegistry.get_matching_recipes(req_ingredients, stats, true, char_key, req_drinks)
+	var char_key := _get_order_character_key()
+	var matching_recipes := DrinkRegistry.get_matching_recipes(req_ingredients, target_stats, false, char_key, req_drinks)
+	if matching_recipes.is_empty():
+		matching_recipes = DrinkRegistry.get_available_recipes(target_stats, char_key)
 	if matching_recipes.is_empty():
 		return null
 
@@ -674,6 +693,7 @@ func pick_recipe_for_order(stats: Node = null) -> DrinkRecipe:
 
 # Creates the DrinkOrder list for a newly spawned Base_NPC
 func generate_orders(npc: Sprite3D, modifier: RefCounted = null, stats: Node = null) -> Array[DrinkOrder]:
+	var target_stats := DrinkRegistry._resolve_stats(stats)
 	var orders: Array[DrinkOrder] = []
 	var count := maxi(1, get_order_count(npc, modifier))
 	if modifier and modifier.has_method("modify_order_count"):
@@ -681,29 +701,54 @@ func generate_orders(npc: Sprite3D, modifier: RefCounted = null, stats: Node = n
 	var sp_id := get_species_id()
 
 	if not custom_drink_pool.is_empty():
-		for _i in range(count):
-			var drink_name := str(custom_drink_pool.pick_random())
-			var recipe := DrinkRegistry.get_recipe(drink_name)
-			if recipe:
-				var custom_order := DrinkRegistry.create_order_from_recipe(recipe, npc_id, true, stats)
-				if custom_order.species_id == "":
-					custom_order.species_id = sp_id
-				orders.append(custom_order)
-			else:
-				var order := DrinkOrder.new()
-				order.character_id = npc_id
-				order.species_id = sp_id
-				order.ingredients[drink_name.to_lower().strip_edges()] = 1.0
-				order.ice_preference = DrinkRegistry.roll_ice_preference(DrinkRecipe.IcePreference.DONT_CARE, stats)
-				orders.append(order)
-		return orders
+		var unlocked_pool: Array[String] = []
+		for raw_d in custom_drink_pool:
+			var d_name := str(raw_d).strip_edges()
+			var r := DrinkRegistry.get_recipe(d_name)
+			if r != null:
+				if DrinkRegistry.is_recipe_unlocked(r, target_stats):
+					unlocked_pool.append(d_name)
+			elif DrinkRegistry.is_ingredient_unlocked(d_name, target_stats):
+				unlocked_pool.append(d_name)
+		if not unlocked_pool.is_empty():
+			for _i in range(count):
+				var drink_name := str(unlocked_pool.pick_random())
+				var recipe := DrinkRegistry.get_recipe(drink_name)
+				if recipe:
+					var custom_order := DrinkRegistry.create_order_from_recipe(recipe, npc_id, true, target_stats)
+					if custom_order.species_id == "":
+						custom_order.species_id = sp_id
+					orders.append(custom_order)
+				else:
+					var order := DrinkOrder.new()
+					order.character_id = npc_id
+					order.species_id = sp_id
+					order.ingredients[drink_name.to_lower().strip_edges()] = 1.0
+					order.ice_preference = DrinkRegistry.roll_ice_preference(DrinkRecipe.IcePreference.DONT_CARE, target_stats)
+					orders.append(order)
+			return orders
 
 	var req_ingredients := get_required_ingredients()
 	var req_drinks := get_required_drinks()
+	var all_req_ingredients_unlocked := not req_ingredients.is_empty()
+	for ing_id in req_ingredients:
+		if not DrinkRegistry.is_ingredient_unlocked(ing_id, target_stats):
+			all_req_ingredients_unlocked = false
+			break
+
+	var unlocked_req_drinks: Array[String] = []
+	for d_id in req_drinks:
+		var req_recipe := DrinkRegistry.get_recipe(d_id)
+		if req_recipe != null:
+			if DrinkRegistry.is_recipe_unlocked(req_recipe, target_stats):
+				unlocked_req_drinks.append(d_id)
+		elif DrinkRegistry.is_ingredient_unlocked(d_id, target_stats):
+			unlocked_req_drinks.append(d_id)
+
 	for _i in range(count):
-		var recipe := pick_recipe_for_order(stats)
+		var recipe := pick_recipe_for_order(target_stats)
 		if recipe:
-			var recipe_order := DrinkRegistry.create_order_from_recipe(recipe, npc_id, true, stats)
+			var recipe_order := DrinkRegistry.create_order_from_recipe(recipe, npc_id, true, target_stats)
 			if recipe_order.species_id == "":
 				recipe_order.species_id = sp_id
 			orders.append(recipe_order)
@@ -711,15 +756,16 @@ func generate_orders(npc: Sprite3D, modifier: RefCounted = null, stats: Node = n
 			var fallback := DrinkOrder.new()
 			fallback.character_id = npc_id
 			fallback.species_id = sp_id
-			if not req_ingredients.is_empty():
+			if all_req_ingredients_unlocked:
 				var share := 1.0 / float(req_ingredients.size())
 				for ing_id in req_ingredients:
 					fallback.ingredients[ing_id] = share
-			elif not req_drinks.is_empty():
-				fallback.ingredients[str(req_drinks.pick_random())] = 1.0
+			elif not unlocked_req_drinks.is_empty():
+				fallback.ingredients[str(unlocked_req_drinks.pick_random())] = 1.0
 			else:
-				fallback.ingredients["gin"] = 1.0
-			fallback.ice_preference = DrinkRegistry.roll_ice_preference(DrinkRecipe.IcePreference.DONT_CARE, stats)
+				var unlocked_pool := get_drink_pool(target_stats)
+				fallback.ingredients[str(unlocked_pool.pick_random()).to_lower().strip_edges() if not unlocked_pool.is_empty() else "gin"] = 1.0
+			fallback.ice_preference = DrinkRegistry.roll_ice_preference(DrinkRecipe.IcePreference.DONT_CARE, target_stats)
 			orders.append(fallback)
 	return orders
 
