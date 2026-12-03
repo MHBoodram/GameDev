@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="NPC" format=3 uid="uid://udw74exlbh46"]
+
+[ext_resource type="Resource" uid="uid://d3y0cjvwqws1d" path="res://NPC/Dialogue/Victoria.dialogue" id="1_fsbry"]
+[ext_resource type="Script" uid="uid://cafgtw527fei4" path="res://NPC/npc_class.gd" id="1_vhplb"]
+[ext_resource type="Texture2D" uid="uid://cxlagvd3vm16l" path="res://Assets/NPC/Vampire/Victoria-Sheet.png" id="3_mwio4"]
+
+[resource]
+script = ExtResource("1_vhplb")
+sprite_sheet = ExtResource("3_mwio4")
+race = "VAMPIRE"
+dialogue_resource = ExtResource("1_fsbry")
+hframe = 6
+metadata/_custom_type_script = "uid://cafgtw527fei4"

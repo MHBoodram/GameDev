@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=15
+type="Resource"
+uid="uid://wp1gihemy83s"
+path="res://.godot/imported/Sanji.dialogue-21978b3dbfff33509a9cc5949903680b.tres"
+
+[deps]
+
+source_file="res://NPC/Dialogue/Sanji.dialogue"
+dest_files=["res://.godot/imported/Sanji.dialogue-21978b3dbfff33509a9cc5949903680b.tres"]
+
+[params]
+
+defaults=true
