@@ -182,8 +182,9 @@ func _configure_night_story(host_root: Node3D) -> void:
 						GameState.special_state = true
 						GameState.pause_night()
 					else:
-						GameState.special_state = false
-						GameState.night_paused = false
+						_loan_shark_end_story()
+						#GameState.special_state = false
+						#GameState.night_paused = false
 
 func _loan_shark_end_story():
 	var before_npcs: Array[Dictionary] = []
