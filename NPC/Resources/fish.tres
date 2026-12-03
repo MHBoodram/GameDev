@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="NPC" format=3 uid="uid://bhgja61najhfb"]
+
+[ext_resource type="Script" uid="uid://cafgtw527fei4" path="res://NPC/npc_class.gd" id="1_vvv5g"]
+[ext_resource type="Texture2D" uid="uid://d3q1b6lvmafo4" path="res://Assets/NPC/Fish/Fishman-Sheet.png" id="2_qdnmv"]
+
+[resource]
+script = ExtResource("1_vvv5g")
+sprite_sheet = ExtResource("2_qdnmv")
+race = "Fish"
+hframe = 6
+metadata/_custom_type_script = "uid://cafgtw527fei4"

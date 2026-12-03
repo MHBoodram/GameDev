@@ -20,7 +20,7 @@ const FONT_PATH := "res://Assets/Font/fs-a-pixel-away.otf"
 @export_range(0.0, 1.0, 0.01) var start_fill: float = 0.05 # Where the bar is gonna start (from 0,1)
 
 @export_group("Night Difficulty Scaling")
-@export_range(0.01, 0.5, 0.005) var easiest_pump_amount: float = 0.05 # How much of the bar's gonna fill up per press on Night 1
+@export_range(0.01, 0.5, 0.005) var easiest_pump_amount: float = 0.12 # How much of the bar's gonna fill up per press on Night 1
 @export_range(0.01, 0.5, 0.005) var hardest_pump_amount: float = 0.045
 @export_range(0.05, 5.0, 0.05) var pump_difficulty_factor: float = 1.0
 @export_range(0.0, 2.0, 0.01) var easiest_deflate_rate: float = 0.28 # How much the shaker bar's gonna drain per second on Night 1

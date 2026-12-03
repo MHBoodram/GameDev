@@ -1,0 +1,39 @@
+~ start
+Phishiemon: [[What's up bredda?|Bless up bartender|One love bartender]], I wanna {{_current_order_text()}}
+do _add_recipt()
+set speaking_title = "mid"
+=> END
+~ next_order
+Phishiemon: [[Gimme another bredda|I'd like one more bredda]], I want {{_current_order_text()}}
+do _add_recipt()
+set speaking_title = "mid"
+=> END
+~ mid
+Phishiemon: [[Yuh not done yet?|Ello, can I help you with something?]]
+=> END
+~ finish
+Phishiemon: Finished
+=> END
+
+
+~ Positive
+set emo = "happy"
+Phishiemon: Great drink bartender
+Phishiemon: Nuff respect
+do _give_payment()
+=> END
+
+~ Negative
+set emo = "mad"
+Phishiemon: Tastes bad
+do _give_payment()
+=> END
+
+~ Mid
+Phishiemon: Not great but not awful... [wait=0.5] I'll take it I guess
+do _give_payment()
+=> END
+
+~ TimeWarning1
+Phishiemon: I could swim to da moon and back and still no glass infront of me
+=> END
