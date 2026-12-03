@@ -78,6 +78,7 @@ var night_longest_combo: int = 0
 var unlocks : Dictionary = DEFAULT_UNLOCKS.duplicate(true) # unlocked drinks tools and upgrades
 
 var unlock_passive: Dictionary = {} # level counters for repeatable upgrades
+var _night_start_snapshot: Dictionary = {}
 
 func _ready() -> void:
 	sync_species_registry()
@@ -99,11 +100,53 @@ func reset_for_new_game() -> void:
 	character_banners.clear()
 	unlocks = DEFAULT_UNLOCKS.duplicate(true)
 	unlock_passive.clear()
+	clear_night_start_snapshot()
 	UpgradeRegistry.reset_all_upgrades(self)
 	sync_species_registry()
 	sync_character_registry()
 	sync_upgrade_registry()
 	reset_night_stats()
+
+func has_night_start_snapshot() -> bool:
+	return not _night_start_snapshot.is_empty()
+
+func clear_night_start_snapshot() -> void:
+	_night_start_snapshot.clear()
+
+func save_night_start_snapshot() -> void:
+	previous_money = money
+	_night_start_snapshot = {
+		"money": money,
+		"previous_money": previous_money,
+		"overall_reputation": overall_reputation,
+		"reputation_species": reputation_species.duplicate(true),
+		"reputation_characters": reputation_characters.duplicate(true),
+		"overall_marketing": overall_marketing,
+		"character_marketing": character_marketing.duplicate(true),
+		"species_banners": species_banners.duplicate(true),
+		"character_banners": character_banners.duplicate(true),
+		"unlocks": unlocks.duplicate(true),
+		"unlock_passive": unlock_passive.duplicate(true),
+	}
+
+func restore_night_start_snapshot() -> bool:
+	if _night_start_snapshot.is_empty():
+		money = previous_money
+		reset_night_stats()
+		return false
+	money = float(_night_start_snapshot.get("money", previous_money))
+	previous_money = float(_night_start_snapshot.get("previous_money", money))
+	overall_reputation = float(_night_start_snapshot.get("overall_reputation", 0.0))
+	reputation_species = (_night_start_snapshot.get("reputation_species", {}) as Dictionary).duplicate(true)
+	reputation_characters = (_night_start_snapshot.get("reputation_characters", {}) as Dictionary).duplicate(true)
+	overall_marketing = float(_night_start_snapshot.get("overall_marketing", 1.0))
+	character_marketing = (_night_start_snapshot.get("character_marketing", {}) as Dictionary).duplicate(true)
+	species_banners = (_night_start_snapshot.get("species_banners", {}) as Dictionary).duplicate(true)
+	character_banners = (_night_start_snapshot.get("character_banners", {}) as Dictionary).duplicate(true)
+	unlocks = (_night_start_snapshot.get("unlocks", DEFAULT_UNLOCKS) as Dictionary).duplicate(true)
+	unlock_passive = (_night_start_snapshot.get("unlock_passive", {}) as Dictionary).duplicate(true)
+	reset_night_stats()
+	return true
 
 # Ensures every reputation species from NPCRegistry has dictionary keys
 func sync_species_registry() -> void:

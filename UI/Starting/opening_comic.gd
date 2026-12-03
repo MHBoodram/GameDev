@@ -44,8 +44,6 @@ func _open_light() -> void:
 	tween.tween_property($CanvasLayer/ColorRect,"modulate:a",0,1)
 
 func _into_game() -> void:
-	var tween = get_tree().create_tween()
-	tween.tween_property($CanvasLayer/ColorRect,"modulate:a",1,1)
 	MusicPlayer.play_game()
 	GameState.reset_game()
-	Transition._changing_scene(GAME_SCENE)
+	Transition._changing_scene(GAME_SCENE, Transition.TransitionType.CROSSFADE, Transition.TransitionType.CROSSFADE, 0.0, 1.0)

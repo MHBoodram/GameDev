@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="NPC" format=3 uid="uid://dmkiga3uyn8ye"]
+
+[ext_resource type="Resource" uid="uid://wp1gihemy83s" path="res://NPC/Dialogue/Sanji.dialogue" id="1_ba2nh"]
+[ext_resource type="Script" uid="uid://cafgtw527fei4" path="res://NPC/npc_class.gd" id="1_tua2d"]
+[ext_resource type="Texture2D" uid="uid://q5ipv63ysm00" path="res://Assets/NPC/Human/Sanji-Sheet.png" id="3_xj1gv"]
+
+[resource]
+script = ExtResource("1_tua2d")
+sprite_sheet = ExtResource("3_xj1gv")
+race = "HUMAN"
+dialogue_resource = ExtResource("1_ba2nh")
+hframe = 8
+metadata/_custom_type_script = "uid://cafgtw527fei4"

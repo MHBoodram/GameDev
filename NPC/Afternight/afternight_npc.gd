@@ -49,11 +49,6 @@ func _is_dialogue_busy() -> bool:
 				return true
 	return false
 
-func _money_checking():
-	print("Money: ",PlayerStats.money)
-	print(PlayerStats.money>0)
-	#if(PlayerStats.money > 0):
-
 func _play_animation_knocking():
 	$AnimationPlayer.play("knocking")
 	
@@ -66,7 +61,59 @@ var _base_position: Vector3
 var _base_scale: Vector3
 var _idle_tween: Tween
 
-	
+func get_sprite_bottom_offset_y() -> float:
+	if texture == null:
+		return 0.0
+	var dims: Rect2 = get_item_rect()
+	if dims.size.y <= 0.0 or pixel_size <= 0.000001:
+		return 0.0
+	var v_cnt := maxi(1, vframes)
+	var frame_h: int = maxi(1, roundi(dims.size.y))
+	var min_y_in_frame: int = 0
+	var max_y_in_frame: int = frame_h - 1
+
+	var img: Image = texture.get_image()
+	if img != null and not img.is_empty():
+		if img.is_compressed():
+			img = img.duplicate() as Image
+			img.decompress()
+		var img_w := img.get_width()
+		var img_h := img.get_height()
+		var rx0 := clampi(int(region_rect.position.x), 0, img_w) if region_enabled else 0
+		var ry0 := clampi(int(region_rect.position.y), 0, img_h) if region_enabled else 0
+		var rx1 := clampi(int(region_rect.end.x), rx0, img_w) if region_enabled else img_w
+		var ry1 := clampi(int(region_rect.end.y), ry0, img_h) if region_enabled else img_h
+		frame_h = maxi(1, (ry1 - ry0) / v_cnt)
+		min_y_in_frame = frame_h
+		max_y_in_frame = -1
+		for y in range(ry0, ry1):
+			var y_in_f := (y - ry0) % frame_h
+			for x in range(rx0, rx1):
+				if img.get_pixel(x, y).a > 0.05:
+					if y_in_f < min_y_in_frame:
+						min_y_in_frame = y_in_f
+					if y_in_f > max_y_in_frame:
+						max_y_in_frame = y_in_f
+					break
+		if max_y_in_frame < min_y_in_frame:
+			min_y_in_frame = 0
+			max_y_in_frame = frame_h - 1
+
+	var sy: float = dims.size.y / float(maxi(1, frame_h))
+	var pad_bottom_px: float = float(min_y_in_frame) if flip_v else float(maxi(0, frame_h - 1 - max_y_in_frame))
+	var bottom_local_y: float = (dims.position.y + pad_bottom_px * sy) * pixel_size
+	var ref_scale_y: float = absf(_base_scale.y) if _base_scale != Vector3.ZERO else absf(scale.y)
+	return -bottom_local_y * ref_scale_y
+
+func set_spawn_position(world_pos: Vector3, align_bottom: bool = false) -> void:
+	stop_idle()
+	var target_pos := world_pos
+	if align_bottom:
+		target_pos.y += get_sprite_bottom_offset_y()
+	global_position = target_pos
+	_base_position = position
+	if is_inside_tree():
+		start_idle()
 
 func start_idle() -> void:
 	stop_idle()
@@ -146,7 +193,3 @@ func _talking(open_mouth: bool = false) -> void:
 	var total_frames := hframes * vframes
 	if frame_check < total_frames:
 		frame = frame_check
-
-func _reset_night() -> void:
-	if is_instance_valid(GameState.main_node) and GameState.main_node.has_method("_reset_night"):
-		GameState.main_node._reset_night()

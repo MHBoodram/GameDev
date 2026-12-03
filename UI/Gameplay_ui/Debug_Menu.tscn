@@ -99,10 +99,6 @@ layout_mode = 2
 size_flags_horizontal = 3
 text = "Spawn Order Cup"
 
-[node name="Ready_Check" type="CheckBox" parent="TextureRect/VBoxContainer/HBoxContainer/CupRow" unique_id=1210498701]
-layout_mode = 2
-text = "Ready"
-
 [node name="OrderRow" type="HBoxContainer" parent="TextureRect/VBoxContainer/HBoxContainer" unique_id=1210498696]
 layout_mode = 2
 theme_override_constants/separation = 6

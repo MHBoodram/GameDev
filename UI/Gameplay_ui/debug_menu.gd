@@ -19,7 +19,6 @@ var _cursor_over_debug: bool = false
 @onready var serve_good_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/ServeRow/Serve_Good
 @onready var serve_bad_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/ServeRow/Serve_Bad
 @onready var spawn_cup_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/CupRow/Spawn_Order_Cup
-@onready var ready_check: CheckBox = $TextureRect/VBoxContainer/HBoxContainer/CupRow/Ready_Check
 @onready var take_orders_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/OrderRow/Take_Orders
 @onready var low_patience_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/OrderRow/Low_Patience
 @onready var spawn_btn: Button = $TextureRect/VBoxContainer/HBoxContainer/HBoxContainer/Add_NPC_Specific
@@ -91,8 +90,6 @@ func reset_state() -> void:
 	Engine.time_scale = 1.0
 	if is_instance_valid(speed_btn):
 		speed_btn.text = "Speed: 1x"
-	if is_instance_valid(ready_check):
-		ready_check.button_pressed = false
 	if is_instance_valid(character_option) and character_option.item_count > 0:
 		character_option.select(0)
 		_update_character_rep_button_text()
@@ -317,6 +314,7 @@ func _on_jump_night_pressed() -> void:
 	GameState.night = clampi(target_night, 1, GameState.max_nights)
 	GameState.reset_night_restarts()
 	GameState.get_night_quota(GameState.night)
+	GameState.clear_night_start_snapshot()
 	PlayerStats.reset_night_reputation_gains()
 
 	get_tree().change_scene_to_file("res://Main3D.tscn")
@@ -328,6 +326,18 @@ func _on_serve_good_pressed() -> void:
 func _on_serve_bad_pressed() -> void:
 	if is_instance_valid(GameState.seat_manager):
 		GameState.seat_manager.debug_serve_all("bad")
+
+func _normalize_debug_garnish_id(raw_id: String) -> String:
+	var clean := GarnishDefinitions.normalize_id(raw_id).replace(" ", "_")
+	match clean:
+		"herbs":
+			return "herb"
+		"cherries":
+			return "cherry"
+		"olives":
+			return "olive"
+		_:
+			return clean
 
 func _on_spawn_cup_pressed() -> void:
 	var sm := GameState.seat_manager
@@ -347,13 +357,19 @@ func _on_spawn_cup_pressed() -> void:
 	if existing_glasses.size() >= 6:
 		return
 
-	if not target_npc.unique_talk and not target_npc.has_receipt_spawned:
-		target_npc.speaking_title = "mid"
+	if not target_npc.has_receipt_spawned:
+		if target_npc.unique_talk:
+			if target_npc.speaking_title == "tutorial_walk" or target_npc.speaking_title == "tutorial_walk_finished":
+				target_npc.can_talk = true
+				target_npc.speaking_title = "introduction_mid_talk"
+		else:
+			target_npc.speaking_title = "mid"
 		target_npc._add_recipt()
 
 	var raw_want = target_npc.drink_list[0]
 	var order: DrinkOrder = raw_want if raw_want is DrinkOrder else DrinkOrder.from_legacy_want(raw_want)
-	var glass_scene: PackedScene = SHOT_CUP_SCENE if order.required_glass.to_lower() == "shot" else BEER_CUP_SCENE
+	var is_shot := order.required_glass.to_lower().strip_edges() == "shot"
+	var glass_scene: PackedScene = SHOT_CUP_SCENE if is_shot else BEER_CUP_SCENE
 	var glass := glass_scene.instantiate() as Glasses
 	if not glass:
 		return
@@ -364,6 +380,9 @@ func _on_spawn_cup_pressed() -> void:
 	glass._skip_initial_snap = true
 	glass._instiate(counter_ref)
 	main.add_child(glass)
+
+	if glass.drink_mix.glass_type == "":
+		glass.drink_mix.glass_type = "shot" if is_shot else "beer"
 
 	var x_offsets := [-0.24, 0.0, 0.24, -0.12, 0.12, 0.34]
 	var stagger_x: float = x_offsets[existing_glasses.size() % x_offsets.size()]
@@ -378,32 +397,45 @@ func _on_spawn_cup_pressed() -> void:
 	glass.global_position = target_pos
 	glass.base_y_position = target_pos.y
 	glass._last_counter_position = target_pos
+	glass._previous_counter_position = target_pos
+	glass._face_camera()
 	if glass.visual_helper:
-		glass.visual_helper.last_global_pos = target_pos
+		glass.visual_helper.last_global_pos = glass.sprite.global_position if glass.sprite else target_pos
 
+	var want_shaken := order.required_processing.has("shaken")
 	var norm_ing := order.get_normalized_ingredients()
 	if norm_ing.is_empty() and not order.require_ingredient_match:
 		var pool := target_npc.character_def.get_drink_pool(PlayerStats) if target_npc.character_def else (["gin"] as Array[String])
-		var chosen_ing := str(pool.pick_random()) if not pool.is_empty() else "gin"
-		norm_ing[chosen_ing] = 1.0
-	var fill_target := order.ideal_fill_ratio if (order.ideal_fill_ratio > 0.0 and order.is_tiny) else 1.0
-	for ing_id in norm_ing:
-		glass._pouring(str(ing_id), float(norm_ing[ing_id]) * glass.size * fill_target)
+		if pool.is_empty():
+			pool = ["gin"]
+		if want_shaken and pool.size() >= 2:
+			var first_ing := str(pool.pick_random())
+			var second_pool := pool.filter(func(d) -> bool: return str(d) != first_ing)
+			var second_ing := str(second_pool.pick_random()) if not second_pool.is_empty() else first_ing
+			norm_ing[first_ing] = 0.5
+			norm_ing[second_ing] = norm_ing.get(second_ing, 0.0) + 0.5
+		else:
+			norm_ing[str(pool.pick_random())] = 1.0
 
 	if order.is_tiny:
 		glass.drink_mix.is_tiny = true
 
-	if ready_check.button_pressed:
-		if order.required_processing.has("shaken") and glass.can_be_shaken():
-			glass.mark_mixed()
-		if order.required_processing.has("spectral") and not glass.drink_mix.has_processing("spectral"):
-			glass.drink_mix.add_processing("spectral")
-			SpectralEffect.apply_to_glass(glass)
-		for g in order.garnishes:
-			glass.drink_mix.add_garnish(str(g))
-		if order.ice_preference == DrinkRecipe.IcePreference.REQUIRED:
+	var fill_target := order.ideal_fill_ratio if order.ideal_fill_ratio > 0.0 else 1.0
+	glass.prefill_liquids(norm_ing, fill_target, want_shaken)
+
+	if order.required_processing.has("spectral") and not glass.drink_mix.has_processing("spectral"):
+		glass.drink_mix.add_processing("spectral")
+		SpectralEffect.apply_to_glass(glass)
+	for g in order.garnishes:
+		var clean_g := _normalize_debug_garnish_id(str(g))
+		if GarnishDefinitions.is_ice(clean_g):
 			glass.drink_mix.add_ice()
-		glass.sync_garnish_visuals()
+		else:
+			glass.drink_mix.add_garnish(clean_g)
+	if order.ice_preference == DrinkRecipe.IcePreference.REQUIRED:
+		glass.drink_mix.add_ice()
+	glass.sync_garnish_visuals()
+	glass._update_shader_parameters()
 
 	glass._remove_displaying_list(true)
 

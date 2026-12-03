@@ -38,6 +38,7 @@ var minigame_host: MinigameHost # launches blood lemon ice and fishing minigames
 var special_state: bool = true # blocks random spawns during story intros
 var night_paused: bool = false # freezes shift timer and customer patience
 var can_end_night: bool = true # dialogue can set false via hold_night_end
+var after_night_locked: bool = false # locks player movement during Main3D after-night summary
 var is_dialogue_open: bool = false
 var character_talking: Node3D #Changed for Afternight
 
@@ -46,6 +47,8 @@ var jukebox_manager: JukeboxManager
 
 var story_flags: Dictionary = {} # persistent flags read by dialogue or scripts
 var scheduled_npcs: Array[Dictionary] = [] # queued story spawns for specific nights
+var _night_start_story_snapshot: Dictionary = {}
+var _is_restarting_night: bool = false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -114,11 +117,13 @@ func reset_game() -> void:
 	special_state = true
 	night_paused = false
 	can_end_night = true
+	after_night_locked = false
 	is_dialogue_open = false
 	character_talking = null
 
 	story_flags.clear()
 	scheduled_npcs.clear()
+	clear_night_start_snapshot()
 
 	player = null
 	main_node = null
@@ -137,6 +142,7 @@ func reset_game() -> void:
 				balloon.queue_free()
 
 	ShakerMinigame.active = false
+	PourStreamVisual.end_pour_session()
 	FastForward.reset_all()
 	CooldownManager.clear_all()
 	TooltipManager.hide_all()
@@ -149,10 +155,85 @@ func reset_game() -> void:
 		else:
 			debug_menu.visible = false
 
+func prepare_night_start() -> void:
+	if _is_restarting_night:
+		PlayerStats.restore_night_start_snapshot()
+		_restore_night_story_snapshot()
+	else:
+		PlayerStats.reset_night_stats()
+
+func save_night_start_snapshot() -> void:
+	if _is_restarting_night:
+		_is_restarting_night = false
+		return
+	PlayerStats.save_night_start_snapshot()
+	_night_start_story_snapshot = {
+		"story_flags": story_flags.duplicate(true),
+		"scheduled_npcs": scheduled_npcs.duplicate(true),
+	}
+
+func _restore_night_story_snapshot() -> void:
+	if _night_start_story_snapshot.is_empty():
+		return
+	story_flags = (_night_start_story_snapshot.get("story_flags", {}) as Dictionary).duplicate(true)
+	var raw_sched: Variant = _night_start_story_snapshot.get("scheduled_npcs", [])
+	scheduled_npcs.clear()
+	if raw_sched is Array:
+		for entry in raw_sched:
+			if entry is Dictionary:
+				scheduled_npcs.append((entry as Dictionary).duplicate(true))
+
+func clear_night_start_snapshot() -> void:
+	_is_restarting_night = false
+	_night_start_story_snapshot.clear()
+	PlayerStats.clear_night_start_snapshot()
+
+func restart_current_night() -> void:
+	Engine.time_scale = 1.0
+	_is_restarting_night = true
+
+	PlayerStats.restore_night_start_snapshot()
+	_restore_night_story_snapshot()
+
+	seat1_order = []
+	seat2_order = []
+	seat3_order = []
+	special_state = true
+	night_paused = false
+	can_end_night = true
+	after_night_locked = false
+	is_dialogue_open = false
+	character_talking = null
+
+	var tree := get_tree()
+	if tree:
+		tree.paused = false
+		if tree.root:
+			for balloon_name in ["Main_Ballon", "ExampleBalloon"]:
+				var balloon := tree.root.find_child(balloon_name, true, false)
+				if is_instance_valid(balloon) and not balloon.is_queued_for_deletion():
+					balloon.queue_free()
+
+	ShakerMinigame.active = false
+	PourStreamVisual.end_pour_session()
+	FastForward.reset_all()
+	CooldownManager.clear_all()
+	TooltipManager.hide_all()
+	Ingredients.reset_interaction_state()
+
+	if is_instance_valid(debug_menu):
+		if debug_menu.has_method("reset_state"):
+			debug_menu.reset_state()
+		else:
+			debug_menu.visible = false
+
+	Transition._changing_scene("res://Main3D.tscn", Transition.TransitionType.SUDDEN, Transition.TransitionType.FADE, 0.0, NightManager.SCENE_TRANSITION_FADE_IN)
+
 # Creates and wires all per scene managers for Main3D or Afternight
 func register_subsystems(main: Node3D, p_player: Node3D, timer: Timer, env: WorldEnvironment, sun_node: DirectionalLight3D, counter_ref: Node3D) -> void:
 	main_node = main
 	player = p_player
+	after_night_locked = false
 
 	night_manager = NightManager.new()
 	seat_manager = SeatManager.new()
@@ -168,12 +249,11 @@ func register_subsystems(main: Node3D, p_player: Node3D, timer: Timer, env: Worl
 	main.add_child(jukebox_manager)
 
 	seat_manager.setup(main)
-	night_manager.setup(timer, env, sun_node)
+	night_manager.setup(timer, env, sun_node, main)
 	shelf_manager.refresh_shelf_bottles(main, counter_ref)
 
 	MusicPlayer.play_game()
 	SettingState.apply_world_environment()
-	PlayerStats.previous_money = PlayerStats.money
 
 # Kicks off the night intro or starts customer spawning immediately
 func start_night() -> void:
@@ -212,6 +292,7 @@ func advance_night() -> void:
 	reset_night_restarts()
 	get_night_quota(night)
 	NightManager.unlock_tools_for_night(night)
+	clear_night_start_snapshot()
 
 # Pauses the shift timer and every seated customer patience timer
 func pause_night() -> void:

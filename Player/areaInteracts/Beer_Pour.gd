@@ -76,6 +76,8 @@ func _get_beer_stream_target() -> Vector3:
 
 @warning_ignore("unused_parameter")
 func _on_beer_keg_input_event(camera: Node, event: InputEvent, event_position: Vector3, normal: Vector3, shape_idx: int) -> void:
+	if GameState.after_night_locked:
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not _is_pouring:
 		_is_pouring = true
 		_cancel_requested = false
@@ -88,7 +90,7 @@ func _on_beer_keg_input_event(camera: Node, event: InputEvent, event_position: V
 			focused_glass.set_fill_guides_visible(true)
 		var cam_rig: Camera3D = PourStreamVisual.focus_station_camera(self, "beer_camera_marker", 0.55)
 
-		while PourStreamVisual.is_pour_button_held() and is_inside_tree() and not _cancel_requested:
+		while PourStreamVisual.is_pour_button_held() and is_inside_tree() and not _cancel_requested and not GameState.after_night_locked:
 			if focused_glass != in_pour_zone:
 				if is_instance_valid(focused_glass):
 					focused_glass.set_fill_guides_visible(false)
@@ -117,7 +119,7 @@ func _on_beer_keg_input_event(camera: Node, event: InputEvent, event_position: V
 			_pour_stream.set_stream_active(false)
 		_is_pouring = false
 
-		if cam_rig:
+		if cam_rig and not GameState.after_night_locked:
 			if not _cancel_requested:
 				await get_tree().create_timer(0.15).timeout
 			if not is_inside_tree():

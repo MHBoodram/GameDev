@@ -524,6 +524,8 @@ static func _is_cup_picking_blocked(viewport: Viewport) -> bool:
 	if tree == null or tree.paused:
 		return true
 	if GameState:
+		if GameState.after_night_locked:
+			return true
 		if GameState.is_dialogue_open:
 			return true
 		if is_instance_valid(GameState.pause_menu) and GameState.pause_menu.visible:
@@ -659,7 +661,7 @@ func uses_working_area_drag_plane() -> bool:
 	return get_drag_mode() == DragMode.COLLISION
 
 func _is_drag_blocked() -> bool:
-	return in_game or is_preview_only
+	return in_game or is_preview_only or GameState.after_night_locked
 
 func _get_drag_follow_speed() -> float:
 	return follow_speed
@@ -1180,7 +1182,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				GameState.player._update_hand("idle")
 
 func _on_area_3d_mouse_entered() -> void:
-	if active_dragging_item != null:
+	if active_dragging_item != null or _is_drag_blocked():
 		return
 	if not is_balls_dragging:
 		current_hovered_target = self

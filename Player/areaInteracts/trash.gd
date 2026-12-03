@@ -85,7 +85,7 @@ func _snap_target() -> Node3D:
 	return self
 
 func can_pour_glass(glass: Glasses) -> bool:
-	if _is_pouring:
+	if _is_pouring or GameState.after_night_locked:
 		return false
 	if not is_instance_valid(glass) or glass != in_pour_zone:
 		return false
@@ -93,6 +93,8 @@ func can_pour_glass(glass: Glasses) -> bool:
 
 @warning_ignore("unused_parameter")
 func _on_trash_input_event(camera: Node, event: InputEvent, event_position: Vector3, normal: Vector3, shape_idx: int) -> void:
+	if GameState.after_night_locked:
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not _is_pouring:
 		start_pour()
 
@@ -106,7 +108,7 @@ func _return_glass_to_previous_location(glass: Glasses) -> void:
 		_snap_zone.promote_next(_snap_target(), snap_pull_speed, snap_release_speed, snap_break_distance)
 
 func start_pour() -> void:
-	if _is_pouring:
+	if _is_pouring or GameState.after_night_locked:
 		return
 	if not in_pour_zone or not is_instance_valid(in_pour_zone) or in_pour_zone.total_liquids <= 0.0:
 		return
@@ -122,7 +124,7 @@ func start_pour() -> void:
 	if active_glass.has_method("start_pour_out"):
 		active_glass.start_pour_out(_get_pour_tilt_degrees())
 
-	while PourStreamVisual.is_pour_button_held() and is_inside_tree() and is_instance_valid(active_glass) and active_glass.total_liquids > 0.0 and not _cancel_requested:
+	while PourStreamVisual.is_pour_button_held() and is_inside_tree() and is_instance_valid(active_glass) and active_glass.total_liquids > 0.0 and not _cancel_requested and not GameState.after_night_locked:
 		if active_glass.can_pour_out_from_mouth():
 			var rate_mult: float = clampf(absf(active_glass.pour_tilt_degrees) / (MAX_POUR_TILT_DEGREES * 0.5), 0.15, 2.0)
 			active_glass._pour_out(pour_out_amount * (POUR_INTERVAL / 0.1) * rate_mult)
@@ -139,7 +141,7 @@ func start_pour() -> void:
 	if is_instance_valid(active_glass) and active_glass.has_method("stop_pour_out"):
 		active_glass.stop_pour_out()
 
-	if not _cancel_requested:
+	if not _cancel_requested and not GameState.after_night_locked:
 		await get_tree().create_timer(0.15).timeout
 		if not is_inside_tree():
 			_is_pouring = false
@@ -147,7 +149,8 @@ func start_pour() -> void:
 
 	_return_glass_to_previous_location(active_glass)
 
-	await PourStreamVisual.return_station_camera(self, cam_rig, 0.55)
+	if not GameState.after_night_locked:
+		await PourStreamVisual.return_station_camera(self, cam_rig, 0.55)
 	if not is_inside_tree():
 		_is_pouring = false
 		return
@@ -167,7 +170,7 @@ func _on_area_exited(area: Area3D) -> void:
 	_snap_zone.handle_area_exited(area, _snap_target(), snap_pull_speed, snap_release_speed, snap_break_distance)
 
 func _on_mouse_entered() -> void:
-	if Ingredients.active_dragging_item != null:
+	if Ingredients.active_dragging_item != null or GameState.after_night_locked:
 		return
 	if in_pour_zone and is_instance_valid(in_pour_zone) and in_pour_zone.total_liquids > 0.0:
 		if GameState.player:

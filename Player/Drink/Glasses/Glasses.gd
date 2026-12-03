@@ -1319,6 +1319,61 @@ func _rebuild_liquid_gradient(show_hud: bool = true) -> void:
 	if show_hud and not is_preview_only:
 		_show_hud_ingredients()
 
+func prefill_liquids(ingredients_map: Dictionary, fill_ratio: float = 1.0, mark_shaken: bool = false) -> void:
+	if ingredients_map.is_empty():
+		return
+	_sync_drink_mix_metadata()
+
+	var clamped_fill := clampf(fill_ratio, 0.0, 1.0)
+	var current_total: float = 0.0
+	for l in liquids:
+		if l is Array and l.size() >= 2:
+			current_total += float(l[1])
+
+	var target_total := size * clamped_fill
+	var available_space := maxf(0.0, minf(size, target_total) - current_total)
+	if available_space <= 0.0001:
+		return
+
+	var map_sum: float = 0.0
+	for ing_id in ingredients_map.keys():
+		var w := float(ingredients_map[ing_id])
+		if w > 0.0:
+			map_sum += w
+	if map_sum <= 0.0001:
+		return
+
+	for ing_id in ingredients_map.keys():
+		var w := float(ingredients_map[ing_id])
+		if w <= 0.0:
+			continue
+		var clean_id := str(ing_id).to_lower().strip_edges()
+		var amt := (w / map_sum) * available_space
+		if amt <= 0.0001:
+			continue
+		var col: Color = LiquidVisualHelper.get_liquid_color(clean_id)
+		if not liquids.is_empty():
+			var top_drink = liquids[liquids.size() - 1]
+			if top_drink[0] is String and top_drink[0] == clean_id:
+				top_drink[1] += amt
+				if top_drink.size() > 3 and top_drink[3] is Dictionary:
+					top_drink[3][clean_id] = top_drink[1]
+			else:
+				liquids.push_back([clean_id, amt, col, {clean_id: amt}])
+		else:
+			liquids.push_back([clean_id, amt, col, {clean_id: amt}])
+		drink_mix.add_liquid(clean_id, amt)
+
+	if mark_shaken:
+		if can_be_shaken():
+			mark_mixed()
+		else:
+			drink_mix.add_processing("shaken")
+			_rebuild_liquid_gradient(false)
+	else:
+		_rebuild_liquid_gradient(false)
+	_update_shader_parameters()
+
 func _pouring(id: String, liquids_num: float, pour_info: Dictionary = {}) -> float:
 	if liquids_num <= 0.0:
 		return 0.0
@@ -1340,6 +1395,7 @@ func _pouring(id: String, liquids_num: float, pour_info: Dictionary = {}) -> flo
 		_notify_spill_indicator(overflow_percent)
 
 	var col: Color = visual_helper.LIQUID_COLOR.get(id, Color.WHITE)
+	var is_from_pour: bool = bool(pour_info.get("from_pour", true))
 
 	if added > 0.0:
 		# stack liquid onto matching top layer or append a new layer
@@ -1358,7 +1414,7 @@ func _pouring(id: String, liquids_num: float, pour_info: Dictionary = {}) -> flo
 		drink_mix.add_liquid(id, added)
 
 		var effective_pour := pour_info.duplicate()
-		effective_pour["from_pour"] = true
+		effective_pour["from_pour"] = is_from_pour
 		if not effective_pour.has("entry_u"):
 			effective_pour["entry_u"] = 0.5
 		if not effective_pour.has("stream_vy"):
@@ -1366,17 +1422,19 @@ func _pouring(id: String, liquids_num: float, pour_info: Dictionary = {}) -> flo
 		if visual_helper.has_method("set_next_pour_info"):
 			visual_helper.call("set_next_pour_info", effective_pour)
 
-		var vx_imp := float(effective_pour.get("stream_vx", 0.0)) * 0.25 + randf_range(-1.6, 1.6)
-		visual_helper.add_agitation(Vector2(vx_imp, 3.8))
-		visual_helper.slosh_vertical_velocity += randf_range(-0.12, 0.04)
+		if is_from_pour:
+			var vx_imp := float(effective_pour.get("stream_vx", 0.0)) * 0.25 + randf_range(-1.6, 1.6)
+			visual_helper.add_agitation(Vector2(vx_imp, 3.8))
+			visual_helper.slosh_vertical_velocity += randf_range(-0.12, 0.04)
 		_rebuild_liquid_gradient(true)
 	elif overflow > OVERFLOW_EPSILON:
-		var vx_imp := float(pour_info.get("stream_vx", 0.0)) * 0.25 + randf_range(-1.6, 1.6)
-		visual_helper.add_agitation(Vector2(vx_imp, 3.2))
-		visual_helper.slosh_vertical_velocity += randf_range(-0.1, 0.04)
+		if is_from_pour:
+			var vx_imp := float(pour_info.get("stream_vx", 0.0)) * 0.25 + randf_range(-1.6, 1.6)
+			visual_helper.add_agitation(Vector2(vx_imp, 3.2))
+			visual_helper.slosh_vertical_velocity += randf_range(-0.1, 0.04)
 		_show_hud_ingredients()
 
-	if added > 0.0 or overflow > OVERFLOW_EPSILON:
+	if is_from_pour and (added > 0.0 or overflow > OVERFLOW_EPSILON):
 		_trigger_pour_splash(id, liquids_num, pour_info)
 
 	return liquids_num

@@ -116,6 +116,11 @@ func _process(delta: float) -> void:
 		spawn_timer_acc = 0.0
 		spawn_random_customer()
 
+func get_serve_combo_grace_period() -> float:
+	var lvl: int = UpgradeRegistry.get_level("Combo Extension Increase", PlayerStats)
+	var step: float = UpgradeRegistry.get_effect_step("Combo Extension Increase", 2.0)
+	return SERVE_COMBO_GRACE_PERIOD + float(lvl) * step
+
 func _update_serve_combo_timer(delta: float) -> void:
 	if serve_combo_grace_left <= 0.0:
 		return
@@ -145,7 +150,7 @@ func register_order_served(is_satisfactory: bool) -> Dictionary:
 
 	PlayerStats.record_combo_streak(serve_combo_streak)
 
-	serve_combo_grace_left = SERVE_COMBO_GRACE_PERIOD
+	serve_combo_grace_left = get_serve_combo_grace_period()
 	var stacks := maxi(0, serve_combo_streak - 1)
 	var bonus := snappedf(float(stacks) * SERVE_COMBO_PER_ORDER, 0.0001)
 	_sync_serve_combo_hud()
@@ -168,7 +173,7 @@ func _sync_serve_combo_hud() -> void:
 	if hud and hud.has_method("update_serve_combo_indicator"):
 		var stacks := maxi(0, serve_combo_streak - 1)
 		var current_bonus := snappedf(float(stacks) * SERVE_COMBO_PER_ORDER, 0.0001)
-		hud.update_serve_combo_indicator(serve_combo_streak, serve_combo_grace_left, SERVE_COMBO_GRACE_PERIOD, current_bonus, SERVE_COMBO_PER_ORDER)
+		hud.update_serve_combo_indicator(serve_combo_streak, serve_combo_grace_left, get_serve_combo_grace_period(), current_bonus, SERVE_COMBO_PER_ORDER)
 
 func _on_dialogue_started(_resource) -> void:
 	GameState.is_dialogue_open = true
@@ -222,7 +227,14 @@ func set_all_patience_paused(paused: bool) -> void:
 # Instantiates Base_NPC in the first open seat applies jukebox buffs and rolls drink orders
 func spawn_customer(npc_source: Variant, patience: float = 90.0, dialogue_title: String = "start", forced_modifier: String = "") -> Base_NPC:
 	var free_seat := seats.find(null)
-	if free_seat == -1 or not main_root:
+	if free_seat == -1:
+		return null
+	return spawn_customer_at_seat(free_seat + 1, npc_source, patience, dialogue_title, forced_modifier, true)
+
+# Instantiates Base_NPC at a specific 1-based seat number
+func spawn_customer_at_seat(seat_number: int, npc_source: Variant, patience: float = 90.0, dialogue_title: String = "start", forced_modifier: String = "", generate_orders: bool = true) -> Base_NPC:
+	var seat_idx := seat_number - 1
+	if seat_idx < 0 or seat_idx >= seats.size() or seats[seat_idx] != null or not main_root:
 		return null
 
 	var resolved_resource: NPC = null
@@ -238,10 +250,10 @@ func spawn_customer(npc_source: Variant, patience: float = 90.0, dialogue_title:
 	if spawn_marker:
 		npc.global_position = spawn_marker.global_position
 
-	seats[free_seat] = npc
-	npc.name = "seat%d_npc" % (free_seat + 1)
+	seats[seat_idx] = npc
+	npc.name = "seat%d_npc" % seat_number
 
-	var rec_marker := main_root.get_node_or_null("Recipt%d" % (free_seat + 1)) as Marker3D
+	var rec_marker := main_root.get_node_or_null("Recipt%d" % seat_number) as Marker3D
 	var effect: Dictionary = {
 		"patience_multiplier" : 1.0,
 		"payout_multiplier" : 1.0,
@@ -252,14 +264,16 @@ func spawn_customer(npc_source: Variant, patience: float = 90.0, dialogue_title:
 	npc.jukebox_patience_multiplier = float(effect["patience_multiplier"])
 	npc.jukebox_payout_multiplier = float(effect["payout_multiplier"])
 
-	npc.setup_npc(resolved_resource, free_seat + 1, rec_marker, patience, dialogue_title, forced_modifier)
+	npc.setup_npc(resolved_resource, seat_number, rec_marker, patience, dialogue_title, forced_modifier)
 
-	var target_seat := main_root.get_node_or_null("Seat%d" % (free_seat + 1)) as Marker3D
+	var target_seat := main_root.get_node_or_null("Seat%d" % seat_number) as Marker3D
 	if target_seat:
 		npc._moving_to(target_seat)
 
-	var order := npc._want_drink()
-	match free_seat:
+	var order: Array = []
+	if generate_orders:
+		order = npc._want_drink()
+	match seat_idx:
 		0: GameState.seat1_order = order
 		1: GameState.seat2_order = order
 		2: GameState.seat3_order = order
@@ -397,6 +411,9 @@ func free_seat(seat_number: int) -> void:
 	var idx := seat_number - 1
 	if idx >= 0 and idx < seats.size():
 		seats[idx] = null
+
+	if GameState.night_manager and GameState.night_manager.is_night_concluded:
+		return
 
 	if GameState.special_state and not has_special_story_customer():
 		if GameState.night_manager:

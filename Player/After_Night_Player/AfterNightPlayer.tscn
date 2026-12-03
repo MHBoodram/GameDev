@@ -105,6 +105,7 @@ script = ExtResource("1_g5rpj")
 transform = Transform3D(1, 0, 0, 0, 0.960001, 0.27999657, 0, -0.27999657, 0.960001, 0.2271266, 2.7696548, 1.5628164)
 current = true
 script = ExtResource("2_luurr")
+use_bar_stool_rig = false
 
 [node name="glass_mark" type="Marker3D" parent="Camera3D" unique_id=790759100]
 transform = Transform3D(1, 0, 0, 0, 0.960001, -0.27999657, 0, 0.27999657, 0.960001, 0.25296485, -0.10093236, -0.64609194)

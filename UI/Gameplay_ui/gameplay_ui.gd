@@ -343,6 +343,8 @@ func _update_night_display(night_number: int) -> void:
 
 # toggle for camera rig
 func bendover() -> void:
+	if GameState.after_night_locked:
+		return
 	if not camera_rig or camera_rig.is_transitioning or camera_rig.is_moving:
 		return
 	$Left_Button.disabled = true
@@ -356,7 +358,7 @@ func bendover() -> void:
 	var tree := get_tree()
 	if tree:
 		await tree.create_timer(0.5).timeout
-	if is_inside_tree() and camera_rig:
+	if is_inside_tree() and camera_rig and not GameState.after_night_locked:
 		$Bottom_button.disabled = false
 		if not was_down:
 			$Left_Button.disabled = true
@@ -368,14 +370,20 @@ func bendover() -> void:
 			$Up_button.disabled = true
 
 func moving_around(right: bool) -> void:
+	if GameState.after_night_locked:
+		return
 	if camera_rig:
 		camera_rig.moving_around(right)
 
 func _on_left_button_mouse_entered() -> void:
+	if GameState.after_night_locked:
+		return
 	if GameState.player:
 		GameState.player._update_hand("interact")
 
 func _on_right_button_mouse_entered() -> void:
+	if GameState.after_night_locked:
+		return
 	if GameState.player:
 		GameState.player._update_hand("interact")
 
@@ -390,6 +398,8 @@ func _on_right_button_pressed() -> void:
 	moving_around(true)
 
 func _on_bottom_button_pressed() -> void:
+	if GameState.after_night_locked:
+		return
 	if GameState.player and GameState.player.has_method("handle_counter_edge_action"):
 		if GameState.player.handle_counter_edge_action():
 			_in_down_minigame()
@@ -399,26 +409,37 @@ func _on_bottom_button_pressed() -> void:
 	bendover()
 
 func _on_up_button_pressed() -> void:
+	if GameState.after_night_locked:
+		return
 	if down:
 		bendover()
 
 func _in_down_minigame() -> void:
 	$Bottom_button.disabled = true
 	$Up_button.disabled = true
+	$Left_Button.disabled = true
+	$Right_Button.disabled = true
 	$Bottom_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	$Up_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	$Left_Button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	$Right_Button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func _out_down_minigame() -> void:
+	if GameState.after_night_locked:
+		return
 	$Bottom_button.disabled = false
 	$Up_button.disabled = false
+	if not down:
+		$Left_Button.disabled = false
+		$Right_Button.disabled = false
 	$Bottom_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	$Up_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	$Left_Button.mouse_filter = Control.MOUSE_FILTER_STOP
 	$Right_Button.mouse_filter = Control.MOUSE_FILTER_STOP
 
 func _on_bottom_button_mouse_entered() -> void:
+	if GameState.after_night_locked:
+		return
 	if GameState.player:
 		GameState.player._update_hand("interact")
 

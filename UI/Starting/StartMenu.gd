@@ -30,7 +30,7 @@ func _apply_ink_theme() -> void:
 func _on_play_pressed() -> void:
 	#MusicPlayer.play_game()
 	GameState.reset_game()
-	Transition._changing_scene(GAME_SCENE)
+	Transition._changing_scene(GAME_SCENE, Transition.TransitionType.SUDDEN, Transition.TransitionType.SUDDEN)
 
 func _change_hover(n_name: String = "Setting") -> void:
 	var getting_node = get_node("Paper/CenterContainer/VBox/" + n_name + "Button")

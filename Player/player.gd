@@ -60,6 +60,8 @@ func _update_hand(change: String) -> void:
 	tool_controller.update_hand_visual(anim_player, change)
 
 func _can_use_tool_shortcut() -> bool:
+	if GameState.after_night_locked:
+		return false
 	if in_game or get_tree().paused or SettingState.waiting_keybind:
 		return false
 	if GameState.is_dialogue_open or ShakerMinigame.active:
@@ -83,9 +85,13 @@ func _select_tool(tool_id: String) -> void:
 			tool_circle.hide()
 
 func handle_counter_edge_action() -> bool:
+	if GameState.after_night_locked:
+		return false
 	return tool_controller.handle_counter_edge_click(self, GameState.main_node)
 
 func _try_world_tool_click() -> bool:
+	if GameState.after_night_locked:
+		return false
 	if tool_controller.get_tool() == "hand":
 		return false
 	if get_tree().paused or in_game or GameState.is_dialogue_open or ShakerMinigame.active:
@@ -115,7 +121,7 @@ func get_mouse_world_position(cam: Camera3D, plane_y: float) -> Vector3:
 	return hit if hit != null else global_position
 
 func _unhandled_input(event: InputEvent) -> void:
-	if in_game:
+	if in_game or GameState.after_night_locked:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.is_action_pressed("Up") or event.is_action_pressed("Down"):
@@ -142,6 +148,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				gameplay_ui.bendover()
 
 func _handle_dialogue_input() -> void:
+	if GameState.after_night_locked:
+		return
 	if GameState.is_dialogue_open or ShakerMinigame.active or (gameplay_ui and gameplay_ui.down) or not GameState.seat_manager:
 		return
 	if GameState.minigame_host and GameState.minigame_host.is_minigame_active:
@@ -246,7 +254,7 @@ func _perfect_pour(drink: Drinks, glass: Glasses) -> void:
 
 # brings cup in front of camera for magnifying glass inspection
 func inspect_cup(glass: Glasses) -> void:
-	if in_game or not is_instance_valid(glass):
+	if in_game or GameState.after_night_locked or not is_instance_valid(glass):
 		return
 	await _enter_cup_focus(glass, null, true)
 
@@ -285,6 +293,8 @@ func _out_of_game() -> void:
 		gameplay_ui._out_down_minigame()
 
 func _on_shot_glass_button_input_event(_cam: Node, event: InputEvent, _pos: Vector3, _norm: Vector3, _shape_idx: int) -> void:
+	if GameState.after_night_locked:
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		var spawn_pos: Variant = null
 		if counter:
@@ -295,6 +305,8 @@ func _on_shot_glass_button_input_event(_cam: Node, event: InputEvent, _pos: Vect
 		_spawn_and_begin_drag(shot_glass, "shot_glass", spawn_pos)
 
 func _on_beer_glass_button_input_event(_cam: Node, event: InputEvent, _pos: Vector3, _norm: Vector3, _shape_idx: int) -> void:
+	if GameState.after_night_locked:
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		var glass_in_scene = get_tree().get_nodes_in_group("glass")
 		if glass_in_scene.size() > 4:
