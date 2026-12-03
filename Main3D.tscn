@@ -333,16 +333,16 @@ transform = Transform3D(-1, 0, 1.509958e-07, 0, 1, 0, -1.509958e-07, 0, -1, -0.6
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.93642676, 2.4161477, 3.4938679)
 
 [node name="lemons_marker" type="Marker3D" parent="." unique_id=1561306925]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.7024412, 3.0395026, 3.4938679)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.7024412, 2.9618685, 3.4938679)
 
 [node name="herbs_marker" type="Marker3D" parent="." unique_id=1759742879]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.3926872, 3.0395026, 3.4938679)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.3926872, 2.962143, 3.4938679)
 
 [node name="olives_marker" type="Marker3D" parent="." unique_id=1469715584]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.0701723, 3.0395026, 3.4938679)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.0701723, 2.959243, 3.4938679)
 
 [node name="cherries_marker" type="Marker3D" parent="." unique_id=136390265]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7576336, 3.0395026, 3.4938679)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7576336, 2.9629421, 3.4938679)
 
 [node name="SharkSpotLight" type="SpotLight3D" parent="." unique_id=1981001001]
 transform = Transform3D(1, 0, 0, 0, 0.601815, 0.7986355, 0, -0.7986355, 0.601815, 0.3973632, 4.35, 1.35)

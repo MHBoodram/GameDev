@@ -130,7 +130,7 @@ func _get_title_text() -> String:
 	return "Carve!"
 
 func _build_target_visual(screen: Vector2) -> void:
-	_ice_texture = GarnishDefinitions.get_texture(garnish_id, false)
+	_ice_texture = GarnishDefinitions.get_texture(garnish_id, GarnishDefinitions.is_ice(garnish_id))
 
 	_ice_holder = Control.new()
 	_ice_holder.position = Vector2.ZERO
