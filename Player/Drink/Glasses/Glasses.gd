@@ -283,7 +283,7 @@ func add_garnish_item(garnish_id: String) -> bool:
 		sync_garnish_visuals()
 		_refresh_hud_if_active()
 		if not is_preview_only:
-			GameState.play_sfx("play_mugpickup")
+			GameState.play_sfx("play_mugpickup", self)
 	return added
 
 func remove_garnish_item(garnish_id: String, is_ice_cube: bool = false) -> bool:
@@ -297,7 +297,7 @@ func remove_garnish_item(garnish_id: String, is_ice_cube: bool = false) -> bool:
 		sync_garnish_visuals()
 		_refresh_hud_if_active()
 		if not is_preview_only:
-			GameState.play_sfx("play_mugpickup")
+			GameState.play_sfx("play_mugpickup", self)
 	return removed
 
 func sync_garnish_visuals() -> void:
@@ -529,7 +529,7 @@ func _begin_garnish_drag(entry: Dictionary, cam: Camera3D) -> void:
 	garnish_visuals.set_hovered_sprite(null)
 	garnish_visuals.set_dragged_sprite(sp, false)
 	_set_hovered_liquid_idx(-1)
-	GameState.play_sfx("play_mugpickup")
+	GameState.play_sfx("play_mugpickup", sp)
 	if GameState.player:
 		GameState.player._update_hand("holding")
 	_update_active_garnish_drag(get_viewport().get_mouse_position(), cam)
@@ -1113,7 +1113,7 @@ func _update_hand_position(delta: float) -> void:
 	var pull := clampf(excess / full_pull, 0.0, 1.0)
 	var goal := mouse.lerp(glass_screen, pull)
 	var hand = GameState.player.hand_sprite
-	GameState.play_sfx("play_mugpickup")
+	GameState.play_sfx("play_mugpickup", self)
 	if hand:
 		hand.global_position = hand.global_position.lerp(goal, 1.0 - exp(-30.0 * delta))
 
@@ -1606,7 +1606,7 @@ func _pushing_glass(other_glass: Area3D) -> void:
 	if push_dir.length() < 0.001:
 		push_dir = Vector3(1.0, 0.0, 0.0)
 	push_velocity += push_dir.normalized() * 0.1
-	GameState.play_sfx("play_mugpickup")
+	GameState.play_sfx("play_mugpickup", self)
 
 func _in_game() -> void:
 	_is_actively_pouring_out = false

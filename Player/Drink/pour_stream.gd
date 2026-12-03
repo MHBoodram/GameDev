@@ -295,10 +295,10 @@ static func return_station_camera(context: Node, cam_rig: Camera3D, duration: fl
 	if GameState.gameplay_ui and GameState.gameplay_ui.has_method("_out_down_minigame"):
 		GameState.gameplay_ui._out_down_minigame()
 
-static func play_throttled_pour_sfx(last_sfx_ms: int, interval_ms: int = 100) -> int:
+static func play_throttled_pour_sfx(last_sfx_ms: int, interval_ms: int = 100, emitter: Variant = null) -> int:
 	var now_ms := Time.get_ticks_msec()
 	if last_sfx_ms < 0 or now_ms - last_sfx_ms >= interval_ms:
-		SFXAudio.play_liquidpour()
+		SFXAudio.play_liquidpour(emitter)
 		return now_ms
 	return last_sfx_ms
 

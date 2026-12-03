@@ -322,7 +322,7 @@ func setup_npc(npc_source: NPC, seat: int, rec_marker: Marker3D, patience: float
 	dialogue_tip_multiplier = 1.0
 	_locked_frame = -1
 	NPCRegistry.clear_npc_visuals(self)
-	GameState.play_sfx("play_entranto")
+	GameState.play_sfx("play_entranto", self)
 
 	character_def = NPCRegistry.from_npc_resource(npc_resource)
 

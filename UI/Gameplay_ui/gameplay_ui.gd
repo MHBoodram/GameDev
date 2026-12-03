@@ -471,8 +471,8 @@ func _change_money(new_value: float) -> void:
 	if is_equal_approx(new_value, old_value):
 		return
 	NumberInterpolator.interpolate(money_label, new_value, null, anim_duration)
-	if delta > 0.005:
-		SFXAudio.play_coin_gain(delta)
+	if absf(delta) > 0.005:
+		SFXAudio.play_coin_gain(delta, money_label)
 	if is_instance_valid(money_particles) and is_instance_valid(money_particles.get_parent()):
 		var burst := money_particles.duplicate(0) as CPUParticles2D
 		if is_instance_valid(burst):

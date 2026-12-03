@@ -280,6 +280,7 @@ func _evaluate_drag_cut(p0: Vector2, p1: Vector2) -> void:
 	if p0.distance_to(p1) < MIN_DRAG_DISTANCE:
 		return
 
+	var cut_mid := (p0 + p1) * 0.5
 	# Check whether the cut passes inside the red circle
 	var closest_red := Geometry2D.get_closest_point_to_segment(_circle_center, p0, p1)
 	if closest_red.distance_to(_circle_center) < _circle_radius - _active_red_cut_grace:
@@ -287,7 +288,7 @@ func _evaluate_drag_cut(p0: Vector2, p1: Vector2) -> void:
 		_update_hint_label()
 		_spawn_animated_slash(p0, p1, Color(1.0, 0.25, 0.25, 0.95), 0.65, false)
 		_shake_lemon(14.0)
-		SFXAudio.play_stab()
+		SFXAudio.play_stab(cut_mid)
 		if is_instance_valid(_ice_poly_node):
 			_ice_poly_node.color = Color(1.0, 0.45, 0.45, 0.82)
 		_finish("wasted", "Ice wasted!", Color(1.0, 0.35, 0.35))
@@ -308,7 +309,7 @@ func _evaluate_drag_cut(p0: Vector2, p1: Vector2) -> void:
 		_wasted_cuts += 1
 		_spawn_animated_slash(p0, p1, Color(1.0, 0.68, 0.22, 0.90), 0.65, false)
 		_shake_lemon(5.0)
-		SFXAudio.play_draw()
+		SFXAudio.play_draw(cut_mid)
 		_show_feedback("Wasted cut", Color(1.0, 0.68, 0.22))
 		return
 
@@ -345,7 +346,7 @@ func _evaluate_drag_cut(p0: Vector2, p1: Vector2) -> void:
 	_update_progress_label()
 	_spawn_animated_slash(p0, p1, Color(0.55, 0.95, 1.0, 1.0), 0.32, false)
 	_shake_lemon(6.0)
-	SFXAudio.play_stab()
+	SFXAudio.play_stab(cut_mid)
 	if GameState.player and GameState.player.camera_rig and GameState.player.camera_rig.has_method("add_shake"):
 		GameState.player.camera_rig.add_shake(0.10)
 

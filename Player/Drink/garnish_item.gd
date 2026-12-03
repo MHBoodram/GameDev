@@ -164,7 +164,7 @@ func apply_slice_result(next_var: String, spawn_split_duplicate: bool = false) -
 	if is_consumed or next_var == "":
 		return
 	set_garnish_id(next_var)
-	GameState.play_sfx("play_stab")
+	GameState.play_sfx("play_stab", self)
 	_play_cut_bounce()
 
 	if spawn_split_duplicate and is_inside_tree() and get_parent():

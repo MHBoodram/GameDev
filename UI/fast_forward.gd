@@ -429,8 +429,12 @@ static func _fast_forward_item(item: Dictionary, ff_duration: float, snap_on_rep
 
 	match str(item.get("kind", "")):
 		"tween":
-			var tween := item.get("tween") as Tween
-			if not is_instance_valid(tween) or not tween.is_valid():
+			var raw_tween: Variant = item.get("tween")
+			if not is_instance_valid(raw_tween) or not (raw_tween is Tween):
+				item["done"] = true
+				return false
+			var tween := raw_tween as Tween
+			if not tween.is_valid():
 				item["done"] = true
 				return false
 			var remaining := maxf(0.0, float(item["total_duration"]) - float(item["elapsed"]))
@@ -446,8 +450,13 @@ static func _fast_forward_item(item: Dictionary, ff_duration: float, snap_on_rep
 			return true
 
 		"anim":
-			var anim_player := item.get("player") as AnimationPlayer
-			if not is_instance_valid(anim_player) or not anim_player.is_playing():
+			var raw_player: Variant = item.get("player")
+			if not is_instance_valid(raw_player) or not (raw_player is AnimationPlayer):
+				_restore_animation_speed(item)
+				item["done"] = true
+				return false
+			var anim_player := raw_player as AnimationPlayer
+			if not anim_player.is_playing():
 				_restore_animation_speed(item)
 				item["done"] = true
 				return false
@@ -488,8 +497,13 @@ static func _fast_forward_item(item: Dictionary, ff_duration: float, snap_on_rep
 			return true
 
 		"dialogue":
-			var label := item.get("label") as RichTextLabel
-			if not is_instance_valid(label) or not bool(label.get("is_typing")):
+			var raw_label: Variant = item.get("label")
+			if not is_instance_valid(raw_label) or not (raw_label is RichTextLabel):
+				_restore_dialogue_label(item)
+				item["done"] = true
+				return false
+			var label := raw_label as RichTextLabel
+			if not bool(label.get("is_typing")):
 				_restore_dialogue_label(item)
 				item["done"] = true
 				return false
@@ -527,17 +541,18 @@ static func _restore_animation_speed(item: Dictionary) -> void:
 	if bool(item.get("restored", false)):
 		return
 	item["restored"] = true
-	var anim_player := item.get("player") as AnimationPlayer
-	if is_instance_valid(anim_player):
-		anim_player.speed_scale = float(item.get("orig_speed_scale", 1.0))
+	var raw_player: Variant = item.get("player")
+	if is_instance_valid(raw_player) and raw_player is AnimationPlayer:
+		(raw_player as AnimationPlayer).speed_scale = float(item.get("orig_speed_scale", 1.0))
 
 
 static func _restore_dialogue_label(item: Dictionary) -> void:
 	if bool(item.get("restored", false)):
 		return
 	item["restored"] = true
-	var label := item.get("label") as RichTextLabel
-	if is_instance_valid(label):
+	var raw_label: Variant = item.get("label")
+	if is_instance_valid(raw_label) and raw_label is RichTextLabel:
+		var label := raw_label as RichTextLabel
 		if "seconds_per_step" in label:
 			label.set("seconds_per_step", float(item.get("orig_step", 0.02)))
 		if bool(item.get("has_pause_step", false)) and "seconds_per_pause_step" in label:
@@ -552,14 +567,19 @@ static func _prune_scope(scope: ScopeState) -> void:
 		if not remove:
 			match str(item.get("kind", "")):
 				"tween":
-					var tween := item.get("tween") as Tween
-					if not is_instance_valid(tween) or not tween.is_valid():
+					var raw_tween: Variant = item.get("tween")
+					if not is_instance_valid(raw_tween) or not (raw_tween is Tween) or not (raw_tween as Tween).is_valid():
 						remove = true
 				"anim":
-					var anim_player := item.get("player") as AnimationPlayer
-					if not is_instance_valid(anim_player) or not anim_player.is_playing() or anim_player.current_animation != item["anim_name"]:
+					var raw_player: Variant = item.get("player")
+					if not is_instance_valid(raw_player) or not (raw_player is AnimationPlayer):
 						_restore_animation_speed(item)
 						remove = true
+					else:
+						var anim_player := raw_player as AnimationPlayer
+						if not anim_player.is_playing() or anim_player.current_animation != item["anim_name"]:
+							_restore_animation_speed(item)
+							remove = true
 				"wait":
 					var handle := item.get("handle") as WaitHandle
 					if handle == null or handle.done:
@@ -568,10 +588,15 @@ static func _prune_scope(scope: ScopeState) -> void:
 						handle.complete()
 						remove = true
 				"dialogue":
-					var label := item.get("label") as RichTextLabel
-					if not is_instance_valid(label) or not label.is_inside_tree() or not bool(label.get("is_typing")):
+					var raw_label: Variant = item.get("label")
+					if not is_instance_valid(raw_label) or not (raw_label is RichTextLabel):
 						_restore_dialogue_label(item)
 						remove = true
+					else:
+						var label := raw_label as RichTextLabel
+						if not label.is_inside_tree() or not bool(label.get("is_typing")):
+							_restore_dialogue_label(item)
+							remove = true
 		if remove:
 			scope.items.remove_at(i)
 		i -= 1
@@ -618,9 +643,11 @@ class FastForwardRuntime extends Node:
 					continue
 				match str(item.get("kind", "")):
 					"tween":
-						var tween := item.get("tween") as Tween
-						if is_instance_valid(tween) and tween.is_valid() and tween.is_running():
-							item["elapsed"] = float(item["elapsed"]) + delta * float(item["speed_scale"])
+						var raw_tween: Variant = item.get("tween")
+						if is_instance_valid(raw_tween) and raw_tween is Tween:
+							var tween := raw_tween as Tween
+							if tween.is_valid() and tween.is_running():
+								item["elapsed"] = float(item["elapsed"]) + delta * float(item["speed_scale"])
 					"wait":
 						var handle := item.get("handle") as WaitHandle
 						if handle and not handle.done:

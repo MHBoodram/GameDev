@@ -419,6 +419,12 @@ func show_drink_score_indicator(drink_score: float, options: Dictionary = {}) ->
 		merged["channel"] = "drink_score"
 	return show_floating_text(rating_text, rating_color, merged)
 
+func _get_combo_audio_emitter(options: Dictionary) -> Vector2:
+	var cfg: Dictionary = _channels.get("combo", _channels.get("default", {})).duplicate(true)
+	for key in options.keys():
+		cfg[key] = options[key]
+	return _resolve_anchor(cfg, _get_viewport_size())
+
 func show_combo_indicators(combo_data: Dictionary, options: Dictionary = {}) -> void:
 	if not is_inside_tree():
 		return
@@ -463,7 +469,7 @@ func show_combo_indicators(combo_data: Dictionary, options: Dictionary = {}) -> 
 			comp_opts["float_distance"] = COMBO_FLOAT_DISTANCE
 		if not comp_opts.has("jitter_x"):
 			comp_opts["jitter_x"] = 0.0
-		SFXAudio.play_combo_indicator()
+		SFXAudio.play_combo_indicator(_get_combo_audio_emitter(comp_opts))
 		show_floating_text(comp_text, COMBO_COMPONENT_COLOR, comp_opts)
 
 	if final_delay > 0.0:
@@ -484,7 +490,7 @@ func show_combo_indicators(combo_data: Dictionary, options: Dictionary = {}) -> 
 		final_opts["float_distance"] = COMBO_FLOAT_DISTANCE
 	if not final_opts.has("jitter_x"):
 		final_opts["jitter_x"] = 0.0
-	SFXAudio.play_combo_indicator()
+	SFXAudio.play_combo_indicator(_get_combo_audio_emitter(final_opts))
 	show_floating_text(final_text, COMBO_FINAL_COLOR, final_opts)
 
 func show_money_change(delta: float, suffix: String = "", options: Dictionary = {}) -> Label:
