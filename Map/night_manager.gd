@@ -11,6 +11,8 @@ const SUMMARY_FF_SCOPE := "afternight_summary"
 const SHARK_RESOURCE_PATH := "res://NPC/Resources/shark.tres"
 const SCENE_TRANSITION_FADE_IN := 0.85
 const FAIL_STORY_SCRIPT := preload("res://UI/Starting/fail_story.gd")
+const SHARK_SPOTLIGHT_ENERGY := 3.5
+const SHARK_SPOTLIGHT_SWITCH_DURATION := 0.08
 
 const TOOL_UNLOCK_NIGHTS := { # fallback night thresholds for tool unlocks
 	"hand": 1,
@@ -417,6 +419,10 @@ func start_after_night_summary() -> void:
 	if not is_inside_tree():
 		return
 
+	await _turn_on_shark_spotlight()
+	if not is_inside_tree():
+		return
+
 	if is_instance_valid(cam_rig) and is_instance_valid(_shark_npc) and cam_rig.has_method("focus_on_npc_face"):
 		var face_pos := _shark_npc.global_position + Vector3(0.0, 0.14, 0.0)
 		if _shark_npc.has_method("_get_sprite_top_local_y"):
@@ -461,13 +467,24 @@ func _dim_all_lights_except_shark() -> void:
 
 	var shark_spotlight := root.get_node_or_null("SharkSpotLight") as SpotLight3D
 	if is_instance_valid(shark_spotlight):
-		shark_spotlight.visible = true
 		shark_spotlight.light_energy = 0.0
-		tween.tween_property(shark_spotlight, "light_energy", 4.5, 0.6)
-		has_tweener = true
+		shark_spotlight.visible = false
 
 	if not has_tweener:
 		tween.kill()
+
+func _turn_on_shark_spotlight() -> void:
+	var root := _get_main_root()
+	var shark_spotlight := root.get_node_or_null("SharkSpotLight") as SpotLight3D if is_instance_valid(root) else null
+	var light_emitter: Node3D = shark_spotlight if is_instance_valid(shark_spotlight) else _shark_npc
+	GameState.play_sfx("play_light_switch", light_emitter)
+	if not is_instance_valid(shark_spotlight):
+		return
+	shark_spotlight.visible = true
+	shark_spotlight.light_energy = 0.0
+	var tween := create_tween()
+	tween.tween_property(shark_spotlight, "light_energy", SHARK_SPOTLIGHT_ENERGY, SHARK_SPOTLIGHT_SWITCH_DURATION)
+	await tween.finished
 
 func _check_money() -> void:
 	if not is_inside_tree():
