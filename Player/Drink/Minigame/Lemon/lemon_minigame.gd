@@ -405,8 +405,7 @@ func _evaluate_drag_cut(p0: Vector2, p1: Vector2) -> void:
 			_update_progress_label()
 			_spawn_animated_slash(p0, p1, Color(0.45, 1.0, 0.65, 1.0), 0.35, _cuts_completed < _required_cuts)
 			_shake_lemon(7.0)
-			# SFXAudio.play_slice()
-			SFXAudio.play_stab()
+			SFXAudio.play_slice()
 			if GameState.player and GameState.player.camera_rig and GameState.player.camera_rig.has_method("add_shake"):
 				GameState.player.camera_rig.add_shake(0.12)
 

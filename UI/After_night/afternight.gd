@@ -178,7 +178,7 @@ func _setup_bar_model() -> void:
 		l3d.light_energy = 0.0
 
 func _set_shopkeeper_lights(turn_on: bool, duration: float = LIGHT_SWITCH_TWEEN_DURATION) -> void:
-	# GameState.play_sfx("play_light_switch") # light switch sfx when shopkeeper lights turn on/off
+	GameState.play_sfx("play_light_switch")
 	var tween := get_tree().create_tween().set_parallel(true)
 	var has_tweener := false
 	if is_instance_valid(spotlight_3d):
@@ -210,7 +210,7 @@ func _open_back_lights(duration: float = LIGHT_SWITCH_TWEEN_DURATION) -> void:
 
 	var bar_root := _get_bar_root()
 	if is_instance_valid(bar_root) and bar_root.has_method("_open_light"):
-		# GameState.play_sfx("play_light_switch") # light switch sfx when back lights turn on
+		GameState.play_sfx("play_light_switch")
 		await bar_root._open_light()
 		return
 
@@ -219,7 +219,7 @@ func _open_back_lights(duration: float = LIGHT_SWITCH_TWEEN_DURATION) -> void:
 
 	BarSettingScript.sync_banner_nodes(_banner_state, false, bar_root, 0.0)
 	_lights_open = true
-	# GameState.play_sfx("play_light_switch") # light switch sfx when back lights turn on
+	GameState.play_sfx("play_light_switch")
 	var tween := get_tree().create_tween().set_parallel(true)
 	var has_tweener := false
 	for entry in _shop_lights:
@@ -251,13 +251,13 @@ func _bar_close_light(duration: float = LIGHT_SWITCH_TWEEN_DURATION) -> void:
 	if not is_instance_valid(bar_root):
 		return
 	if bar_root.has_method("_close_light"):
-		# GameState.play_sfx("play_light_switch") # light switch sfx when back lights turn off
+		GameState.play_sfx("play_light_switch")
 		await bar_root._close_light()
 		return
 
 	_lights_open = false
 	BarSettingScript.sync_banner_nodes(_banner_state, false, bar_root, 0.0)
-	# GameState.play_sfx("play_light_switch") # light switch sfx when back lights turn off
+	GameState.play_sfx("play_light_switch")
 	var tween := get_tree().create_tween().set_parallel(true)
 	var has_tweener := false
 	for entry in _room_lights:
