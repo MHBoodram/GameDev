@@ -60,6 +60,12 @@ const DEFINITIONS: Dictionary = {
 		"max_count": MAX_GARNISH_STACK,
 		"is_ice": false,
 		"texture_path": "res://Assets/Items/Ingreidents/mint.png",
+		"variant_texture_paths": [
+			"res://Assets/Items/Ingreidents/mint.png",
+			"res://Assets/Items/Ingreidents/herb2.png",
+			"res://Assets/Items/Ingreidents/herb3.png",
+			"res://Assets/Items/Ingreidents/herb4.png",
+		],
 	},
 	"cherry": {
 		"id": "cherry",
@@ -102,6 +108,7 @@ const DEFINITIONS: Dictionary = {
 
 static var _white_square_tex: Texture2D = null
 static var _texture_cache: Dictionary = {}
+static var _variant_texture_cache: Dictionary = {}
 
 static func normalize_id(garnish_id: String) -> String:
 	return garnish_id.to_lower().strip_edges()
@@ -190,3 +197,34 @@ static func get_texture(garnish_id: String, use_cube_texture: bool = false) -> T
 	var fallback := get_white_square_texture()
 	_texture_cache[cache_key] = fallback
 	return fallback
+
+static func get_variant_textures(garnish_id: String, use_cube_texture: bool = false) -> Array[Texture2D]:
+	var clean_id := normalize_id(garnish_id)
+	if use_cube_texture:
+		return [get_texture(clean_id, true)]
+
+	if _variant_texture_cache.has(clean_id):
+		return _variant_texture_cache[clean_id] as Array[Texture2D]
+
+	var variants: Array[Texture2D] = []
+	var def := get_definition(clean_id)
+	var raw_paths: Variant = def.get("variant_texture_paths", [])
+	if raw_paths is Array:
+		for raw_path in raw_paths:
+			var tex_path := str(raw_path)
+			if tex_path != "" and ResourceLoader.exists(tex_path):
+				var loaded := load(tex_path) as Texture2D
+				if loaded:
+					variants.append(loaded)
+
+	if variants.is_empty():
+		variants.append(get_texture(clean_id, false))
+
+	_variant_texture_cache[clean_id] = variants
+	return variants
+
+static func get_random_texture(garnish_id: String, use_cube_texture: bool = false) -> Texture2D:
+	var variants := get_variant_textures(garnish_id, use_cube_texture)
+	if variants.size() > 1:
+		return variants[randi() % variants.size()]
+	return variants[0]

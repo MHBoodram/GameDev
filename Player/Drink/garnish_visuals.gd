@@ -28,6 +28,7 @@ var _right_nodes: Array[Sprite3D] = []
 var _herb_entries: Array[Dictionary] = []
 var _ice_entries: Array[Dictionary] = []
 var _interactive_entries: Array[Dictionary] = []
+var _assigned_textures: Dictionary = {}
 
 var _hovered_sprite: Sprite3D = null
 var _dragged_sprite: Sprite3D = null
@@ -63,6 +64,7 @@ func clear() -> void:
 	_hovered_sprite = null
 	_dragged_sprite = null
 	_interactive_entries.clear()
+	_assigned_textures.clear()
 	for sp in _left_nodes:
 		if is_instance_valid(sp):
 			sp.queue_free()
@@ -82,6 +84,43 @@ func clear() -> void:
 	_herb_entries.clear()
 	_ice_entries.clear()
 
+func append_garnish_texture(garnish_id: String, tex: Texture2D) -> void:
+	var clean_id := GarnishDefinitions.normalize_id(garnish_id)
+	if clean_id == "" or tex == null:
+		return
+	if not _assigned_textures.has(clean_id):
+		_assigned_textures[clean_id] = []
+	(_assigned_textures[clean_id] as Array).append(tex)
+
+func remove_garnish_texture_for_sprite(sp: Sprite3D) -> void:
+	if not is_instance_valid(sp):
+		return
+	for entry in _interactive_entries:
+		if entry.get("sprite") == sp:
+			var g_id := str(entry.get("garnish_id", ""))
+			var tex_idx := int(entry.get("texture_index", -1))
+			if g_id != "" and tex_idx >= 0 and _assigned_textures.has(g_id):
+				var arr := _assigned_textures[g_id] as Array
+				if tex_idx < arr.size():
+					arr.remove_at(tex_idx)
+			return
+
+func _sync_assigned_textures(mix: DrinkMix) -> void:
+	var counts: Dictionary = mix.get_garnish_counts()
+	for existing_key in _assigned_textures.keys():
+		if not counts.has(existing_key):
+			_assigned_textures.erase(existing_key)
+	for g_id in counts.keys():
+		var clean_id := str(g_id)
+		var needed := int(counts[g_id])
+		if not _assigned_textures.has(clean_id):
+			_assigned_textures[clean_id] = []
+		var arr := _assigned_textures[clean_id] as Array
+		while arr.size() > needed:
+			arr.remove_at(0)
+		while arr.size() < needed:
+			arr.append(GarnishDefinitions.get_random_texture(clean_id, false))
+
 func sync_from_mix(mix: DrinkMix) -> void:
 	if mix == null:
 		clear()
@@ -94,11 +133,12 @@ func sync_from_mix(mix: DrinkMix) -> void:
 	_synced_has_ice = mix.has_ice
 	_rebuild_visuals(mix)
 
-func _register_interactive_entry(sp: Sprite3D, garnish_id: String, is_ice_cube: bool) -> Dictionary:
+func _register_interactive_entry(sp: Sprite3D, garnish_id: String, is_ice_cube: bool, texture_index: int = -1) -> Dictionary:
 	var entry := {
 		"sprite": sp,
 		"garnish_id": garnish_id,
 		"is_ice_cube": is_ice_cube,
+		"texture_index": texture_index,
 		"home_local_pos": sp.position,
 		"home_rot_z": sp.rotation_degrees.z,
 		"base_scale": sp.scale,
@@ -114,6 +154,7 @@ func _rebuild_visuals(mix: DrinkMix) -> void:
 	_hovered_sprite = null
 	_dragged_sprite = null
 	_interactive_entries.clear()
+	_sync_assigned_textures(mix)
 
 	for sp in _left_nodes:
 		if is_instance_valid(sp):
@@ -159,29 +200,38 @@ func _rebuild_visuals(mix: DrinkMix) -> void:
 	var right_idx: int = 0
 	var herb_idx: int = 0
 	var ice_ball_idx: int = 0
+	var tex_cursors: Dictionary = {}
 
 	for raw_g in mix.garnishes:
 		var g_id := GarnishDefinitions.normalize_id(str(raw_g))
+		var cur_tex_idx: int = int(tex_cursors.get(g_id, 0))
+		tex_cursors[g_id] = cur_tex_idx + 1
+		var tex_override: Texture2D = null
+		if _assigned_textures.has(g_id):
+			var tex_arr := _assigned_textures[g_id] as Array
+			if cur_tex_idx < tex_arr.size():
+				tex_override = tex_arr[cur_tex_idx] as Texture2D
+
 		var placement := GarnishDefinitions.get_placement(g_id)
 		match placement:
 			"rim_left":
-				var sp := _create_garnish_sprite(g_id, false, rim_width * RIM_SCALE_RATIO, 3 + left_idx)
+				var sp := _create_garnish_sprite(g_id, false, rim_width * RIM_SCALE_RATIO, 3 + left_idx, tex_override)
 				var shift_x := left_dir * (rim_width * RIM_SHIFT_RATIO * float(left_idx))
 				sp.position = Vector3(left_start_x + shift_x, top_lip_y, RIM_Z_BASE + RIM_Z_STEP * float(left_idx))
 				root.add_child(sp)
 				_left_nodes.append(sp)
-				_register_interactive_entry(sp, g_id, false)
+				_register_interactive_entry(sp, g_id, false, cur_tex_idx)
 				left_idx += 1
 			"rim_right":
-				var sp := _create_garnish_sprite(g_id, false, rim_width * RIM_SCALE_RATIO, 3 + right_idx)
+				var sp := _create_garnish_sprite(g_id, false, rim_width * RIM_SCALE_RATIO, 3 + right_idx, tex_override)
 				var shift_x := right_dir * (rim_width * RIM_SHIFT_RATIO * float(right_idx))
 				sp.position = Vector3(right_start_x + shift_x, top_lip_y, RIM_Z_BASE + RIM_Z_STEP * float(right_idx))
 				root.add_child(sp)
 				_right_nodes.append(sp)
-				_register_interactive_entry(sp, g_id, false)
+				_register_interactive_entry(sp, g_id, false, cur_tex_idx)
 				right_idx += 1
 			"surface_float":
-				var sp := _create_garnish_sprite(g_id, false, inner_width * HERB_SCALE_RATIO, 3)
+				var sp := _create_garnish_sprite(g_id, false, inner_width * HERB_SCALE_RATIO, 3, tex_override)
 				var spread_u := 0.0
 				if herb_idx > 0:
 					var side := -1.0 if (herb_idx % 2 == 1) else 1.0
@@ -190,7 +240,7 @@ func _rebuild_visuals(mix: DrinkMix) -> void:
 				sp.rotation_degrees.z = randf_range(-16.0, 16.0)
 				sp.position = Vector3(inner_center_x + spread_u * inner_half_w * 0.68, bottom_y + liquid_h * 0.06, HERB_Z_BASE - float(herb_idx) * 0.0005)
 				root.add_child(sp)
-				var i_entry := _register_interactive_entry(sp, g_id, false)
+				var i_entry := _register_interactive_entry(sp, g_id, false, cur_tex_idx)
 				_herb_entries.append({
 					"sprite": sp,
 					"interactive_entry": i_entry,
@@ -200,7 +250,7 @@ func _rebuild_visuals(mix: DrinkMix) -> void:
 				})
 				herb_idx += 1
 			"liquid_float":
-				var sp := _create_garnish_sprite(g_id, false, inner_width * ICE_BALL_SCALE_RATIO, 3)
+				var sp := _create_garnish_sprite(g_id, false, inner_width * ICE_BALL_SCALE_RATIO, 3, tex_override)
 				sp.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
 				sp.modulate = Color.WHITE
 				sp.rotation_degrees.z = 0.0 if ice_ball_idx == 0 else randf_range(-14.0, 14.0)
@@ -210,7 +260,7 @@ func _rebuild_visuals(mix: DrinkMix) -> void:
 				var init_y := bottom_y + liquid_h * 0.36
 				sp.position = Vector3(init_x, init_y, ICE_Z_BASE - float(ice_ball_idx) * 0.0005)
 				root.add_child(sp)
-				var i_entry := _register_interactive_entry(sp, g_id, false)
+				var i_entry := _register_interactive_entry(sp, g_id, false, cur_tex_idx)
 				_ice_entries.append({
 					"sprite": sp,
 					"interactive_entry": i_entry,
@@ -418,8 +468,8 @@ func clear_interaction_states() -> void:
 	_hovered_sprite = null
 	_dragged_sprite = null
 
-func _create_garnish_sprite(garnish_id: String, for_cup_cube: bool, target_local_size: float, render_prio: int) -> Sprite3D:
-	var tex := GarnishDefinitions.get_texture(garnish_id, for_cup_cube)
+func _create_garnish_sprite(garnish_id: String, for_cup_cube: bool, target_local_size: float, render_prio: int, texture_override: Texture2D = null) -> Sprite3D:
+	var tex := texture_override if texture_override != null else GarnishDefinitions.get_texture(garnish_id, for_cup_cube)
 	var sp := Sprite3D.new()
 	sp.texture = tex
 	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS

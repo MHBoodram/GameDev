@@ -5,6 +5,7 @@ class_name GarnishItem
 @export var sprite: Sprite3D
 
 var is_consumed: bool = false
+var _chosen_texture: Texture2D = null
 var _skip_initial_snap: bool = false
 var _active_trash: Area3D = null
 var _previous_counter_position: Vector3 = Vector3.ZERO
@@ -28,7 +29,10 @@ func setup(p_garnish_id: String, p_counter: Node3D = null) -> void:
 	set_garnish_id(p_garnish_id)
 
 func set_garnish_id(new_id: String) -> void:
-	garnish_id = GarnishDefinitions.normalize_id(new_id)
+	var clean_id := GarnishDefinitions.normalize_id(new_id)
+	if clean_id != garnish_id or _chosen_texture == null:
+		garnish_id = clean_id
+		_chosen_texture = GarnishDefinitions.get_random_texture(garnish_id, GarnishDefinitions.is_ice(garnish_id))
 	_apply_visual_texture()
 
 func _apply_visual_texture() -> void:
@@ -37,7 +41,9 @@ func _apply_visual_texture() -> void:
 		sprite = sp
 		if _has_base_sprite_scale:
 			sp.scale = _base_sprite_scale
-		sp.texture = GarnishDefinitions.get_texture(garnish_id, GarnishDefinitions.is_ice(garnish_id))
+		if _chosen_texture == null:
+			_chosen_texture = GarnishDefinitions.get_random_texture(garnish_id, GarnishDefinitions.is_ice(garnish_id))
+		sp.texture = _chosen_texture
 		if is_node_ready():
 			_init_cup_2d_hitbox()
 
@@ -270,7 +276,7 @@ func can_interact_with(target: Ingredients) -> bool:
 func execute_interaction(target: Ingredients) -> void:
 	if can_interact_with(target) and target is Glasses:
 		var cup := target as Glasses
-		if cup.add_garnish_item(garnish_id):
+		if cup.add_garnish_item(garnish_id, _chosen_texture):
 			_consume_to_cup()
 			return
 	on_drop_failed()

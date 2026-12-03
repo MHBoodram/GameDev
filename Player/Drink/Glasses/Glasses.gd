@@ -277,7 +277,7 @@ func can_add_garnish(garnish_id: String) -> bool:
 		return false
 	return GarnishDefinitions.can_add_to_mix(drink_mix, garnish_id)
 
-func add_garnish_item(garnish_id: String) -> bool:
+func add_garnish_item(garnish_id: String, texture_override: Texture2D = null) -> bool:
 	if not can_add_garnish(garnish_id):
 		return false
 	var clean_id := GarnishDefinitions.normalize_id(garnish_id)
@@ -287,6 +287,9 @@ func add_garnish_item(garnish_id: String) -> bool:
 	else:
 		added = drink_mix.add_garnish(clean_id, 1)
 	if added:
+		if not GarnishDefinitions.is_ice(clean_id) and garnish_visuals:
+			var chosen_tex := texture_override if texture_override != null else GarnishDefinitions.get_random_texture(clean_id, false)
+			garnish_visuals.append_garnish_texture(clean_id, chosen_tex)
 		sync_garnish_visuals()
 		_refresh_hud_if_active()
 		if not is_preview_only:
@@ -567,6 +570,8 @@ func _finish_garnish_drag() -> void:
 
 	if should_remove and g_id != "":
 		garnish_visuals.set_dragged_sprite(null)
+		if not is_cube:
+			garnish_visuals.remove_garnish_texture_for_sprite(sp)
 		remove_garnish_item(g_id, is_cube)
 	elif is_instance_valid(sp):
 		garnish_visuals.set_dragged_sprite(null)
