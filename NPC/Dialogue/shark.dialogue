@@ -55,7 +55,9 @@ set speaking_title = "introduction_game"
 #Night 2
 
 ~ night_2_introduction
-Shark: Not bad... [wait=0.5] for your first day
+Shark: Who was that
+Shark: From what I see another Leech
+Shark: Can't trust them am right or am I right
 Shark: Whoa new drinks in the back already
 set emo = "mad"
 Shark: Where's that blood coming from?
@@ -87,7 +89,6 @@ Shark: Remember [wait=0.5] I'll tear this place down if you're tanking my wallet
 Shark: Good luck buddy
 do night_popup()
 do _give_payment()
-
 do _leaving()
 => END
 
