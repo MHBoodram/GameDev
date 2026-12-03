@@ -287,7 +287,7 @@ func _finished_night():
 	await _close_light_bar()
 	GameState.advance_night()
 	PlayerStats.reset_night_reputation_gains()
-	Transition._changing_scene("res://Main3D.tscn")
+	Transition._changing_scene("res://Main3D.tscn", Transition.TransitionType.FADE, Transition.TransitionType.FADE, 0.6, 0.85)
 
 func _get_shop_options_title() -> String:
 	if GameState.night > 3 or GameState.night < 1:

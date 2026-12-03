@@ -610,4 +610,4 @@ func _on_next_night_pressed() -> void:
 
 	GameState.advance_night()
 	PlayerStats.reset_night_reputation_gains()
-	Transition._changing_scene("res://Main3D.tscn")
+	Transition._changing_scene("res://Main3D.tscn", Transition.TransitionType.FADE, Transition.TransitionType.FADE, 0.6, 0.85)

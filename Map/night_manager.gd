@@ -305,7 +305,7 @@ func conclude_night() -> void:
 
 	if is_inside_tree():
 		await get_tree().create_timer(1.5).timeout
-	Transition._changing_scene("res://UI/After_night/afternight.tscn")
+	Transition._changing_scene("res://UI/After_night/afternight.tscn", Transition.TransitionType.FADE, Transition.TransitionType.FADE, 0.6, SCENE_TRANSITION_FADE_IN)
 
 func start_after_night_summary() -> void:
 	if _after_night_started or not is_inside_tree():
@@ -472,16 +472,20 @@ func _check_money() -> void:
 		await after_night_menu._display_recipt()
 	FastForward.end_scope(SUMMARY_FF_SCOPE)
 
-func _begin_scene_transition(scene_path: String) -> void:
+func _begin_scene_transition(
+	scene_path: String,
+	start_type: int = Transition.TransitionType.FADE,
+	end_type: int = Transition.TransitionType.FADE
+) -> void:
 	if _is_transitioning_out or not is_inside_tree():
 		return
 	_is_transitioning_out = true
 	if is_instance_valid(_shark_npc):
 		_shark_npc.can_talk = false
-	Transition._changing_scene(scene_path, true, SCENE_TRANSITION_FADE_IN)
+	Transition._changing_scene(scene_path, start_type, end_type, 0.6, SCENE_TRANSITION_FADE_IN)
 
 func _setup_shop_scene() -> void:
-	_begin_scene_transition("res://UI/After_night/afternight.tscn")
+	_begin_scene_transition("res://UI/After_night/afternight.tscn", Transition.TransitionType.FADE, Transition.TransitionType.FADE)
 
 func _close_light_bar() -> void:
 	if not is_inside_tree():
@@ -521,4 +525,4 @@ func _reset_night() -> void:
 		GameState.restart_current_night()
 	else:
 		GameState.reset_game()
-		_begin_scene_transition("res://UI/Starting/Starting_screen.tscn")
+		_begin_scene_transition("res://UI/Starting/Starting_screen.tscn", Transition.TransitionType.SUDDEN, Transition.TransitionType.FADE)

@@ -227,7 +227,7 @@ func restart_current_night() -> void:
 		else:
 			debug_menu.visible = false
 
-	Transition._changing_scene("res://Main3D.tscn", true, NightManager.SCENE_TRANSITION_FADE_IN)
+	Transition._changing_scene("res://Main3D.tscn", Transition.TransitionType.SUDDEN, Transition.TransitionType.FADE, 0.0, NightManager.SCENE_TRANSITION_FADE_IN)
 
 # Creates and wires all per scene managers for Main3D or Afternight
 func register_subsystems(main: Node3D, p_player: Node3D, timer: Timer, env: WorldEnvironment, sun_node: DirectionalLight3D, counter_ref: Node3D) -> void:
