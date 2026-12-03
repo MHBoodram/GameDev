@@ -1,11 +1,51 @@
 ~ start
-Nathan: [[Hi|Hello|Howdy]], this is some dialogue.
-Nathan: Here are some choices.
-- First one
-	Nathan: You picked the first one.
-- Second one
-	Nathan: You picked the second one.
-- Start again => start
-- End the conversation => END
-Nathan: For more information see the online documentation.
+Rebecca: [[Hi|Yo|Howdy]], I want {{_current_order_text()}}
+do _add_recipt()
+set speaking_title = "mid"
+=> END
+~ next_order
+Rebecca: [[Hit me with another|One more]], I want {{_current_order_text()}}
+do _add_recipt()
+set speaking_title = "mid"
+=> END
+~ mid
+Rebecca: GET IT DONE
+=> END
+~ finish
+Rebecca: Finished
+=> END
+#~ introduction
+
+#Rebecca: Yo must be one of those 'pop-ups' that they talk about being all the rage in the capital. Strange uniform, but I'm not up to what's trendy right now
+#- Yeah man, welcome to Interstate Paradise, uhm I'll make your first drink free if you tell me what's going on around here?
+#	Rebecca: Oh sweet, I mean there's not much to say if I'm being honest. Just another weekend 
+#- Hey kind of a weird question, but do you know where we are right now?
+#	Rebecca: Yeah man, is this a trick question? Or are you on shroomdrops right now... be honest
+#	Rebecca: Oh damn sorry to hear, yeah we're in Demsem right now... that should pretty much cover it?
+#	Oh ok yeah that checks out, thanks
+#=> END
+
+~ Positive
+set emo = "happy"
+Rebecca: Solid stuff, Thanks man
+do _give_payment()
+=> END
+
+~ Negative
+set emo = "mad"
+Rebecca: Damn this taste like crap, I'm not definitely not tipping
+do _give_payment()
+=> END
+
+~ Mid
+Rebecca: I mean, it's aight but feels overpriced
+do _give_payment()
+=> END
+
+~ TimeWarning1
+Rebecca: Damn bartender, you making the spirits by hand or something? What's taking so long
+=> END
+
+~ afternight_1
+Rebecca: THIS IS TEMPORARY DIAGOLUE SO IT DOESN"T BRWAK 
 => END
