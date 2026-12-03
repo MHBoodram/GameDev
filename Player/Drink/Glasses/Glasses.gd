@@ -96,10 +96,18 @@ func _is_drag_blocked() -> bool:
 	return super._is_drag_blocked() or is_being_served or is_consumed or is_pouring_out or is_inspecting
 
 func _on_drag_started() -> void:
+	GameState.play_sfx("play_mugpickup", self)
 	if not is_instance_valid(_active_trash) and not _is_returning_to_counter and absf(global_position.y - get_working_area_surface_y()) <= 0.15:
 		var saved := _clamp_to_counter(global_position)
 		saved.y = get_working_area_surface_y()
 		_previous_counter_position = saved
+
+func _finish_drag_or_click() -> void:
+	var was_dragging := is_balls_dragging
+	var was_moved := _has_dragged
+	super._finish_drag_or_click()
+	if was_dragging and was_moved:
+		GameState.play_sfx("play_mugpickup", self)
 
 func set_active_trash(trash_area: Area3D) -> void:
 	_active_trash = trash_area
@@ -1113,7 +1121,6 @@ func _update_hand_position(delta: float) -> void:
 	var pull := clampf(excess / full_pull, 0.0, 1.0)
 	var goal := mouse.lerp(glass_screen, pull)
 	var hand = GameState.player.hand_sprite
-	GameState.play_sfx("play_mugpickup", self)
 	if hand:
 		hand.global_position = hand.global_position.lerp(goal, 1.0 - exp(-30.0 * delta))
 
