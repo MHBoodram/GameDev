@@ -10,6 +10,7 @@ signal night_concluded
 const SUMMARY_FF_SCOPE := "afternight_summary"
 const SHARK_RESOURCE_PATH := "res://NPC/Resources/shark.tres"
 const SCENE_TRANSITION_FADE_IN := 0.85
+const FAIL_STORY_SCRIPT := preload("res://UI/Starting/fail_story.gd")
 
 const TOOL_UNLOCK_NIGHTS := { # fallback night thresholds for tool unlocks
 	"hand": 1,
@@ -556,5 +557,17 @@ func _reset_night() -> void:
 			_shark_npc.can_talk = false
 		GameState.restart_current_night()
 	else:
+		_is_transitioning_out = true
+		if is_instance_valid(_shark_npc):
+			_shark_npc.can_talk = false
+		var cutscene := FAIL_STORY_SCRIPT.new()
+		var host := _get_main_root()
+		if is_instance_valid(host):
+			host.add_child(cutscene)
+		else:
+			add_child(cutscene)
+		await cutscene.play_cutscene()
+		if not is_inside_tree():
+			return
 		GameState.reset_game()
-		_begin_scene_transition("res://UI/Starting/Starting_screen.tscn", Transition.TransitionType.SUDDEN, Transition.TransitionType.FADE)
+		Transition._changing_scene("res://UI/Starting/Starting_screen.tscn", Transition.TransitionType.SUDDEN, Transition.TransitionType.FADE, 0.6, SCENE_TRANSITION_FADE_IN)
