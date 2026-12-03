@@ -57,7 +57,7 @@ shadow_enabled = true
 transform = Transform3D(1, 0, 0, 0, 0.99999994, 0, 0, 0, 0.99999994, -0.23479146, 0.45857215, 1.5484985)
 
 [node name="Camera3D" parent="Player" index="0" unique_id=724990159]
-transform = Transform3D(-1, 2.4536638e-08, -8.3908745e-08, 1.9058755e-08, 0.9979066, 0.06467162, 8.531991e-08, 0.06467162, -0.9979066, 0.1278956, 1.4398663, -2.5375235)
+transform = Transform3D(-1, 2.4536629e-08, -8.390873e-08, 2.188741e-08, 0.99950594, 0.031428188, 8.463841e-08, 0.03142818, -0.99950594, 0.1278956, 1.439866, -2.7864196)
 fov = 57.0
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=48239868]
@@ -65,7 +65,7 @@ root_node = NodePath("../Player")
 libraries/ = SubResource("AnimationLibrary_cotfs")
 
 [node name="Seat1" type="Marker3D" parent="." unique_id=72917919]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.9484883, 0.82516766, 1.2508789)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.9484883, 0.789937, 1.2508789)
 
 [node name="Night_Time" type="Timer" parent="." unique_id=1786118061]
 wait_time = 300.0
@@ -92,12 +92,16 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1.6576586, 0)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 1.3576584, 0)
 
 [node name="SpotLight3D" type="SpotLight3D" parent="." unique_id=1401365554]
-transform = Transform3D(1, 0, 0, 0, -0.023734292, 0.9997183, 0, -0.9997183, -0.023734292, -1.4035366, 2.481226, 1.665312)
+transform = Transform3D(1, 0, 0, 0, -0.23532876, 0.97191584, 0, -0.97191584, -0.23532876, -0.97093534, 2.8317142, 0.5501176)
+light_color = Color(1, 1, 0.9019608, 1)
 light_energy = 0.0
+spot_attenuation = 0.3
+spot_angle = 30.71
 
 [node name="afternight" parent="." unique_id=1733096413 instance=ExtResource("16_bqacp")]
 
 [node name="UpgradeMarkers" type="Node3D" parent="." unique_id=1933903140]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.06381869, 0.27630407)
 script = ExtResource("17_upgm")
 snap_to_lights = false
 
