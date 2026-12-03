@@ -6,6 +6,8 @@ const QUOTA_MET_TEXT_COLOR := Color("#E9FFD9")
 const TIMER_LOW_COLOR := Color("#B82923")
 const COINS_PER_PARTICLE := 5.0
 const MAX_MONEY_ANIM_SECONDS := 5.0
+const MAX_FLYING_COINS := 24
+const COIN_TEXTURE: Texture2D = preload("res://Assets/UI/Coin.png")
 
 @export var camera_movement_rotation: int = 10
 @export var player: Node3D
@@ -18,6 +20,10 @@ var _current_quota: float = 150.0
 var _displayed_quota_coins: float = 0.0
 var _quota_bar_tween: Tween = null
 var _species_rep_entries: Dictionary = {}
+var _tracked_money_value: float = 0.0
+var _money_change_seq: int = 0
+var _applied_money_seq: int = 0
+var _money_icon_punch_tween: Tween = null
 
 @onready var left_container: HBoxContainer = $"Left Container"
 @onready var timer_card: PanelContainer = $"Left Container/TimerCard"
@@ -34,6 +40,7 @@ var _species_rep_entries: Dictionary = {}
 
 @onready var right_container: VBoxContainer = $"Right Container"
 @onready var ledger_card: PanelContainer = $"Right Container/LedgerCard"
+@onready var money_icon: TextureRect = $"Right Container/LedgerCard/VBox/Money/TextureRect"
 @onready var money_title_label: Label = $"Right Container/LedgerCard/VBox/Money/TitleLabel"
 @onready var money_label: Label = $"Right Container/LedgerCard/VBox/Money/Label"
 @onready var money_particles: CPUParticles2D = $"Right Container/LedgerCard/VBox/Money/TextureRect/CPUParticles2D"
@@ -63,6 +70,7 @@ func _ready() -> void:
 	GameState.gameplay_ui = self
 	_apply_ink_theme()
 	_setup_reputation_hud()
+	_tracked_money_value = PlayerStats.money
 	_displayed_quota_coins = PlayerStats.money
 	_sync_money_display(PlayerStats.money)
 	_update_quota(GameState.get_night_quota(GameState.night))
@@ -297,6 +305,7 @@ func _order_hud_indicators() -> void:
 		move_child(hud_indicators, hand_node.get_index())
 
 func _sync_money_display(value: float) -> void:
+	_tracked_money_value = value
 	if is_instance_valid(money_label):
 		NumberInterpolator.set_number(money_label, value)
 	_refresh_quota_visuals(false, value)
@@ -459,19 +468,204 @@ func _night_title_finish() -> void:
 	$ColorRect3/Night.text = "Finish"
 	$AnimationPlayer.play("Night_Animation")
 
-func _change_money(new_value: float) -> void:
+func _warp_fisheye_screen_pos(viewport: Viewport, unproj_pos: Vector2) -> Vector2:
+	if not is_instance_valid(viewport):
+		return unproj_pos
+	var vp_size := viewport.get_visible_rect().size
+	if vp_size.x <= 1.0 or vp_size.y <= 1.0:
+		return unproj_pos
+	var fe := get_node_or_null("FishEye") as CanvasItem
+	if not is_instance_valid(fe) or not fe.is_visible_in_tree():
+		return unproj_pos
+	var mat := fe.material as ShaderMaterial
+	if mat == null:
+		return unproj_pos
+	var raw_power: Variant = mat.get_shader_parameter("effect_amount")
+	var power: float = float(raw_power) if raw_power != null else 1.0
+	if is_zero_approx(power):
+		return unproj_pos
+
+	var prop := vp_size.x / vp_size.y
+	var m := Vector2(0.5, 0.5 / prop)
+	var uv := Vector2(unproj_pos.x / vp_size.x, (unproj_pos.y / vp_size.y) / prop)
+	var d_uv := uv - m
+	var r_uv := d_uv.length()
+	if r_uv <= 0.000001:
+		return unproj_pos
+
+	var r_screen: float
+	if power > 0.0:
+		var bind := m.length()
+		var tan_bp := tan(bind * power)
+		if absf(tan_bp) <= 0.000001:
+			return unproj_pos
+		r_screen = atan(r_uv * tan_bp / bind) / power
+	else:
+		var bind := m.x if prop < 1.0 else m.y
+		var atan_bp := atan(-power * bind * 10.0)
+		if absf(atan_bp) <= 0.000001:
+			return unproj_pos
+		var arg := clampf(r_uv * atan_bp / bind, -1.55, 1.55)
+		r_screen = tan(arg) / (-power * 10.0)
+
+	var p := m + (d_uv / r_uv) * r_screen
+	return Vector2(p.x * vp_size.x, p.y * vp_size.x)
+
+func _resolve_source_screen_pos(source: Variant) -> Variant:
+	if source == null:
+		return null
+	if source is Vector2:
+		return source as Vector2
+
+	var world_pos: Variant = null
+	if source is Vector3:
+		world_pos = source as Vector3
+	elif source is Node3D:
+		var n3d := source as Node3D
+		if is_instance_valid(n3d) and n3d.is_inside_tree():
+			world_pos = n3d.global_position
+	if not (world_pos is Vector3):
+		return null
+
+	var vp := get_viewport()
+	if not is_instance_valid(vp):
+		return null
+	var vp_size := vp.get_visible_rect().size
+	if vp_size.x <= 1.0 or vp_size.y <= 1.0:
+		vp_size = Vector2(1280.0, 720.0)
+
+	var cam := vp.get_camera_3d()
+	if not is_instance_valid(cam):
+		return null
+	var wp := world_pos as Vector3
+	if cam.is_position_behind(wp):
+		return Vector2(vp_size.x * 0.5, vp_size.y * 0.8)
+
+	var unproj := cam.unproject_position(wp)
+	var warped := _warp_fisheye_screen_pos(vp, unproj)
+	return Vector2(
+		clampf(warped.x, -40.0, vp_size.x + 40.0),
+		clampf(warped.y, -40.0, vp_size.y + 40.0)
+	)
+
+func _punch_money_icon() -> void:
+	if not is_instance_valid(money_icon) or not money_icon.is_inside_tree():
+		return
+	money_icon.pivot_offset = money_icon.size * 0.5
+	if _money_icon_punch_tween and _money_icon_punch_tween.is_valid():
+		_money_icon_punch_tween.kill()
+	money_icon.scale = Vector2(1.28, 1.28)
+	_money_icon_punch_tween = create_tween()
+	_money_icon_punch_tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_money_icon_punch_tween.tween_property(money_icon, "scale", Vector2.ONE, 0.14)
+
+func _spawn_flying_coins(origin_pos: Vector2, delta: float, new_value: float, anim_duration: float, my_seq: int) -> void:
+	var coin_parent: Node = hud_indicators if is_instance_valid(hud_indicators) else self
+	var coin_count := clampi(ceili(delta / COINS_PER_PARTICLE), 1, MAX_FLYING_COINS)
+	var stagger := clampf(0.42 / float(maxi(coin_count, 1)), 0.018, 0.065)
+	var vp_size := get_viewport().get_visible_rect().size
+	var fallback_end := Vector2(vp_size.x - 190.0, 28.0)
+	var target_end := money_icon.get_global_rect().get_center() if is_instance_valid(money_icon) else fallback_end
+	var arrival_state := {"triggered": false}
+	var hand_node := get_node_or_null("Hand")
+
+	for i in coin_count:
+		var coin := TextureRect.new()
+		coin.texture = COIN_TEXTURE
+		coin.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		coin.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		coin.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var coin_size := Vector2(26.0, 26.0)
+		coin.size = coin_size
+		coin.pivot_offset = coin_size * 0.5
+
+		var shadow := TextureRect.new()
+		shadow.texture = COIN_TEXTURE
+		shadow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		shadow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		shadow.size = coin_size
+		shadow.position = Vector2(2.0, 3.0)
+		shadow.modulate = Color(0.0, 0.0, 0.0, 0.35)
+		shadow.show_behind_parent = true
+		coin.add_child(shadow)
+
+		coin_parent.add_child(coin)
+		if coin_parent == self and is_instance_valid(hand_node) and coin.get_index() > hand_node.get_index():
+			move_child(coin, hand_node.get_index())
+
+		var start_pos := origin_pos + Vector2(randf_range(-20.0, 20.0), randf_range(-16.0, 12.0))
+		var dir_vec := target_end - start_pos
+		var perp := Vector2(-dir_vec.y, dir_vec.x).normalized() if dir_vec.length_squared() > 1.0 else Vector2.UP
+		var arc_ctrl := start_pos.lerp(target_end, randf_range(0.28, 0.48)) + Vector2(0.0, -randf_range(75.0, 165.0)) + perp * randf_range(-65.0, 65.0)
+		var flight_dur := randf_range(0.42, 0.58)
+		var delay := float(i) * stagger
+		var start_rot := randf_range(-0.6, 0.6)
+		var spin_total := (1.0 if randf() >= 0.5 else -1.0) * randf_range(1.2, 2.4)
+
+		coin.visible = false
+		coin.global_position = start_pos - coin_size * 0.5
+		coin.scale = Vector2(0.45, 0.45)
+
+		var tween := coin.create_tween()
+		if delay > 0.0:
+			tween.tween_interval(delay)
+		tween.tween_callback(func() -> void:
+			if is_instance_valid(coin):
+				coin.visible = true
+		)
+		tween.tween_method(func(t: float) -> void:
+			if not is_instance_valid(coin):
+				return
+			var cur_end := money_icon.get_global_rect().get_center() if is_instance_valid(money_icon) else fallback_end
+			var omt := 1.0 - t
+			var pos := (omt * omt) * start_pos + (2.0 * omt * t) * arc_ctrl + (t * t) * cur_end
+			coin.global_position = pos - coin_size * 0.5
+			var s := lerpf(0.45, 1.28, minf(t / 0.25, 1.0)) if t < 0.25 else lerpf(1.28, 0.88, (t - 0.25) / 0.75)
+			coin.scale = Vector2(s, s)
+			coin.rotation = lerpf(start_rot, start_rot + spin_total, t) * (1.0 - t * 0.65)
+		, 0.0, 1.0, flight_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+		tween.finished.connect(func() -> void:
+			if is_instance_valid(coin):
+				coin.queue_free()
+			_punch_money_icon()
+			if not bool(arrival_state["triggered"]):
+				arrival_state["triggered"] = true
+				if is_inside_tree() and my_seq > _applied_money_seq:
+					_applied_money_seq = my_seq
+					if is_instance_valid(money_label):
+						NumberInterpolator.interpolate(money_label, new_value, null, anim_duration)
+					_refresh_quota_visuals(true, new_value, anim_duration)
+					if absf(delta) > 0.005:
+						SFXAudio.play_coin_gain(delta, money_icon if is_instance_valid(money_icon) else money_label)
+		)
+
+func _change_money(new_value: float, source: Variant = null) -> void:
 	if not is_instance_valid(money_label):
 		return
-	var old_value := NumberInterpolator.get_target_value(money_label, 0.0)
+	var old_value := _tracked_money_value
 	var delta := new_value - old_value
+	_tracked_money_value = new_value
+	_money_change_seq += 1
+	var my_seq := _money_change_seq
+
 	var abs_delta := absf(delta)
 	var particle_count := maxi(1, ceili(abs_delta / COINS_PER_PARTICLE))
 	var anim_duration := clampf(0.45 + float(particle_count) * 0.04, 0.6, 4.5)
+
+	var origin_screen: Variant = _resolve_source_screen_pos(source) if delta > 0.005 else null
+	if origin_screen is Vector2 and is_inside_tree():
+		_spawn_flying_coins(origin_screen as Vector2, delta, new_value, anim_duration, my_seq)
+		return
+
+	_applied_money_seq = my_seq
 	_refresh_quota_visuals(true, new_value, anim_duration)
-	if is_equal_approx(new_value, old_value):
+	if is_equal_approx(delta, 0.0):
 		return
 	NumberInterpolator.interpolate(money_label, new_value, null, anim_duration)
-	if absf(delta) > 0.005:
+	if abs_delta > 0.005:
 		SFXAudio.play_coin_gain(delta, money_label)
 	if is_instance_valid(money_particles) and is_instance_valid(money_particles.get_parent()):
 		var burst := money_particles.duplicate(0) as CPUParticles2D

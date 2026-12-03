@@ -318,13 +318,13 @@ func set_character_marketing(character_name: String, value: float) -> void:
 	character_marketing[key] = value
 
 # Updates money notifies gameplay_ui and emits money_changed for HUD popups
-func _change_money(new_value: float) -> void:
+func _change_money(new_value: float, source: Variant = null) -> void:
 	var old_money: float = money
 	var delta: float = new_value - old_money
 	money = new_value
 	print("[money]: ", money)
 	if GameState.gameplay_ui:
-		GameState.gameplay_ui._change_money(new_value)
+		GameState.gameplay_ui._change_money(new_value, source)
 	if not is_zero_approx(delta):
 		money_changed.emit(money, delta)
 

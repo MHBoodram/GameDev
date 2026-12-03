@@ -921,7 +921,7 @@ func _give_payment() -> void:
 	PlayerStats.record_night_earnings(_session_drinks_earned, _session_tips_earned, payment_global)
 	_session_drinks_earned = 0.0
 	_session_tips_earned = 0.0
-	PlayerStats._change_money(PlayerStats.money + payment_global)
+	PlayerStats._change_money(PlayerStats.money + payment_global, self)
 	payment_global = 0.0
 	_payment_given = true
 	var col = get_node_or_null("Area3D/CollisionShape3D")
@@ -1063,7 +1063,7 @@ func _on_patience_timer_timeout() -> void:
 	patience_timer.stop()
 	PlayerStats.record_customer_timeout()
 	print("[Payout] Patience timed out (seat #%d) -> PATIENCE_TIMEOUT_PAYOUT: $%.2f" % [seat_num, PATIENCE_TIMEOUT_PAYOUT])
-	PlayerStats._change_money(PlayerStats.money + PATIENCE_TIMEOUT_PAYOUT)
+	PlayerStats._change_money(PlayerStats.money + PATIENCE_TIMEOUT_PAYOUT, self)
 	if GameState.seat_manager:
 		GameState.seat_manager.on_patience_ended(seat_num)
 	if not unique_talk:
@@ -1136,7 +1136,7 @@ func set_tip_multiplier(mult: float) -> void:
 
 func add_money(amount: float) -> void:
 	if not is_zero_approx(amount):
-		PlayerStats._change_money(maxf(0.0, PlayerStats.money + amount))
+		PlayerStats._change_money(maxf(0.0, PlayerStats.money + amount), self)
 
 func change_money(delta: float) -> void:
 	add_money(delta)
