@@ -20,8 +20,8 @@ var max_nights: int = 7 # final night of a standard run
 var night_duration: float = 180.0 # length of each shift in seconds
 var restarts_left: int = 3
 const MAX_RESTARTS: int = 3
-const BASE_QUOTA: float = 150.0 # night 1 quota before quadratic scaling
-var current_quota: float = 150.0
+const BASE_QUOTA: float = 100.0 # night 1 quota before quadratic scaling
+var current_quota: float = 100.0
 
 var player: Node3D # active Player or AfterNightPlayer node
 var main_node: Node3D # root node of the current 3D scene
@@ -280,7 +280,13 @@ func night_popup(_arg = null) -> void:
 
 # Computes the quota for any night using BASE_QUOTA * night^2
 func get_night_quota(night_number: int) -> float:
-	current_quota = BASE_QUOTA * float(night_number * night_number)
+	#current_quota = BASE_QUOTA * float(night_number * night_number)
+	#return current_quota
+	if night_number <= 1:
+		return BASE_QUOTA
+	var n = float(night_number)
+	#var current_quota = BASE_QUOTA * n * log(n + 1.0)
+	var current_quota = BASE_QUOTA + ((n - 1) * 100)
 	return current_quota
 
 func use_restart() -> bool:
