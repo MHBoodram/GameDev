@@ -49,6 +49,7 @@ var story_flags: Dictionary = {} # persistent flags read by dialogue or scripts
 var scheduled_npcs: Array[Dictionary] = [] # queued story spawns for specific nights
 var _night_start_story_snapshot: Dictionary = {}
 var _is_restarting_night: bool = false
+var is_retrying_night: bool = false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -112,6 +113,7 @@ func reset_game() -> void:
 	seat3_order = []
 	night = 1
 	restarts_left = MAX_RESTARTS
+	is_retrying_night = false
 	current_quota = BASE_QUOTA
 
 	special_state = true
@@ -191,6 +193,7 @@ func clear_night_start_snapshot() -> void:
 func restart_current_night() -> void:
 	Engine.time_scale = 1.0
 	_is_restarting_night = true
+	is_retrying_night = true
 
 	PlayerStats.restore_night_start_snapshot()
 	_restore_night_story_snapshot()
@@ -288,6 +291,7 @@ func use_restart() -> bool:
 
 func reset_night_restarts() -> void:
 	restarts_left = MAX_RESTARTS
+	is_retrying_night = false
 
 # Moves to the next night and unlocks any tools tied to that night
 func advance_night() -> void:

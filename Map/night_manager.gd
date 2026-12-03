@@ -148,12 +148,17 @@ func _configure_night_story(host_root: Node3D) -> void:
 	# Story nights
 	match GameState.night:
 		1:
-			if GameState.seat_manager:
-				GameState.seat_manager.spawn_customer("res://NPC/Resources/shark.tres", 180.0, "tutorial_walk")
-			GameState.special_state = true
-			GameState.pause_night()
-			if GameState.gameplay_ui and GameState.gameplay_ui.has_method("start_tutorial"):
-				GameState.gameplay_ui.start_tutorial(host_root.get_node_or_null("Keys"))
+			if GameState.is_retrying_night or GameState.restarts_left < GameState.MAX_RESTARTS:
+				_clean_tutorial_keys(host_root)
+				GameState.special_state = false
+				GameState.night_paused = false
+			else:
+				if GameState.seat_manager:
+					GameState.seat_manager.spawn_customer("res://NPC/Resources/shark.tres", 180.0, "tutorial_walk")
+				GameState.special_state = true
+				GameState.pause_night()
+				if GameState.gameplay_ui and GameState.gameplay_ui.has_method("start_tutorial"):
+					GameState.gameplay_ui.start_tutorial(host_root.get_node_or_null("Keys"))
 		2:
 			_clean_tutorial_keys(host_root)
 			if GameState.seat_manager:
