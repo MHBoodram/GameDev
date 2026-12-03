@@ -23,6 +23,7 @@ var recipt_marker: Marker3D
 var recipt_clicked: bool = true
 var unique_talk: bool = false
 var can_talk: bool = true
+var disable_patience: bool = false
 var has_receipt_spawned: bool = false
 var emo: String = "netural":
 	set(value):
@@ -277,6 +278,9 @@ func _process(delta: float) -> void:
 	if modifier:
 		modifier.on_npc_process(self, delta, active_tool)
 
+	if disable_patience:
+		return
+
 	var patience_left: float = patience_timer.time_left
 	if _dialouge_paused_patience >= 0.0:
 		patience_left = _dialouge_paused_patience
@@ -298,6 +302,7 @@ func setup_npc(npc_source: NPC, seat: int, rec_marker: Marker3D, patience: float
 	seat_num = seat
 	recipt_marker = rec_marker
 	has_receipt_spawned = false
+	disable_patience = false
 	payment_global = 0.0
 	_session_drinks_earned = 0.0
 	_session_tips_earned = 0.0
@@ -392,11 +397,15 @@ func talk() -> void:
 		DialogueManager.show_dialogue_balloon_scene(custom_balloon, dialogue_resource, speaking_title, [self])
 
 func _on_dialouge_started(_dialogue_resource: DialogueResource) -> void:
+	if disable_patience:
+		return
 	if patience_timer.time_left > 0.0:
 		_dialouge_paused_patience = patience_timer.time_left
 		patience_timer.stop()
 
 func _on_dialogue_ended(_dialogue_resource: DialogueResource) -> void:
+	if disable_patience:
+		return
 	if _dialouge_paused_patience >= 0.0 and not is_leaving:
 		patience_timer.start(maxf(0.01, _dialouge_paused_patience))
 		_dialouge_paused_patience = -1.0
@@ -1049,7 +1058,7 @@ func _leaving() -> void:
 	queue_free()
 
 func _on_patience_timer_timeout() -> void:
-	if is_leaving:
+	if is_leaving or disable_patience:
 		return
 	patience_timer.stop()
 	PlayerStats.record_customer_timeout()
@@ -1061,6 +1070,16 @@ func _on_patience_timer_timeout() -> void:
 		_leaving()
 
 # Dialogue manager hooks
+func _money_checking() -> void:
+	print("Money: ", PlayerStats.money)
+	print(PlayerStats.money > 0)
+
+func _reset_night() -> void:
+	if is_instance_valid(GameState.night_manager) and GameState.night_manager.has_method("_reset_night"):
+		GameState.night_manager._reset_night()
+	elif is_instance_valid(GameState.main_node) and GameState.main_node.has_method("_reset_night"):
+		GameState.main_node._reset_night()
+
 func _tutorial_enabler(scene_string: String) -> void:
 	if scene_string == "Keys":
 		return

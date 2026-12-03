@@ -36,6 +36,12 @@ func _spotlight_dim() -> void:
 		if is_instance_valid(spotlight_node):
 			var tween = get_tree().create_tween()
 			tween.tween_property(spotlight_node,"light_energy",0,0.5)
+	var bar_node := get_node_or_null("bar")
+	if is_instance_valid(bar_node):
+		for child in bar_node.find_children("*", "Light3D", true, false):
+			if child is Light3D and is_instance_valid(child):
+				var l_tween = get_tree().create_tween()
+				l_tween.tween_property(child, "light_energy", 0.0, 0.5)
 	dim_banner_lights(_banner_state, self, 0.5)
 
 static func _get_player_stats() -> Node:

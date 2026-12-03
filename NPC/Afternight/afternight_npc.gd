@@ -49,11 +49,6 @@ func _is_dialogue_busy() -> bool:
 				return true
 	return false
 
-func _money_checking():
-	print("Money: ",PlayerStats.money)
-	print(PlayerStats.money>0)
-	#if(PlayerStats.money > 0):
-
 func _play_animation_knocking():
 	$AnimationPlayer.play("knocking")
 	
@@ -198,7 +193,3 @@ func _talking(open_mouth: bool = false) -> void:
 	var total_frames := hframes * vframes
 	if frame_check < total_frames:
 		frame = frame_check
-
-func _reset_night() -> void:
-	if is_instance_valid(GameState.main_node) and GameState.main_node.has_method("_reset_night"):
-		GameState.main_node._reset_night()

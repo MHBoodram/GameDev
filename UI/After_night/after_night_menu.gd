@@ -201,6 +201,18 @@ func _populate_shift_stats() -> void:
 	if is_instance_valid(longest_combo_value):
 		longest_combo_value.text = ("x%d" % PlayerStats.night_longest_combo) if PlayerStats.night_longest_combo > 0 else "0"
 
+func prepare_receipt_paper() -> void:
+	if is_instance_valid(stats_card):
+		stats_card.hide()
+	for ctrl in [
+		top_species_row, finance_header, drinks_row, tips_row, earning_row,
+		finance_divider_1, quota_row, instant_refill_row, jukebox_row, expenses_row,
+		finance_divider_2, profits_label, proft_number,
+		stats_header, rep_section, stats_divider, shift_stats_section
+	]:
+		if is_instance_valid(ctrl):
+			ctrl.hide()
+
 func _display_recipt() -> void:
 	var owns_scope := not FastForward.has_scope(SUMMARY_FF_SCOPE)
 	if owns_scope:
@@ -211,15 +223,8 @@ func _display_recipt() -> void:
 			"priority": 50,
 		})
 
+	prepare_receipt_paper()
 	stats_card.show()
-	for ctrl in [
-		top_species_row, finance_header, drinks_row, tips_row, earning_row,
-		finance_divider_1, quota_row, instant_refill_row, jukebox_row, expenses_row,
-		finance_divider_2, profits_label, proft_number,
-		stats_header, rep_section, stats_divider, shift_stats_section
-	]:
-		if is_instance_valid(ctrl):
-			ctrl.hide()
 
 	var drinks_earned: float = PlayerStats.night_drinks_earned
 	var tips_earned: float = PlayerStats.night_tips_earned
@@ -576,8 +581,7 @@ func _on_buy_marketing_pressed() -> void:
 # Restarts current night shift
 func _on_restart_pressed() -> void:
 	if GameState.use_restart():
-		PlayerStats.reset_night_reputation_gains()
-		get_tree().change_scene_to_file("res://Main3D.tscn")
+		GameState.restart_current_night()
 	else:
 		status_label.text = "No restarts remaining"
 

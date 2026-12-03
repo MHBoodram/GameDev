@@ -25,7 +25,7 @@ func ready() -> void:
 		recipt_2d._set_seat_number(seat_num)
 
 func can_highlight_on_hover() -> bool:
-	return ordered
+	return ordered and not GameState.after_night_locked
 
 func set_highlight(enabled: bool) -> void:
 	var next_state := enabled and ordered
@@ -45,7 +45,7 @@ func _apply_paper_material() -> void:
 		base_vp.modulate = Color.WHITE
 
 func _is_drag_blocked() -> bool:
-	return not ordered
+	return not ordered or GameState.after_night_locked
 
 func _process(delta: float) -> void:
 	super._process(delta)
@@ -58,7 +58,7 @@ func _process(delta: float) -> void:
 				_move_tween.tween_property(self, "global_position", recipt_marker.global_position, 0.3)
 
 func _on_area_3d_input_event(cam: Node, event: InputEvent, pos: Vector3, normal: Vector3, shape_idx: int) -> void:
-	if not ordered:
+	if not ordered or GameState.after_night_locked:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		if _move_tween and _move_tween.is_valid():

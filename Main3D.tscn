@@ -18,6 +18,7 @@
 [ext_resource type="PackedScene" uid="uid://cw00ac021vjlu" path="res://UI/Tutorial/Keys.tscn" id="14_nmhfw"]
 [ext_resource type="Texture2D" uid="uid://xnqyp4q8b5va" path="res://Assets/3D_textures/toposcope_sunset_2k.hdr" id="14_pka58"]
 [ext_resource type="Script" uid="uid://b5ui5rtir2bx5" path="res://Player/areaInteracts/trash.gd" id="15_trash"]
+[ext_resource type="PackedScene" uid="uid://c7e1o70yhke0k" path="res://UI/After_night/after_night_menu.tscn" id="16_after_menu"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_v88eg"]
 radius = 0.12624745
@@ -116,11 +117,14 @@ _data = {
 &"opening": SubResource("Animation_e1j77")
 }
 
+[sub_resource type="ViewportTexture" id="ViewportTexture_summary"]
+viewport_path = NodePath("SummaryMenuMarker/SummaryViewport/SubViewport")
+
 [node name="Main3d" type="Node3D" unique_id=692509091]
 script = ExtResource("1_8iyjh")
 
 [node name="BarSetting" parent="." unique_id=1770039662 instance=ExtResource("2_qgfr0")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.004, 1.17, 1.426)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.003780655, 1.1700002, 1.4233019)
 
 [node name="Seat1" type="Marker3D" parent="." unique_id=659153647]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.6026368, 2.8641164, 0.10620457)
@@ -339,6 +343,35 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.0701723, 3.0395026, 3.49386
 
 [node name="cherries_marker" type="Marker3D" parent="." unique_id=136390265]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7576336, 3.0395026, 3.4938679)
+
+[node name="SharkSpotLight" type="SpotLight3D" parent="." unique_id=1981001001]
+transform = Transform3D(1, 0, 0, 0, 0.601815, 0.7986355, 0, -0.7986355, 0.601815, 0.3973632, 4.35, 1.35)
+visible = false
+light_color = Color(1, 0.92, 0.75, 1)
+light_energy = 0.0
+spot_range = 8.0
+spot_angle = 32.0
+spot_angle_attenuation = 1.2
+
+[node name="SummaryMenuMarker" type="Marker3D" parent="." unique_id=1981001006]
+transform = Transform3D(1, 0, 0, 0, 0.9837161, 0.17972943, 0, -0.17972943, 0.9837161, 0.3973632, 2.4911187, 1.1101795)
+
+[node name="SummaryViewport" type="Sprite3D" parent="SummaryMenuMarker" unique_id=1981001002]
+transform = Transform3D(0.055, 0, 0, 0, 0.0450534, 0.0315467, 0, -0.0315467, 0.0450534, 0, 0, 0)
+visible = false
+render_priority = 3
+texture = SubResource("ViewportTexture_summary")
+
+[node name="SubViewport" type="SubViewport" parent="SummaryMenuMarker/SummaryViewport" unique_id=1981001003]
+transparent_bg = true
+gui_disable_input = true
+size = Vector2i(800, 820)
+render_target_update_mode = 3
+
+[node name="AfterNightMenu" parent="SummaryMenuMarker/SummaryViewport/SubViewport" unique_id=1981001004 instance=ExtResource("16_after_menu")]
+
+[node name="SummaryCameraMarker" type="Marker3D" parent="." unique_id=1981001005]
+transform = Transform3D(1, 0, 0, 0, 0.819152, 0.5735764, 0, -0.5735764, 0.819152, 0.3973632, 2.8216164, 1.5296471)
 
 [connection signal="input_event" from="Coutner/BeerGlass Button" to="Player" method="_on_beer_glass_button_input_event"]
 [connection signal="mouse_entered" from="Coutner/BeerGlass Button" to="." method="_on_beer_glass_button_mouse_entered"]

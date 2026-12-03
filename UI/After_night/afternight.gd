@@ -1,5 +1,5 @@
-# Controls the post shift scene flow from Shark quota check to ShopKeeper upgrades
-# Dialogue calls _check_money _setup_shop_scene _go_next and _finished_night to step through phases
+# Controls the post shift shopkeeper scene flow and upgrades
+# Dialogue calls _go_next and _finished_night to step through shop phases
 extends Node3D
 
 enum ShopPhase {
@@ -18,11 +18,9 @@ const SLOTS_PER_UPGRADE := 2
 const MAX_SHOP_SLOTS := 8
 const REROLL_UPGRADE_ID := "Reroll"
 const REROLL_MARKER_ID := 3
-const SUMMARY_FF_SCOPE := "afternight_summary"
 const SHOP_FF_SCOPE := "afternight_shop"
 const LEGACY_SHOP_LIGHT_NAMES := ["spot", "spot_002", "spot_003", "shelf_spot", "shelf_spot2"]
 
-@export var summary_fast_forward_duration: float = FastForward.DEFAULT_DURATION
 @export var shop_fast_forward_duration: float = FastForward.DEFAULT_DURATION
 
 @onready var choices = preload("res://UI/After_night/ChoiceButton.tscn")
@@ -58,15 +56,11 @@ func _ready() -> void:
 		shopkeeper.can_talk = false
 		_place_shopkeeper_at_seat()
 	_setup_bar_model()
-	$Viewport.modulate.a = 0
-	await get_tree().create_timer(0.5).timeout
-	_bar_open_light()
-	var tween = get_tree().create_tween()
-	tween.tween_property($Viewport,"modulate:a",1,0)
 	if GameState.night == 1:
 		shopkeeper.speaking_title = "firstIntro"
 	else:
 		shopkeeper.speaking_title = "Comingback"
+	_setup_shop_scene()
 
 func _place_shopkeeper_at_seat() -> void:
 	if not is_instance_valid(shopkeeper):
@@ -84,7 +78,6 @@ func _process(_delta: float) -> void:
 		BarSettingScript.sync_banner_nodes(_banner_state, _lights_open, bar_root, 0.35)
 
 func _exit_tree() -> void:
-	FastForward.end_scope(SUMMARY_FF_SCOPE)
 	FastForward.end_scope(SHOP_FF_SCOPE)
 
 func _get_bar_root() -> Node3D:
@@ -252,49 +245,23 @@ func _get_marker(id: int) -> Marker3D:
 		return bar_root._get_marker(id)
 	return find_child(marker_name, true, false) as Marker3D
 
-# Plays the receipt summary tween and deducts quota from PlayerStats money
-func _check_money() -> void:
-	FastForward.begin_scope(SUMMARY_FF_SCOPE, {
-		"duration": summary_fast_forward_duration,
-		"allow_when_dialogue_open": true,
-		"priority": 50,
-	})
-	$AnimationPlayer.play("check_money")
-	FastForward.track_animation($AnimationPlayer, SUMMARY_FF_SCOPE)
-	await $Viewport/SubViewport/AfterNightMenu._display_recipt()
-	FastForward.end_scope(SUMMARY_FF_SCOPE)
-
 func _open_light():
 	await _bar_open_light()
 
 func _close_light_bar():
-	var tween = get_tree().create_tween()
-	tween.tween_property($Viewport,"modulate:a",0,0)
 	await _bar_close_light()
 
-# Swaps out the loan shark visitor and reveals the ShopKeeper shelf setup
+# Reveals the ShopKeeper shelf setup and opens lights
 func _setup_shop_scene() -> void:
-	var tween = get_tree().create_tween()
-	tween.tween_property($SpotLight3D,"light_energy",0,1)
 	FastForward.begin_scope(SHOP_FF_SCOPE, {
 		"duration": shop_fast_forward_duration,
 		"allow_when_dialogue_open": false,
 		"priority": 40,
 	})
-	$AnimationPlayer.play_backwards("check_money")
-	FastForward.track_animation($AnimationPlayer, SHOP_FF_SCOPE)
-	await _close_light_bar()
-	if is_instance_valid($AfternightNpc):
-		$AfternightNpc.queue_free()
-	await FastForward.wait(2.0, self, SHOP_FF_SCOPE)
-	if not is_inside_tree():
-		FastForward.end_scope(SHOP_FF_SCOPE)
-		return
 	_place_shopkeeper_at_seat()
 	$ShopKeeper.show()
 	var tween2 = get_tree().create_tween()
-	
-	tween2.tween_property($SpotLight3D,"light_energy",3,1)
+	tween2.tween_property($SpotLight3D, "light_energy", 3, 1)
 	await _bar_setup_shop_scene()
 	$Player.in_shop = true
 	await _open_light()
@@ -305,18 +272,12 @@ func _setup_shop_scene() -> void:
 	if is_instance_valid(shopkeeper):
 		shopkeeper.can_talk = true
 
-func _reset_night():
-	if GameState.use_restart():
-		PlayerStats.reset_night_reputation_gains()
-		get_tree().change_scene_to_file("res://Main3D.tscn")
-
 # Advances GameState to the next night and transitions back to Main3D
 func _finished_night():
 	if _is_finishing_night:
 		return
 	_is_finishing_night = true
 	shop_phase = ShopPhase.FINISHING
-	FastForward.end_scope(SUMMARY_FF_SCOPE)
 	FastForward.end_scope(SHOP_FF_SCOPE)
 	if is_instance_valid(shopkeeper):
 		shopkeeper.can_talk = false

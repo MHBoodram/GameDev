@@ -67,7 +67,7 @@ func _get_grayscale_icon(tex: Texture2D) -> Texture2D:
 	return gray_tex
 
 func _input(event):
-	if GameState.is_dialogue_open or ShakerMinigame.active or PourStreamVisual.is_pour_session_active():
+	if GameState.after_night_locked or GameState.is_dialogue_open or ShakerMinigame.active or PourStreamVisual.is_pour_session_active():
 		if visible:
 			hide()
 		return

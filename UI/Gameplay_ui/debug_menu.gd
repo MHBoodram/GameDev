@@ -314,6 +314,7 @@ func _on_jump_night_pressed() -> void:
 	GameState.night = clampi(target_night, 1, GameState.max_nights)
 	GameState.reset_night_restarts()
 	GameState.get_night_quota(GameState.night)
+	GameState.clear_night_start_snapshot()
 	PlayerStats.reset_night_reputation_gains()
 
 	get_tree().change_scene_to_file("res://Main3D.tscn")
