@@ -1,3 +1,7 @@
-# Godot 4+ specific ignores
+TechDemo.csproj
+TechDemo.sln
+TechDemo.sh
+TechDemo.x86_64
+data_TechDemo_linuxbsd_x86_64
+TechDemo.pck
 .godot/
-/android/
