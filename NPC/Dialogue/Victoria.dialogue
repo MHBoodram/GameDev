@@ -1,40 +1,106 @@
 ~ start
-Victoria: [[Hi|I bid thee|Good evening bartender]], I want {{_current_order_text()}}
+Victoria: [[Hey...|Hello-o there|Good evening Mr.Bartender]], I want {{_current_order_text()}}
 do _add_recipt()
 set speaking_title = "mid"
 => END
 ~ next_order
-Victoria: [[Another one, bartender|I require one more]], I want {{_current_order_text()}}
+Victoria: [[Another one please, Mr.Bartender|Can I get another... please]], I want {{_current_order_text()}}
 do _add_recipt()
 set speaking_title = "mid"
 => END
 ~ mid
-Victoria: [[I am awaiting my drink sir|Why keep talking if the drink isn't ready?]]
+Victoria: [[I'm pretty thirsty|uuuhhh... my stomach|Can you focus on my drink...Please]]
 => END
 ~ finish
 Victoria: Finished
 => END
 
+~ tutorial_knife
+???: Hell-lo there
+- The bar isn't open yet
+	???: [wave amp=25 freq=5]Sor-rrry[/wave] I didn't know that it isn't open yet
+	???: I'm gonna get out now, sorry for this mishap
+	???: Sorry
+	Might as well sever her a drink
+	- Stay here, I will sever you on the house
+	???: If you don't mind...[wait=1], but I will still pay you
+	???: We vampires aren't like them GooBalls
+	???: I forgot to introduce myself, I'm Victoria
+	set emo = "happy"
+	Victoria: I see you still new here, don't worry about messing up
+	Victoria: If you need help I can guide you a bit
+	set emo = "netural"
+	Victoria: If you don't mind, I want a {{_current_order_text()}}
+	do _add_recipt()
+#	do GameState.player.gameplay_ui._tutorial_start_drink() #Add Knife Tutorial
+You can hold Right Click to open the Tool Wheel
+Select the Knife
+Then press the bottom of your screen with the knife to start getting blood
+It only works when you in your station 
+set speaking_title = "wait_tutorial"
+=> END
 
+~ wait_tutorial
+Victoria: If you don't have the blood, you can use the knife to obtain blood
+Hold Right Click to open the Tool Wheel
+Select the Knife
+Then press the bottom of your screen with the knife to start getting blood
+It only works when you in your station 
+Victoria: Don't worry take your time
+=> END
+
+~ introduction_mid_bad
+set emo = "netural"
+Victoria: Oooooh....
+Victoria: It's not really the flavor profile I was looking for
+Victoria: I believe you will get better
+do _give_payment()
+do _leaving()
+do GameState._loan_spawn()
+=> END
+
+~ introduction_mid_mid
+set emo = "netural"
+Victoria: Hey this isn't half bad
+Victoria: This will get better for sure
+Victoria: Good luck on the rest of night Mr.Bartender
+Victoria: I might be back
+set emo = "happy"
+Victoria: Bye
+do _give_payment()
+do _leaving()
+do GameState._loan_spawn()
+=> END
+
+~ introduction_mid_good
+set emo = "happy"
+Victoria: This is soo-oo good
+Victoria: For a first drink here, this rivals even the highest vampire's bars
+Victoria: Good luck on the rest of night Mr.Bartender
+Victoria: I might be back
+do _give_payment()
+do _leaving()
+do GameState._loan_spawn()
+=> END
 
 ~ Positive
 set emo = "happy"
-Victoria: Didn't know ambrosia was made here
-Victoria: I thank you for the service sir
+Victoria: [[Oooh this bangs, sorry for my language|This is soo good]]
+Victoria: I thank you Mr.Bartender
 do _give_payment()
 => END
 
 ~ Negative
 set emo = "mad"
-Victoria: I didn't live 1000 years to drink total sludge
+Victoria: Uggg... maybe not the best thing you made Mr.Bartender
 do _give_payment()
 => END
 
 ~ Mid
-Victoria: This will do good sir
+Victoria: This is alright
 do _give_payment()
 => END
 
 ~ TimeWarning1
-Victoria: I've been alive for millenia, I will not wait any longer for a good drink
+Victoria: It's feelings like years since I ordered the drink
 => END

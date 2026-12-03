@@ -162,6 +162,12 @@ static func apply_hand_animation(anim_player: AnimationPlayer, action_state: Str
 	if tool_id == "knife":
 		if anim_player.has_animation("knife_idle") and anim_player.current_animation != "knife_idle":
 			anim_player.play("knife_idle")
+	elif tool_id == "mag":
+		if anim_player.has_animation("mag_idle") and anim_player.current_animation != "mag_idle":
+			anim_player.play("mag_idle")
+	elif tool_id == "fishing_rod":
+		if anim_player.has_animation("fishing_rod_idle") and anim_player.current_animation != "fishing_rod_idle":
+			anim_player.play("fishing_rod_idle")
 	else:
 		match action_state:
 			"interact":

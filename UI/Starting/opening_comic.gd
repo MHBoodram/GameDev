@@ -5,7 +5,14 @@ var speaking_title: String = "start"
 var frame: int = 1
 var scene: int = 1
 const GAME_SCENE := "res://Main3D.tscn"
+var skipped: bool = false
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ENTER and not skipped:
+		skipped = true
+		print("true")
+		_into_game()
+		get_viewport().set_input_as_handled()
 
 func _process(delta: float) -> void:
 	$CanvasLayer/Hand.global_position = get_viewport().get_mouse_position()
@@ -17,8 +24,6 @@ func _ready() -> void:
 	DialogueManager.show_dialogue_balloon_scene(custom_balloon, dialogue_resource, speaking_title, [self])
 	var tween = get_tree().create_tween()
 	tween.tween_property($CanvasLayer/ColorRect,"modulate:a",0,1)
-
-
 
 func _change_frame() -> void:
 	frame += 1
@@ -44,6 +49,7 @@ func _open_light() -> void:
 	tween.tween_property($CanvasLayer/ColorRect,"modulate:a",0,1)
 
 func _into_game() -> void:
+	skipped = true
 	MusicPlayer.play_game()
 	GameState.reset_game()
 	Transition._changing_scene(GAME_SCENE, Transition.TransitionType.CROSSFADE, Transition.TransitionType.CROSSFADE, 0.0, 1.0)
