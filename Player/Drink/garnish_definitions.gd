@@ -32,7 +32,7 @@ const DEFINITIONS: Dictionary = {
 		"placement": "rim_left",
 		"max_count": MAX_GARNISH_STACK,
 		"is_ice": false,
-		# "texture_path": "res://Assets/Items/Ingreidents/Lemon_Whole.png",
+		"texture_path": "res://Assets/Items/Ingreidents/wholeLemon.png",
 	},
 	"lemon_half": {
 		"id": "lemon_half",
@@ -41,7 +41,7 @@ const DEFINITIONS: Dictionary = {
 		"placement": "rim_left",
 		"max_count": MAX_GARNISH_STACK,
 		"is_ice": false,
-		# "texture_path": "res://Assets/Items/Ingreidents/Lemon_Half.png",
+		"texture_path": "res://Assets/Items/Ingreidents/halfLemon.png",
 	},
 	"lemon_sliced": {
 		"id": "lemon_sliced",
@@ -50,7 +50,7 @@ const DEFINITIONS: Dictionary = {
 		"placement": "rim_left",
 		"max_count": MAX_GARNISH_STACK,
 		"is_ice": false,
-		# "texture_path": "res://Assets/Items/Ingreidents/Lemon_Sliced.png",
+		"texture_path": "res://Assets/Items/Ingreidents/lemonSlice.png",
 	},
 	"herb": {
 		"id": "herb",
@@ -59,7 +59,7 @@ const DEFINITIONS: Dictionary = {
 		"placement": "surface_float",
 		"max_count": MAX_GARNISH_STACK,
 		"is_ice": false,
-		# "texture_path": "res://Assets/Items/Ingreidents/Herb.png",
+		"texture_path": "res://Assets/Items/Ingreidents/mint.png",
 	},
 	"cherry": {
 		"id": "cherry",
@@ -68,7 +68,7 @@ const DEFINITIONS: Dictionary = {
 		"placement": "rim_right",
 		"max_count": MAX_GARNISH_STACK,
 		"is_ice": false,
-		# "texture_path": "res://Assets/Items/Ingreidents/Cherry.png",
+		"texture_path": "res://Assets/Items/Ingreidents/cherry.png",
 	},
 	"olive": {
 		"id": "olive",
@@ -77,7 +77,7 @@ const DEFINITIONS: Dictionary = {
 		"placement": "rim_right",
 		"max_count": MAX_GARNISH_STACK,
 		"is_ice": false,
-		# "texture_path": "res://Assets/Items/Ingreidents/Olive.png",
+		"texture_path": "res://Assets/Items/Ingreidents/olive.png",
 	},
 	"ice": {
 		"id": "ice",
@@ -86,8 +86,8 @@ const DEFINITIONS: Dictionary = {
 		"placement": "liquid_float",
 		"max_count": 1,
 		"is_ice": true,
-		# "texture_path": "res://Assets/Items/Ingreidents/Ice.png",
-		# "cube_texture_path": "res://Assets/Items/Ingreidents/Ice_Cube.png",
+		"texture_path": "res://Assets/Items/Ice_Bucket.png",
+		"cube_texture_path": "res://Assets/Items/Ingreidents/Ice_Block.png",
 	},
 	"ice_ball": {
 		"id": "ice_ball",
@@ -96,7 +96,7 @@ const DEFINITIONS: Dictionary = {
 		"placement": "liquid_float",
 		"max_count": MAX_GARNISH_STACK,
 		"is_ice": false,
-		# "texture_path": "res://Assets/Items/Ingreidents/Ice_Ball.png",
+		"texture_path": "res://Assets/Items/Ingreidents/Ice_Circle.png",
 	},
 }
 
@@ -168,15 +168,15 @@ static func get_white_square_texture() -> Texture2D:
 		_white_square_tex = ImageTexture.create_from_image(img)
 	return _white_square_tex
 
-static func get_texture(garnish_id: String, for_cup_cube: bool = false) -> Texture2D:
+static func get_texture(garnish_id: String, use_cube_texture: bool = false) -> Texture2D:
 	var clean_id := normalize_id(garnish_id)
-	var cache_key := clean_id + ("_cube" if for_cup_cube else "")
+	var cache_key := clean_id + ("_cube" if use_cube_texture else "")
 	if _texture_cache.has(cache_key):
 		return _texture_cache[cache_key] as Texture2D
 
 	var def := get_definition(clean_id)
 	var tex_path := ""
-	if for_cup_cube and def.has("cube_texture_path"):
+	if use_cube_texture and def.has("cube_texture_path"):
 		tex_path = str(def["cube_texture_path"])
 	elif def.has("texture_path"):
 		tex_path = str(def["texture_path"])
@@ -186,24 +186,6 @@ static func get_texture(garnish_id: String, for_cup_cube: bool = false) -> Textu
 		if loaded:
 			_texture_cache[cache_key] = loaded
 			return loaded
-
-	# Future texture loading
-	 #if tex_path != "" and ResourceLoader.exists(tex_path):
-		 #var loaded := load(tex_path) as Texture2D
-		 #if loaded:
-			 #_texture_cache[cache_key] = loaded
-			 #return loaded
-
-	# Future per-garnish texture preloads
-	# "lemon_whole": preload("res://Assets/Items/Ingreidents/wholeLemon.png")
-	# "lemon_half": preload("res://Assets/Items/Ingreidents/halfLemon.png")
-	# "lemon_sliced": preload("res://Assets/Items/Ingreidents/lemonSlice.png")
-	# "herb": preload("res://Assets/Items/Ingreidents/mint.png")
-	# "cherry": preload("res://Assets/Items/Ingreidents/cherry.png")
-	# "olive": preload("res://Assets/Items/Ingreidents/olive.png")
-	# "ice": preload("res://Assets/Items/Ice_Bucket.png")
-	# "ice_cube": preload("res://Assets/Items/Ingreidents/Ice_Block.png")
-	# "ice_ball": preload("res://Assets/Items/Ingreidents/Ice_Ball.png")
 
 	var fallback := get_white_square_texture()
 	_texture_cache[cache_key] = fallback

@@ -37,7 +37,7 @@ func _apply_visual_texture() -> void:
 		sprite = sp
 		if _has_base_sprite_scale:
 			sp.scale = _base_sprite_scale
-		sp.texture = GarnishDefinitions.get_texture(garnish_id, false)
+		sp.texture = GarnishDefinitions.get_texture(garnish_id, GarnishDefinitions.is_ice(garnish_id))
 		if is_node_ready():
 			_init_cup_2d_hitbox()
 
