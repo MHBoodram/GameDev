@@ -1,16 +1,33 @@
 ~ start
-Phishiemon: [[What's up bredda?|Bless up bartender|One love bartender]], I wanna {{_current_order_text()}}
+if has_story_flag("rebecca_rethinking") and not has_story_flag("fish_river_resolved"):
+	Phishiemon: Ey bredda *blub*, saw dem road crews move out by the east bend today
+	if has_drink_unlocked("tequila") and has_drink_unlocked("whiskey") and has_ingredient_unlocked("Garnishes"):
+		do change_order("fish_oil")
+	Phishiemon: Water clearing up already. Gimme {{_current_order_text()}}
+elif GameState.night >= 2 and not has_story_flag("heard_fish_complaint"):
+	do set_story_flag("heard_fish_complaint", true)
+	Phishiemon: [[What's up bredda?|Bless up bartender]], dem capital bigfoots been dumping sawdust upriver again *blub*
+	Phishiemon: Need something to wash it out, gimme {{_current_order_text()}}
+else:
+	Phishiemon: [[What's up bredda?|Bless up bartender|One love bartender]], I wanna {{_current_order_text()}}
 do _add_recipt()
 set speaking_title = "mid"
 => END
+
 ~ next_order
 Phishiemon: [[Gimme another bredda|I'd like one more bredda]], I want {{_current_order_text()}}
 do _add_recipt()
 set speaking_title = "mid"
 => END
+
 ~ mid
-Phishiemon: [[Yuh not done yet?|Ello, can I help you with something?]]
+if is_seated("rebecca") and not has_story_flag("fish_rebecca_glare"):
+	do set_story_flag("fish_rebecca_glare", true)
+	Phishiemon: *blub*... tell dat lady quit staring at my gills like I owe her rent
+else:
+	Phishiemon: [[Yuh not done yet?|Ello, can I help you with something?]]
 => END
+
 ~ finish
 Phishiemon: Finished
 => END
@@ -60,8 +77,17 @@ do GameState._loan_spawn()
 
 ~ Positive
 set emo = "happy"
-Phishiemon: Great drink bartender
-Phishiemon: Nuff respect
+if has_story_flag("rebecca_rethinking") and not has_story_flag("fish_river_resolved"):
+	do set_story_flag("fish_river_resolved", true)
+	Phishiemon: Great drink bredda *blub*. Nuff respect for speaking up bout the water
+	if GameState.night >= 3 and not has_ingredient_unlocked("Ice"):
+		Phishiemon: Brought dis cold block from deep channel, use it
+		do unlock_ingredient_reward("Ice")
+	else:
+		do add_tip(12)
+else:
+	Phishiemon: Great drink bartender
+	Phishiemon: Nuff respect
 do _give_payment()
 => END
 

@@ -93,19 +93,34 @@ Shop Keeper: What's up
 => END
 
 ~ options2
-Shop Keeper: Go next
-- How are you doing
-	Shop Keeper: Not too bad Mister
+Shop Keeper: Back again Mister
+- Who are they blaming anyway?
+	Shop Keeper: Everybody got someone to point at after things went bad
+	Shop Keeper: Vampires got their papers pulled, Tinys cant get steady work, and folks still dump trash in the river
+	Shop Keeper: Only ones not yelling are the slimes
+	- Why not the slimes?
+		Shop Keeper: Guess when you been around longer than the borders, you dont care much who owns the dirt
+- Why did Shark put a bar way out here?
+	Shop Keeper: Cheap lease and nobody checks licenses on a back road
+	Shop Keeper: Just watch your quota Mister
 - Leaving
-	Shop Keeper: See you later mister
+	Shop Keeper: See you tomorrow mister
+	Shop Keeper: Thank you for your patronage
 	do GameState.main_node._finished_night()
 => END
 
 ~ options3
-Shop Keeper: Go next
+Shop Keeper: Youre still standing Mister, thats good
+- Things feel calmer in the bar lately
+	if GameState.has_story_flag("victoria_slime_truce") or GameState.has_story_flag("rebecca_rethinking") or GameState.has_story_flag("cesti_humbled"):
+		set emo = "happy"
+		Shop Keeper: Yeah I heard. Word travels fast on this highway
+		Shop Keeper: Folks dont need saving, just a place where nobody starts swinging first
+	else:
+		Shop Keeper: Busy is busy Mister, people drink either way
 - How are you doing
-	Shop Keeper: Not too bad Mister
+	Shop Keeper: Still tired, still here
 - Leaving
-	Shop Keeper: See you later mister
+	Shop Keeper: Good luck tomorrow night mister
 	do GameState.main_node._finished_night()
 => END

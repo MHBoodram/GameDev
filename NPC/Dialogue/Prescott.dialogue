@@ -1,0 +1,91 @@
+~ start
+if not has_story_flag("met_prescott"):
+	???: [[Hey|Yo]], lemme get {{_current_order_text()}}
+	???: ...and make sure it dont slip through the counter this time
+	- You look just like Scott
+		???: Yeah well,[wait=0.4] same face and all
+		Prescott: Names Prescott. Used to haul timber down this road with him till the bridge gave out
+		Prescott: Folks been walking straight past me lately. Nice someone finally hears me
+	- Why are you floating
+		Prescott: ...huh. Thought my boots just felt light
+		Prescott: Names Prescott. Me and Scott used to stop here after runs
+	do _add_recipt()
+	set speaking_title = "mid"
+	=> END
+elif has_story_flag("scott_accepted_prescott") and not has_story_flag("prescott_peace"):
+	Prescott: [[Yo|Hey]], Scott actually looked right at me today instead of through me
+	if has_drink_unlocked("whiskey"):
+		do change_order("whiskey")
+	else:
+		do change_order("ginger")
+	Prescott: Pour me {{_current_order_text()}} for the road uh
+	do _add_recipt()
+	set speaking_title = "mid"
+	=> END
+else:
+	Prescott: [[Hey|Howdy|Yo]], lemme get {{_current_order_text()}}
+	do _add_recipt()
+	set speaking_title = "mid"
+	=> END
+
+~ next_order
+Prescott: [[One more|Hit me again]], gimme {{_current_order_text()}}
+do _add_recipt()
+set speaking_title = "mid"
+=> END
+
+~ mid
+if is_seated("scott") and not has_story_flag("scott_twin_talked"):
+	Prescott: Tell Scott quit gripping his glass so tight. He's alright
+elif not has_story_flag("met_prescott"):
+	Prescott: Feels cold man... like nothing sticks to my hands unless its sharp
+else:
+	Prescott: [[Cold in here or just me|Still waiting on that glass]]
+=> END
+
+~ finish
+Prescott: Finished
+=> END
+
+~ Positive
+set emo = "happy"
+if not has_story_flag("met_prescott"):
+	do set_story_flag("met_prescott", true)
+	Prescott: [wave amp=15 freq=3]Whoa[/wave]... I can actually hold it
+	Prescott: First real drink in months man. Tahnks
+	do _give_payment()
+	=> END
+elif has_story_flag("scott_accepted_prescott") and not has_story_flag("prescott_peace"):
+	do set_story_flag("prescott_peace", true)
+	Prescott: Good stuff. Tell my idiot brother stop taking extra hauls out here alone
+	if not has_drink_unlocked("whiskey"):
+		Prescott: Left a clean bottle of whiskey in the cab before I checked out. Take it
+		do unlock_drink_reward("whiskey")
+	else:
+		Prescott: Keep the extra cash for looking out for him
+		do add_tip(15)
+	do _give_payment()
+	=> END
+else:
+	Prescott: Solid stuff, appreciate it man
+	do _give_payment()
+	=> END
+
+~ Negative
+set emo = "mad"
+if not has_story_flag("met_prescott"):
+	do set_story_flag("met_prescott", true)
+Prescott: Damn thing went straight through me or tasted like dirt. What are we doing here
+do _give_payment()
+=> END
+
+~ Mid
+if not has_story_flag("met_prescott"):
+	do set_story_flag("met_prescott", true)
+Prescott: Aight. At least it stayed on the wood
+do _give_payment()
+=> END
+
+~ TimeWarning1
+Prescott: Thought ghosts were supposed to be patient, hurry up man
+=> END

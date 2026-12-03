@@ -1,16 +1,39 @@
 ~ start
-Angle: [[Great day bud|It's getting chilly bartender|One love bartender]], I wanna {{_current_order_text()}}
+if not has_story_flag("heard_fish_complaint") and GameState.night >= 2:
+	do set_story_flag("heard_fish_complaint", true)
+if has_story_flag("angle_defended") and has_drink_unlocked("rum") and not has_story_flag("angle_rum_order"):
+	do set_story_flag("angle_rum_order", true)
+	do change_order("rum")
+Angle: [[Great day bud|It's getting chilly bartender|One love bartender]], I wanna {{_current_order_text()}} *blub*
 do _add_recipt()
 set speaking_title = "mid"
 => END
+
 ~ next_order
 Angle: [[One more my bredda|I'll get another bartenda]], I want {{_current_order_text()}}
 do _add_recipt()
 set speaking_title = "mid"
 => END
+
 ~ mid
-Angle: [[Yuh not done yet?|Ello, can I help you with something?]]
+if not has_story_flag("angle_smell_talk"):
+	Angle: Some folks on the road walk right past holding they noses *blub*... calling us bubble butt n beta
+	- Those idiots dont know what theyre talking about
+		do set_story_flag("angle_smell_talk", true)
+		do set_story_flag("angle_defended", true)
+		do add_species_rep(1.5, "Fish")
+		do add_rep(1.0)
+		set emo = "happy"
+		Angle: Appreciate dat mon. At least dis bar smells clean *blub*
+	- Well you do smell kinda salty...
+		do set_story_flag("angle_smell_talk", true)
+		do add_species_rep(-1.5, "Fish")
+		set emo = "mad"
+		Angle: ...just make my drink bredda
+else:
+	Angle: [[Yuh not done yet?|Ello, can I help you with something?]]
 => END
+
 ~ finish
 Angle: Finished
 => END
@@ -60,8 +83,13 @@ do GameState._loan_spawn()
 
 ~ Positive
 set emo = "happy"
-Angle: Great drink bartender
-Angle: Nuff respect
+if has_story_flag("angle_defended") and not has_story_flag("angle_rewarded"):
+	do set_story_flag("angle_rewarded", true)
+	Angle: Great drink bredda *blub*. Take dis little extra from the river haul
+	do add_tip(10)
+else:
+	Angle: Great drink bartender
+	Angle: Nuff respect
 do _give_payment()
 => END
 

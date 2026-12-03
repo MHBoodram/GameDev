@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=15
+type="Resource"
+uid="uid://cc5ax5mnrqain"
+path="res://.godot/imported/Vampire.dialogue-ec38c560dbe16187d643f32300c40304.tres"
+
+[deps]
+
+source_file="res://NPC/Dialogue/Vampire.dialogue"
+dest_files=["res://.godot/imported/Vampire.dialogue-ec38c560dbe16187d643f32300c40304.tres"]
+
+[params]
+
+defaults=true

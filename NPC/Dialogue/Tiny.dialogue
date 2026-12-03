@@ -1,0 +1,40 @@
+~ start
+Tiny: [[HEY UP THERE|YO]], GIVE ME {{_current_order_text()}} RIGHT NOW
+do _add_recipt()
+set speaking_title = "mid"
+=> END
+
+~ next_order
+Tiny: [[ONE MORE|DONT STOP NOW]], I WANT {{_current_order_text()}}
+do _add_recipt()
+set speaking_title = "mid"
+=> END
+
+~ mid
+Tiny: [[QUIT STARING AND POUR IT|IM RIGHT HERE, GET IT DONE]]
+=> END
+
+~ finish
+Tiny: FINISHED
+=> END
+
+~ Positive
+set emo = "happy"
+Tiny: FINALLY SOMEONE WHO SERVES A MAN RIGHT
+do _give_payment()
+=> END
+
+~ Negative
+set emo = "mad"
+Tiny: [[YOU GIVING ME SLUDGE CAUSE IM SHORT?!|TRASH]]
+do _give_payment()
+=> END
+
+~ Mid
+Tiny: WHATEVER. ITS FINE
+do _give_payment()
+=> END
+
+~ TimeWarning1
+Tiny: [[YOURE TESTING ME RIGHT NOW|HURRY UP ALREADY]]
+=> END

@@ -1,40 +1,69 @@
 ~ start
-Rapunzel: [[Hi|I bid thee|Good evening bartender]], I want {{_current_order_text()}}
+if has_story_flag("rapunzel_reformed") and has_drink_unlocked("vodka") and has_ingredient_unlocked("Garnishes") and not has_story_flag("rapunzel_custom_order"):
+	do set_story_flag("rapunzel_custom_order", true)
+	do change_order("bloody_mary")
+	Rapunzel: I bid thee good evening, bartender. I shall try {{_current_order_text()}} tonight
+else:
+	Rapunzel: [[Good evening|I bid thee|Ah, bartender]], I require {{_current_order_text()}}
 do _add_recipt()
 set speaking_title = "mid"
 => END
+
 ~ next_order
-Rapunzel: [[Another one, bartender|I require one more]], I want {{_current_order_text()}}
+Rapunzel: [[Another, quickly|One more]], {{_current_order_text()}}
 do _add_recipt()
 set speaking_title = "mid"
 => END
+
 ~ mid
-Rapunzel: [[I am awaiting my drink sir|Why keep talking if the drink isn't ready?]]
+if not has_story_flag("rapunzel_talked"):
+	Rapunzel: Ugh, the clientele here... half of them look like spilled jello and they still sit at the bar
+	- People call vampires bloodsuckers too. Maybe ease up
+		do set_story_flag("rapunzel_talked", true)
+		do set_story_flag("rapunzel_reformed", true)
+		do add_species_rep(1.0, "Slime")
+		do add_species_rep(1.0, "Vampire")
+		do add_rep(1.0)
+		Rapunzel: ...[wait=0.4]mph. Touché, bartender. Still, keep my glass spotless
+	- Good help is hard to find out here
+		do set_story_flag("rapunzel_talked", true)
+		do add_species_rep(-1.0, "Slime")
+		do add_tip(6)
+		Rapunzel: Quite. Standards have fallen everywhere
+else:
+	Rapunzel: [[I am awaiting my drink|Must everything out here move so slowly?]]
 => END
+
 ~ finish
 Rapunzel: Finished
 => END
 
-
-
 ~ Positive
 set emo = "happy"
-Rapunzel: Didn't know ambrosia was made here
-Rapunzel: I thank you for the service sir
+if has_story_flag("rapunzel_reformed") and not has_story_flag("rapunzel_rewarded"):
+	do set_story_flag("rapunzel_rewarded", true)
+	Rapunzel: Lovely, actually. Perhaps this tavern deserves proper patronage
+	if not has_upgrade_unlocked("Vampire Banner"):
+		do unlock_upgrade_reward("Vampire Banner")
+	else:
+		do add_tip(12)
+else:
+	Rapunzel: Finally, something worthy of a refined palate
+	Rapunzel: I thank you, bartender
 do _give_payment()
 => END
 
 ~ Negative
 set emo = "mad"
-Rapunzel: I didn't live 1000 years to drink total sludge
+Rapunzel: Utter filth. I refuse to pretend this is acceptable
 do _give_payment()
 => END
 
 ~ Mid
-Rapunzel: This will do good sir
+Rapunzel: Passable, though barely
 do _give_payment()
 => END
 
 ~ TimeWarning1
-Rapunzel: I've been alive for millenia, I will not wait any longer for a good drink
+Rapunzel: Do you have any idea how many centuries I have waited? Hurry along
 => END

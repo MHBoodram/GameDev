@@ -1,5 +1,20 @@
 ~ start
-Jimmy: [[YO!|WHATS UP!|HELLO!]], I WOULD LIKE {{_current_order_text()}} IF YOU DON'T MIND
+if is_seated("sanji") and not has_story_flag("jimmy_sanji_beef"):
+	Jimmy: TELL THAT DRUNK SLENDER NEXT TO ME QUIT SQUINTING AT ME LIKE IM A PEANUT
+	- Sanji, leave him alone. Jimmy what are you drinking?
+		do set_story_flag("jimmy_sanji_beef", true)
+		do set_story_flag("jimmy_backed", true)
+		do add_species_rep(1.5, "Tiny")
+		do add_rep(1.0)
+		set emo = "happy"
+		Jimmy: YEAH THATS RIGHT. GIVE ME {{_current_order_text()}}
+	- Just sit on the stool and chill out Jimmy
+		do set_story_flag("jimmy_sanji_beef", true)
+		do add_species_rep(-1.5, "Tiny")
+		set emo = "mad"
+		Jimmy: DONT TELL ME CHILL OUT! JUST MAKE {{_current_order_text()}}
+else:
+	Jimmy: [[YO!|WHATS UP!|HELLO!]], I WOULD LIKE {{_current_order_text()}} IF YOU DON'T MIND
 do _add_recipt()
 set speaking_title = "mid"
 => END
@@ -20,9 +35,17 @@ Jimmy: Finished
 
 ~ Positive
 set emo = "happy"
-Jimmy: THANKS SUPER DISHLISH
-do _give_payment()
-=> END
+if has_story_flag("jimmy_backed") and not has_story_flag("jimmy_bonus_round"):
+	do set_story_flag("jimmy_bonus_round", true)
+	Jimmy: THANKS SUPER DISHLISH! ACTUALLY IM NOT DONE, POUR ME A REAL MAN DRINK TOO
+	do add_tip(8)
+	do add_order("beer")
+	set speaking_title = "next_order"
+	=> END
+else:
+	Jimmy: THANKS SUPER DISHLISH
+	do _give_payment()
+	=> END
 
 ~ Negative
 set emo = "mad"

@@ -1,33 +1,62 @@
 ~ start
-Rebecca: [[Hello|Whats up]], I woud like a {{_current_order_text()}}
+if has_story_flag("heard_fish_complaint") and not has_story_flag("rebecca_fish_talked"):
+	Rebecca: [[Hello|Whats up]], surveying the Demsem bridge construction area today
+	Rebecca: Might clear the marsh bank if those phisers stop crying about their mud
+	- Youre dumping runoff right into their pools
+		do set_story_flag("rebecca_fish_talked", true)
+		do set_story_flag("rebecca_rethinking", true)
+		do add_species_rep(1.5, "Fish")
+		do add_rep(1.0)
+		do change_order("beer")
+		Rebecca: ...huh. Nobody in the capital said folks still lived in that stretch
+		Rebecca: Fine, I'll move the dump line east. Actually just gimme {{_current_order_text()}}
+	- Money is money, road needs building
+		do set_story_flag("rebecca_fish_talked", true)
+		do add_species_rep(-1.5, "Fish")
+		do add_tip(8)
+		Rebecca: Finally someone who gets how business works. Give me {{_current_order_text()}}
+else:
+	Rebecca: [[Hello|Whats up]], I woud like a {{_current_order_text()}}
 do _add_recipt()
 set speaking_title = "mid"
 => END
+
 ~ next_order
 Rebecca: [[Give me another|One more for the road]], I want {{_current_order_text()}}
 do _add_recipt()
 set speaking_title = "mid"
 => END
+
 ~ mid
-Rebecca: [[Could you go any slower|Less Yap more Making]]
+if (is_seated("Fishman") or is_seated("angle")) and not has_story_flag("rebecca_fish_snark"):
+	Rebecca: Ugh... did somebody leave fish sticks in the sun or is that just the stool next to me
+	- Knock it off Rebecca
+		do set_story_flag("rebecca_fish_snark", true)
+		do add_species_rep(1.0, "Fish")
+		Rebecca: Relax man, just talking
+	- Just wait for your drink
+		do set_story_flag("rebecca_fish_snark", true)
+		Rebecca: Whatever you say Mr.Bartender
+else:
+	Rebecca: [[Could you go any slower|Less Yap more Making]]
 => END
+
 ~ finish
 Rebecca: Finished
 => END
-#~ introduction
-
-#Rebecca: Yo must be one of those 'pop-ups' that they talk about being all the rage in the capital. Strange uniform, but I'm not up to what's trendy right now
-#- Yeah man, welcome to Interstate Paradise, uhm I'll make your first drink free if you tell me what's going on around here?
-#	Rebecca: Oh sweet, I mean there's not much to say if I'm being honest. Just another weekend 
-#- Hey kind of a weird question, but do you know where we are right now?
-#	Rebecca: Yeah man, is this a trick question? Or are you on shroomdrops right now... be honest
-#	Rebecca: Oh damn sorry to hear, yeah we're in Demsem right now... that should pretty much cover it?
-#	Oh ok yeah that checks out, thanks
-#=> END
 
 ~ Positive
 set emo = "happy"
-Rebecca: Good stuff dude, I'm impressed with your work Mr.Bartender
+if has_story_flag("rebecca_rethinking") and not has_story_flag("rebecca_rewarded"):
+	do set_story_flag("rebecca_rewarded", true)
+	Rebecca: Good stuff dude. Also shifted those stakes east like you said
+	if not has_drink_unlocked("tequila"):
+		Rebecca: Crew left an extra bottle of tequila in the truck, take it
+		do unlock_drink_reward("tequila")
+	else:
+		do add_tip(10)
+else:
+	Rebecca: Good stuff dude, I'm impressed with your work Mr.Bartender
 do _give_payment()
 => END
 
@@ -47,5 +76,5 @@ Rebecca: Damn bartender, you making the spirits by hand or something? What's tak
 => END
 
 ~ afternight_1
-Rebecca: THIS IS TEMPORARY DIAGOLUE SO IT DOESN"T BRWAK 
+Rebecca: Eurgh I'm so done with my job 
 => END

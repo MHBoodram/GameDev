@@ -1,41 +1,55 @@
 ~ start
-Tapioca: [wave amp=25 freq=5] [[Jello Mr.Bartender|O Mr.Bartender|Slowdy Mr.Bartender]], I want {{_current_order_text()}}[/wave]
+Tapioca: [wave amp=25 freq=5][[Jello Mr.Bartender|O Mr.Bartender|Slowdy Mr.Bartender]], I want {{_current_order_text()}}[/wave]
 do _add_recipt()
 set speaking_title = "mid"
 => END
 
 ~ next_order
-Tapioca: [wave amp=25 freq=5] [[More goo!|Still thirsty!|One more bloop!]], I want {{_current_order_text()}}[/wave]
+Tapioca: [wave amp=25 freq=5][[More goo!|Still thirsty!|One more bloop!]], I want {{_current_order_text()}}[/wave]
 do _add_recipt()
 set speaking_title = "mid"
 => END
 
 ~ mid
-Tapioca: [wave amp=25 freq=5]I can wait just for you[/wave]
+if (has_story_flag("victoria_slime_truce") or has_story_flag("rapunzel_reformed")) and not has_story_flag("tapioca_noticed_truce"):
+	do set_story_flag("tapioca_noticed_truce", true)
+	Tapioca: [wave amp=25 freq=5]Blood folks not yelling at Tapioca today! You did good Mr.Bartender[/wave]
+elif is_seated("victoria") or is_seated("cesti") or is_seated("rapunzel"):
+	Tapioca: [wave amp=25 freq=5]They keep calling Tapioca gooball... Tapioca just shaped like circle tho[/wave]
+else:
+	Tapioca: [wave amp=25 freq=5]I can wait just for you[/wave]
 => END
 
 ~ Positive
 set emo = "happy"
-Tapioca: [wave amp=25 freq=5] This is fresh sewer goo [/wave]
-Tapioca: I thank you for the service Mr.Bartender
+if (has_story_flag("victoria_slime_truce") or has_story_flag("rapunzel_reformed")) and not has_story_flag("tapioca_rewarded"):
+	do set_story_flag("tapioca_rewarded", true)
+	Tapioca: [wave amp=25 freq=5]Fresh sewer goo AND nice people! Tapioca found shiny flag for you[/wave]
+	if not has_upgrade_unlocked("Slime Banner"):
+		do unlock_upgrade_reward("Slime Banner")
+	else:
+		do add_tip(10)
+else:
+	Tapioca: [wave amp=25 freq=5]This is fresh sewer goo[/wave]
+	Tapioca: I thank you for the service Mr.Bartender
 do _give_payment()
 => END
 
 ~ Negative
 set emo = "mad"
-Tapioca: [wave amp=25 freq=5] This is actually so sludge [/wave]
+Tapioca: [wave amp=25 freq=5]This is actually so sludge[/wave]
 do _give_payment()
 => END
 
 ~ Mid
-Tapioca: [wave amp=25 freq=5] It's alright Mr.Bartender [/wave]
+Tapioca: [wave amp=25 freq=5]It's alright Mr.Bartender[/wave]
 do _give_payment()
 => END
 
 ~ TimeWarning1
-Tapioca: [wave amp=25 freq=5] Hurry up! [/wave]
+Tapioca: [wave amp=25 freq=5]Hurry up![/wave]
 => END
 
 ~ afternight_1
-Tapioca: [wave amp=25 freq=5] Jello again! [/wave]
+Tapioca: [wave amp=25 freq=5]Jello again![/wave]
 => END

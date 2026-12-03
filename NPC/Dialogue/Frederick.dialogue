@@ -1,5 +1,10 @@
 ~ start
-Frederick: [[HI!|HOY!|HELLO!]], I WOULD LIKE {{_current_order_text()}}
+if has_story_flag("frederick_respected") and not has_story_flag("frederick_big_order"):
+	do set_story_flag("frederick_big_order", true)
+	do change_order("ginger")
+	Frederick: GIVE ME A REAL BIG BOY DRINK TODAY. {{_current_order_text()}}!
+else:
+	Frederick: [[HI!|HOY!|HELLO!]], I WOULD LIKE {{_current_order_text()}}
 do _add_recipt()
 set speaking_title = "mid"
 => END
@@ -66,7 +71,21 @@ set speaking_title = "mid"
 => END
 
 ~ mid
-Frederick: [[STILL WAITING!|WHERE IS MY DRINK?!]]
+if not has_story_flag("frederick_respected"):
+	Frederick: THEY NEVER GAVE US THE HOUSING THEY PROMISED US! JUST LAUGH AND CALL US DUNCEY!
+	- You guys deserve respect
+		do set_story_flag("frederick_respected", true)
+		do add_species_rep(1.5, "Tiny")
+		do add_rep(1.0)
+		set emo = "happy"
+		Frederick: FINALLY! A BARTENDER WHO ACTUALLY LISTENS
+	- You mean the ant hill you guys live in? Keep your voice down man, youre yelling
+		do set_story_flag("frederick_respected", true)
+		do add_species_rep(-1.0, "Tiny")
+		set emo = "mad"
+		Frederick: [shake rate=20 level=10]I AM TALKING AT NORMAL VOLUME!![/shake]
+else:
+	Frederick: [[STILL WAITING!|WHERE IS MY DRINK?!]]
 => END
 
 ~ finish
@@ -75,7 +94,15 @@ Frederick: Finished
 
 ~ Positive
 set emo = "happy"
-Frederick: TASTE GOOD THANK YOU!
+if has_story_flag("frederick_respected") and not has_story_flag("frederick_rewarded"):
+	do set_story_flag("frederick_rewarded", true)
+	Frederick: TASTE GOOD THANK YOU! FOR THE GREATEST!
+	if not has_upgrade_unlocked("Drinks Auto Increase"):
+		do unlock_upgrade_reward("Drinks Auto Increase")
+	else:
+		do add_tip(10)
+else:
+	Frederick: TASTE GOOD THANK YOU!
 do _give_payment()
 => END
 

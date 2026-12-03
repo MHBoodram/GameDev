@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=15
+type="Resource"
+uid="uid://p8qqw64ynftq"
+path="res://.godot/imported/SlimeGeneric.dialogue-b61634eb25c1b74b62f6b5f6ee8089a6.tres"
+
+[deps]
+
+source_file="res://NPC/Dialogue/SlimeGeneric.dialogue"
+dest_files=["res://.godot/imported/SlimeGeneric.dialogue-b61634eb25c1b74b62f6b5f6ee8089a6.tres"]
+
+[params]
+
+defaults=true

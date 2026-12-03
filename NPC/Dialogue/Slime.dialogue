@@ -1,32 +1,43 @@
 ~ start
+if (is_seated("tapioca") or is_seated("slime")) and not has_story_flag("gloop_extra_once"):
+	do set_story_flag("gloop_extra_once", true)
+	do change_order("gege")
+	Gloop: [wave amp=25 freq=5]Ooh, cousin here! Gloop want fancy {{_current_order_text()}}[/wave]
+else:
+	Gloop: [wave amp=25 freq=5][[Jello|O|Slowdy]], I want {{_current_order_text()}}[/wave]
+do _add_recipt()
+set speaking_title = "mid"
+=> END
 
-Gloop: [wave amp=25 freq=5] [[Jello|O|Slowdy]], I want {{_current_order_text()}}[/wave]
-do _add_recipt()
-set speaking_title = "mid"
-=> END
 ~ next_order
-Gloop: [wave amp=25 freq=5] [[More goo!|Still thirsty!]], I want {{_current_order_text()}}[/wave]
+Gloop: [wave amp=25 freq=5][[More goo!|Still thirsty!]], I want {{_current_order_text()}}[/wave]
 do _add_recipt()
 set speaking_title = "mid"
 => END
+
+~ mid
+if is_seated("cesti") or is_seated("rapunzel") or is_seated("victoria"):
+	Gloop: [wave amp=25 freq=5]Pointy teeth guy look mad. Gloop remember when pointy teeth lived in caves too. Same mud[/wave]
+elif is_seated("tapioca") or is_seated("slime"):
+	Gloop: [wave amp=25 freq=5]Ooh, cousin! Wait no, mirror? No, cousin[/wave]
+else:
+	Gloop: [wave amp=25 freq=5]GET IT DONE[/wave]
+=> END
+
 ~ Positive
 set emo = "happy"
-Gloop: [wave amp=25 freq=5] This is fresh sewer goo [/wave]
+Gloop: [wave amp=25 freq=5]This is fresh sewer goo[/wave]
 Gloop: I thank you for the service sir
 do _give_payment()
 => END
 
 ~ Negative
 set emo = "mad"
-Gloop: [wave amp=25 freq=5] This goo is not good [/wave]
+Gloop: [wave amp=25 freq=5]This goo is not good[/wave]
 do _give_payment()
 => END
 
 ~ Mid
-Gloop: [wave amp=25 freq=5] Not too bad [/wave]
+Gloop: [wave amp=25 freq=5]Not too bad[/wave]
 do _give_payment()
-=> END
-
-~ mid
-Gloop: [wave amp=25 freq=5]GET IT DONE[/wave]
 => END

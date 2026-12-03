@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=15
+type="Resource"
+uid="uid://cob6g4wqc4aty"
+path="res://.godot/imported/Tiny.dialogue-a6065f26dea0c675c43a9fd0a240f8f8.tres"
+
+[deps]
+
+source_file="res://NPC/Dialogue/Tiny.dialogue"
+dest_files=["res://.godot/imported/Tiny.dialogue-a6065f26dea0c675c43a9fd0a240f8f8.tres"]
+
+[params]
+
+defaults=true

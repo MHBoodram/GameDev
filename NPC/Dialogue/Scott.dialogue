@@ -1,33 +1,62 @@
 ~ start
-Scott: [[Hi|Yo|Howdy]], I want {{_current_order_text()}}
+if has_story_flag("met_prescott") and not has_story_flag("scott_twin_talked"):
+	Scott: Yo. You been pouring for an empty stool lately or what
+	Scott: Somebody told me my brother's jacket was seen round here. Dont mess with me man
+	- It was Prescott. He comes by for a drink sometimes
+		do set_story_flag("scott_twin_talked", true)
+		do set_story_flag("scott_accepted_prescott", true)
+		do add_species_rep(1.0, "Human")
+		do add_rep(1.0)
+		do change_order("ginger")
+		Scott: ...
+		Scott: He always did hate wasting a trip. Screw it, make it {{_current_order_text()}}
+	- Probably just some rumor on the road
+		do set_story_flag("scott_twin_talked", true)
+		do set_story_flag("scott_in_denial", true)
+		do add_tip(5)
+		Scott: Yeah. Figures. Anyway gimme {{_current_order_text()}}
+else:
+	Scott: [[Hi|Yo|Howdy]], I want {{_current_order_text()}}
 do _add_recipt()
 set speaking_title = "mid"
 => END
+
 ~ next_order
 Scott: [[Hit me with another|One more]], I want {{_current_order_text()}}
 do _add_recipt()
 set speaking_title = "mid"
 => END
+
 ~ mid
-Scott: [[GET IT DONE|Talking much]]
+if (is_seated("Fishman") or is_seated("angle")) and not has_story_flag("scott_fish_comment"):
+	Scott: Man it smells like low tide in here today...
+	- Hey, they pay same as you
+		do set_story_flag("scott_fish_comment", true)
+		do add_species_rep(1.0, "Fish")
+		Scott: Aight aight, my bad
+	- Yeah its pretty rough
+		do set_story_flag("scott_fish_comment", true)
+		do add_species_rep(-1.0, "Fish")
+		Scott: Right? Thought I was losing it
+elif (is_seated("cesti") or is_seated("victoria") or is_seated("rapunzel")) and not has_story_flag("scott_vamp_comment"):
+	do set_story_flag("scott_vamp_comment", true)
+	Scott: Weird seeing fancy coats out on this dirt road. Thought they all stayed in the cities
+else:
+	Scott: [[GET IT DONE|Talking much]]
 => END
+
 ~ finish
 Scott: Finished
 => END
-#~ introduction
-
-#Scott: Yo must be one of those 'pop-ups' that they talk about being all the rage in the capital. Strange uniform, but I'm not up to what's trendy right now
-#- Yeah man, welcome to Interstate Paradise, uhm I'll make your first drink free if you tell me what's going on around here?
-#	Scott: Oh sweet, I mean there's not much to say if I'm being honest. Just another weekend 
-#- Hey kind of a weird question, but do you know where we are right now?
-#	Scott: Yeah man, is this a trick question? Or are you on shroomdrops right now... be honest
-#	Scott: Oh damn sorry to hear, yeah we're in Demsem right now... that should pretty much cover it?
-#	Oh ok yeah that checks out, thanks
-#=> END
 
 ~ Positive
 set emo = "happy"
-Scott: Solid stuff, Thanks man
+if has_story_flag("scott_accepted_prescott") and not has_story_flag("scott_tab_paid"):
+	do set_story_flag("scott_tab_paid", true)
+	Scott: Solid stuff. Here, put a little extra toward my brother's next round
+	do add_tip(10)
+else:
+	Scott: Solid stuff, Thanks man
 do _give_payment()
 => END
 

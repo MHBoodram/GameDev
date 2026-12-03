@@ -13,6 +13,7 @@ func _init() -> void:
 
 	sprite_sheet_path = "res://Assets/NPC/Tiny/Tiny-Sheet.png"
 	hframes = -1
+	dialogue_path = "res://NPC/Dialogue/Tiny.dialogue"
 	patience_time = 90.0
 
 	expressions = {

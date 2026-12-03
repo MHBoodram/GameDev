@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=15
+type="Resource"
+uid="uid://4aadwpdcwe7b"
+path="res://.godot/imported/Juilet.dialogue-c60a23368bbe3052aa2e985939b3e86b.tres"
+
+[deps]
+
+source_file="res://NPC/Dialogue/Juilet.dialogue"
+dest_files=["res://.godot/imported/Juilet.dialogue-c60a23368bbe3052aa2e985939b3e86b.tres"]
+
+[params]
+
+defaults=true

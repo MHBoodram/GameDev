@@ -1,0 +1,80 @@
+~ start
+if has_story_flag("juilet_respected") and has_drink_unlocked("spirit") and has_drink_unlocked("vodka") and not has_story_flag("juilet_upgraded_order"):
+	do set_story_flag("juilet_upgraded_order", true)
+	do change_order("exorcist")
+	Juilet: IM FEELING REAL TOUGH TODAY. MAKE IT {{_current_order_text()}}
+else:
+	Juilet: [[HEY|YO]], GIVE ME {{_current_order_text()}} AND DONT USE THAT BABY VOICE
+do _add_recipt()
+set speaking_title = "mid"
+=> END
+
+~ next_order
+Juilet: [[ANOTHER ONE|KEEP EM COMING]], I WANT {{_current_order_text()}}
+do _add_recipt()
+set speaking_title = "mid"
+=> END
+
+~ mid
+if not has_story_flag("juilet_respected"):
+	if is_seated("jimmy") or is_seated("frederick"):
+		Juilet: TELL HIM IM TWICE AS STRONG AS HE IS
+		- Sounds like you could take him
+			do set_story_flag("juilet_respected", true)
+			do add_species_rep(1.5, "Tiny")
+			set emo = "happy"
+			Juilet: DAMN RIGHT I COULD. YOU ALRIGHT BARTENDER
+		- Easy, you guys are all pretty small
+			do set_story_flag("juilet_respected", true)
+			do add_species_rep(-1.5, "Tiny")
+			set emo = "mad"
+			Juilet: [shake rate=20 level=10]WHAT DID YOU CALL ME[/shake]
+	else:
+		Juilet: WHATEVER, I CAN BENCH A FULL KEG IF I WANT TO
+		- Respect. Most folks cant
+			do set_story_flag("juilet_respected", true)
+			do add_species_rep(1.0, "Tiny")
+			set emo = "happy"
+			Juilet: HAH. FINALLY SOMEBODY WITH EYES
+		- Sure you can
+			do set_story_flag("juilet_respected", true)
+			do add_species_rep(-1.0, "Tiny")
+			set emo = "mad"
+			Juilet: DONT CHUCKLE AT ME BIGFOOT
+else:
+	Juilet: [[STILL WAITING|POUR IT ALREADY]]
+=> END
+
+~ finish
+Juilet: FINISHED
+=> END
+
+~ Positive
+set emo = "happy"
+if has_story_flag("juilet_respected") and not has_story_flag("juilet_rewarded"):
+	do set_story_flag("juilet_rewarded", true)
+	Juilet: BEST DRINK ON THIS WHOLE ROAD
+	if not has_drink_unlocked("vodka"):
+		Juilet: LEFT A SPARE VODKA BOTTLE OUT BACK, ITS YOURS NOW
+		do unlock_drink_reward("vodka")
+	else:
+		do add_tip(12)
+else:
+	Juilet: NOW THATS A REAL DRINK
+do _give_payment()
+=> END
+
+~ Negative
+set emo = "mad"
+Juilet: [[THIS TASTES LIKE PUDDLE WATER|AWFUL. DO BETTER]]
+do _give_payment()
+=> END
+
+~ Mid
+Juilet: NOT BAD. WOULD BE BETTER BIGGER
+do _give_payment()
+=> END
+
+~ TimeWarning1
+Juilet: YOU IGNORING ME CAUSE IM DOWN HERE?? HURRY UP
+=> END

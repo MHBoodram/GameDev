@@ -3,24 +3,54 @@ Cesti: [[Hi|I bid thee|Good evening bartender]], I want {{_current_order_text()}
 do _add_recipt()
 set speaking_title = "mid"
 => END
+
 ~ next_order
 Cesti: [[Another one, bartender|I require one more]], I want {{_current_order_text()}}
 do _add_recipt()
 set speaking_title = "mid"
 => END
+
 ~ mid
-Cesti: [[I am awaiting my drink sir|Why keep talking if the drink isn't ready?]]
+if not has_story_flag("cesti_humbled_talk"):
+	Cesti: Look at this place... skinwalkers and homunculi at the same counter
+	Cesti: In my old lands, none of you would even cross my gate
+	- Those old lands dont exist anymore Cesti
+		do set_story_flag("cesti_humbled_talk", true)
+		do set_story_flag("cesti_humbled", true)
+		do add_species_rep(1.5, "Vampire")
+		do add_rep(1.0)
+		Cesti: ...harsh words, bartender. Yet true enough, I suppose
+	- Must be hard being so far above everyone
+		do set_story_flag("cesti_humbled_talk", true)
+		do add_species_rep(-1.0, "Slime")
+		do add_tip(8)
+		Cesti: Indeed. Someone here understands decorum
+else:
+	Cesti: [[I am awaiting my drink sir|Why keep talking if the drink isn't ready?]]
 => END
+
 ~ finish
 Cesti: Finished
 => END
 
-
-
 ~ Positive
 set emo = "happy"
-Cesti: Didn't know ambrosia was made here
-Cesti: I thank you for the service sir
+if has_story_flag("cesti_humbled") and not has_story_flag("cesti_rewarded"):
+	do set_story_flag("cesti_rewarded", true)
+	Cesti: Didn't know ambrosia was made on a dusty road... perhaps I judged too quickly
+	if not has_upgrade_unlocked("Combo Extension Increase"):
+		do unlock_upgrade_reward("Combo Extension Increase")
+	else:
+		do add_tip(15)
+elif has_story_flag("cesti_humbled") and has_drink_unlocked("spirit") and not has_story_flag("cesti_bonus_round"):
+	do set_story_flag("cesti_bonus_round", true)
+	Cesti: Splendid. Pour me a Charlie Charlie as well, good sir
+	do add_order("charlie_charlie")
+	set speaking_title = "next_order"
+	=> END
+else:
+	Cesti: Didn't know ambrosia was made here
+	Cesti: I thank you for the service sir
 do _give_payment()
 => END
 

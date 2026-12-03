@@ -3,34 +3,51 @@ Sanji: [[YOooooo...|Heelloooo....]], I want-a-a {{_current_order_text()}}
 do _add_recipt()
 set speaking_title = "mid"
 => END
+
 ~ next_order
 Sanji: [[Hit me with another ooo-one|One more pls]], I want this the {{_current_order_text()}}
 do _add_recipt()
 set speaking_title = "mid"
 => END
+
 ~ mid
-Sanji: Uhhh... I'm Okay just focus on my drii-nk
+if (is_seated("jimmy") or is_seated("frederick") or is_seated("juilet")) and not has_story_flag("sanji_tiny_slip"):
+	Sanji: Whoa... who left a lil duncey toy on the stool... *hic*
+	- Hey, apologize to them right now
+		do set_story_flag("sanji_tiny_slip", true)
+		do set_story_flag("sanji_apologized_tiny", true)
+		do add_species_rep(1.0, "Tiny")
+		do add_rep(1.0)
+		Sanji: Oooh my bad little buddy... didnt see ya there
+	- Haha you've had too many man
+		do set_story_flag("sanji_tiny_slip", true)
+		do add_species_rep(-1.5, "Tiny")
+		Sanji: Heehee... yeahhhh
+elif (is_seated("victoria") or is_seated("cesti") or is_seated("rapunzel")) and not has_story_flag("sanji_vamp_slip"):
+	do set_story_flag("sanji_vamp_slip", true)
+	Sanji: Uhhh... why that guy got no reflection in my bottle... *hic*
+else:
+	Sanji: Uhhh... I'm Okay just focus on my drii-nk
 => END
+
 ~ finish
 Sanji: Finished
 => END
-#~ introduction
-
-#Sanji: Yo must be one of those 'pop-ups' that they talk about being all the rage in the capital. Strange uniform, but I'm not up to what's trendy right now
-#- Yeah man, welcome to Interstate Paradise, uhm I'll make your first drink free if you tell me what's going on around here?
-#	Sanji: Oh sweet, I mean there's not much to say if I'm being honest. Just another weekend 
-#- Hey kind of a weird question, but do you know where we are right now?
-#	Sanji: Yeah man, is this a trick question? Or are you on shroomdrops right now... be honest
-#	Sanji: Oh damn sorry to hear, yeah we're in Demsem right now... that should pretty much cover it?
-#	Oh ok yeah that checks out, thanks
-#=> END
 
 ~ Positive
 set emo = "happy"
-Sanji: This hit the spot man
-Sanji: Uck... See ya later buddy
-do _give_payment()
-=> END
+if has_story_flag("sanji_apologized_tiny") and not has_story_flag("sanji_bonus_order"):
+	do set_story_flag("sanji_bonus_order", true)
+	Sanji: This hit the spot man. Uck... lemme get one more beer too
+	do add_tip(6)
+	do add_order("beer")
+	set speaking_title = "next_order"
+	=> END
+else:
+	Sanji: This hit the spot man
+	Sanji: Uck... See ya later buddy
+	do _give_payment()
+	=> END
 
 ~ Negative
 set emo = "mad"

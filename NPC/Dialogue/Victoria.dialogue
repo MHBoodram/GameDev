@@ -1,16 +1,41 @@
 ~ start
-Victoria: [[Hey...|Hello-o there|Good evening Mr.Bartender]], I want {{_current_order_text()}}
+if (is_seated("gloop") or is_seated("slime") or is_seated("tapioca")) and not has_story_flag("victoria_slime_talked"):
+	Victoria: Oh... uhm. Are the slimes always sitting that close Mr.Bartender?
+	- Theyre harmless. Honestly nicest folks on this road
+		do set_story_flag("victoria_slime_talked", true)
+		do set_story_flag("victoria_slime_truce", true)
+		do add_species_rep(1.0, "Slime")
+		do add_species_rep(1.0, "Vampire")
+		do add_rep(1.0)
+		do change_order("benny_drown")
+		Victoria: ...right. Sorry. Been jumpy since we lost our papers
+		Victoria: Could I just get {{_current_order_text()}}
+	- Just ignore the gooballs
+		do set_story_flag("victoria_slime_talked", true)
+		do add_species_rep(-1.5, "Slime")
+		do add_tip(5)
+		Victoria: Thank you. I will have {{_current_order_text()}}
+else:
+	Victoria: [[Hey...|Hello-o there|Good evening Mr.Bartender]], I want {{_current_order_text()}}
 do _add_recipt()
 set speaking_title = "mid"
 => END
+
 ~ next_order
 Victoria: [[Another one please, Mr.Bartender|Can I get another... please]], I want {{_current_order_text()}}
 do _add_recipt()
 set speaking_title = "mid"
 => END
+
 ~ mid
-Victoria: [[I'm pretty thirsty|uuuhhh... my stomach|Can you focus on my drink...Please]]
+if not has_story_flag("victoria_papers_hint") and GameState.night >= 2:
+	do set_story_flag("victoria_papers_hint", true)
+	Victoria: Nobody wants to stamp a vampire's transit card anymore...
+	Victoria: Nice that you dont ask questions here Mr.Bartender
+else:
+	Victoria: [[I'm pretty thirsty|uuuhhh... my stomach|Can you focus on my drink...Please]]
 => END
+
 ~ finish
 Victoria: Finished
 => END
@@ -32,7 +57,6 @@ Victoria: Finished
 	set emo = "netural"
 	Victoria: If you don't mind, I want a {{_current_order_text()}}
 	do _add_recipt()
-#	do GameState.player.gameplay_ui._tutorial_start_drink() #Add Knife Tutorial
 You can hold Right Click to open the Tool Wheel
 Select the Knife
 Then press the blood bottle with the knife to start getting blood
@@ -85,8 +109,17 @@ do GameState._loan_spawn()
 
 ~ Positive
 set emo = "happy"
-Victoria: [[Oooh this bangs, sorry for my language|This is soo good]]
-Victoria: I thank you Mr.Bartender
+if has_story_flag("victoria_slime_truce") and not has_story_flag("victoria_rewarded"):
+	do set_story_flag("victoria_rewarded", true)
+	Victoria: This is soo good. And thanks for helping me chill out earlier
+	if not has_drink_unlocked("rum"):
+		Victoria: Here, I kept an old bottle of rum in my coat, you can put it on your shelf
+		do unlock_drink_reward("rum")
+	else:
+		do add_tip(12)
+else:
+	Victoria: [[Oooh this bangs, sorry for my language|This is soo good]]
+	Victoria: I thank you Mr.Bartender
 do _give_payment()
 => END
 

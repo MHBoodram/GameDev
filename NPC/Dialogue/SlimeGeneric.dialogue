@@ -1,0 +1,40 @@
+~ start
+Slime: [wave amp=25 freq=5][[Jello|Hoi|Bloop]], want {{_current_order_text()}} pls[/wave]
+do _add_recipt()
+set speaking_title = "mid"
+=> END
+
+~ next_order
+Slime: [wave amp=25 freq=5][[More drink|One more]], want {{_current_order_text()}}[/wave]
+do _add_recipt()
+set speaking_title = "mid"
+=> END
+
+~ mid
+Slime: [wave amp=25 freq=5]Why everybody mad all the time. Drink good[/wave]
+=> END
+
+~ finish
+Slime: Done
+=> END
+
+~ Positive
+set emo = "happy"
+Slime: [wave amp=25 freq=5]Ooh yummy goo. Thank you friend[/wave]
+do _give_payment()
+=> END
+
+~ Negative
+set emo = "mad"
+Slime: [wave amp=25 freq=5]Blegh. Taste like burnt tire[/wave]
+do _give_payment()
+=> END
+
+~ Mid
+Slime: [wave amp=25 freq=5]Okay. Not bad[/wave]
+do _give_payment()
+=> END
+
+~ TimeWarning1
+Slime: [wave amp=25 freq=5]Slime drying out waiting[/wave]
+=> END

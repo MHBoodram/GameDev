@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=15
+type="Resource"
+uid="uid://b2m56vd0ljxwm"
+path="res://.godot/imported/Prescott.dialogue-716623eaf2f84278f9bdc2e569e28967.tres"
+
+[deps]
+
+source_file="res://NPC/Dialogue/Prescott.dialogue"
+dest_files=["res://.godot/imported/Prescott.dialogue-716623eaf2f84278f9bdc2e569e28967.tres"]
+
+[params]
+
+defaults=true

@@ -1353,3 +1353,58 @@ func _talking(open_mouth: bool = false) -> void:
 		frame_check += 1
 	if frame_check < total_frames:
 		frame = frame_check
+
+func is_seated(target_id: String) -> bool:
+	if not is_instance_valid(GameState.seat_manager):
+		return false
+	return GameState.seat_manager.is_character_seated(target_id)
+
+func has_drink_unlocked(drink_id: String) -> bool:
+	return PlayerStats.has_unlock("Drinks", drink_id.to_lower().strip_edges())
+
+func has_ingredient_unlocked(ing_id: String) -> bool:
+	return PlayerStats.has_unlock("Ingredients", ing_id) or PlayerStats.has_unlock("Tools", ing_id)
+
+func has_upgrade_unlocked(upgrade_id: String) -> bool:
+	var upg := UpgradeRegistry.get_upgrade(upgrade_id)
+	if upg == null:
+		return true
+	return not upg.can_purchase(PlayerStats)
+
+func _refresh_shelf_after_reward() -> void:
+	if is_instance_valid(GameState.shelf_manager) and is_instance_valid(GameState.main_node):
+		var counter_ref: Node3D = null
+		if is_instance_valid(GameState.player) and "counter" in GameState.player and is_instance_valid(GameState.player.counter):
+			counter_ref = GameState.player.counter
+		else:
+			counter_ref = GameState.main_node.get_node_or_null("Coutner") as Node3D
+		GameState.shelf_manager.refresh_shelf_bottles(GameState.main_node, counter_ref)
+
+func unlock_drink_reward(drink_id: String) -> void:
+	var clean_id := drink_id.to_lower().strip_edges()
+	if not PlayerStats.unlocks.has("Drinks"):
+		PlayerStats.unlocks["Drinks"] = {}
+	if not PlayerStats.unlocks["Drinks"].get(clean_id, false):
+		PlayerStats.unlocks["Drinks"][clean_id] = true
+		_refresh_shelf_after_reward()
+		show_floating_feedback("Unlocked %s!" % clean_id.capitalize())
+
+func unlock_ingredient_reward(ing_id: String) -> void:
+	if PlayerStats.is_tool_ingredient(ing_id):
+		PlayerStats.unlock_tool(ing_id)
+	else:
+		if not PlayerStats.unlocks.has("Ingredients"):
+			PlayerStats.unlocks["Ingredients"] = {}
+		PlayerStats.unlocks["Ingredients"][ing_id] = true
+		NPCRegistry.on_ingredient_unlocked(ing_id, PlayerStats)
+	_refresh_shelf_after_reward()
+	show_floating_feedback("Unlocked %s!" % ing_id)
+
+func unlock_upgrade_reward(upgrade_id: String) -> void:
+	var upg := UpgradeRegistry.get_upgrade(upgrade_id)
+	if upg == null or not upg.can_purchase(PlayerStats):
+		return
+	PlayerStats.unlock_upgrade(upgrade_id, 1)
+	if is_instance_valid(GameState.gameplay_ui) and GameState.gameplay_ui.has_method("_refresh_banner_icons"):
+		GameState.gameplay_ui._refresh_banner_icons()
+	show_floating_feedback("Unlocked %s!" % upg.get_display_name())

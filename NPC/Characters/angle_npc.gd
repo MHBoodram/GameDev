@@ -14,6 +14,7 @@ func _init() -> void:
 	npc_resource_path = "res://NPC/Resources/angle.tres"
 	sprite_sheet_path = "res://Assets/NPC/Fish/Fishy-Sheet.png"
 	hframes = -1
+	dialogue_path = "res://NPC/Dialogue/Angle.dialogue"
 	patience_time = 90.0
 
 	expressions = {
