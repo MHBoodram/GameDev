@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=15
+type="Resource"
+uid="uid://d1flgtffdfecx"
+path="res://.godot/imported/Fish.dialogue-f1aa4782ed782ae1565a9accdac49678.tres"
+
+[deps]
+
+source_file="res://NPC/Dialogue/Fish.dialogue"
+dest_files=["res://.godot/imported/Fish.dialogue-f1aa4782ed782ae1565a9accdac49678.tres"]
+
+[params]
+
+defaults=true

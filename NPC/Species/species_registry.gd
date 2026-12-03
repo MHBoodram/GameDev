@@ -166,7 +166,7 @@ static func get_spawnable_species_weights(stats: Node = null) -> Array[Dictionar
 	ensure_loaded()
 	var entries: Array[Dictionary] = []
 	for sp in _ordered_species:
-		if sp.can_spawn_randomly(stats):
+		if sp.can_spawn_randomly and sp.is_unlocked(stats):
 			var w: float = maxf(0.0, sp.get_spawn_weight(stats))
 			if w > 0.0:
 				entries.append({"species": sp, "weight": w})

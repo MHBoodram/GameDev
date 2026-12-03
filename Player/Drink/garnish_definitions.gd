@@ -188,21 +188,21 @@ static func get_texture(garnish_id: String, for_cup_cube: bool = false) -> Textu
 			return loaded
 
 	# Future texture loading
-	# if tex_path != "" and ResourceLoader.exists(tex_path):
-	#     var loaded := load(tex_path) as Texture2D
-	#     if loaded:
-	#         _texture_cache[cache_key] = loaded
-	#         return loaded
+	 #if tex_path != "" and ResourceLoader.exists(tex_path):
+		 #var loaded := load(tex_path) as Texture2D
+		 #if loaded:
+			 #_texture_cache[cache_key] = loaded
+			 #return loaded
 
 	# Future per-garnish texture preloads
-	# "lemon_whole": preload("res://Assets/Items/Ingreidents/Lemon_Whole.png")
-	# "lemon_half": preload("res://Assets/Items/Ingreidents/Lemon_Half.png")
-	# "lemon_sliced": preload("res://Assets/Items/Ingreidents/Lemon_Sliced.png")
-	# "herb": preload("res://Assets/Items/Ingreidents/Herb.png")
-	# "cherry": preload("res://Assets/Items/Ingreidents/Cherry.png")
-	# "olive": preload("res://Assets/Items/Ingreidents/Olive.png")
-	# "ice": preload("res://Assets/Items/Ingreidents/Ice.png")
-	# "ice_cube": preload("res://Assets/Items/Ingreidents/Ice_Cube.png")
+	# "lemon_whole": preload("res://Assets/Items/Ingreidents/wholeLemon.png")
+	# "lemon_half": preload("res://Assets/Items/Ingreidents/halfLemon.png")
+	# "lemon_sliced": preload("res://Assets/Items/Ingreidents/lemonSlice.png")
+	# "herb": preload("res://Assets/Items/Ingreidents/mint.png")
+	# "cherry": preload("res://Assets/Items/Ingreidents/cherry.png")
+	# "olive": preload("res://Assets/Items/Ingreidents/olive.png")
+	# "ice": preload("res://Assets/Items/Ice_Bucket.png")
+	# "ice_cube": preload("res://Assets/Items/Ingreidents/Ice_Block.png")
 	# "ice_ball": preload("res://Assets/Items/Ingreidents/Ice_Ball.png")
 
 	var fallback := get_white_square_texture()
