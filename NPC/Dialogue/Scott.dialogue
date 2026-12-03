@@ -9,7 +9,7 @@ do _add_recipt()
 set speaking_title = "mid"
 => END
 ~ mid
-Scott: GET IT DONE
+Scott: [[GET IT DONE|Talking much]]
 => END
 ~ finish
 Scott: Finished
