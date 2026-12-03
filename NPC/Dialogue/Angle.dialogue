@@ -1,10 +1,10 @@
 ~ start
-Angle: [[What's up bredda?|Bless up bartender|One love bartender]], I wanna {{_current_order_text()}}
+Angle: [[Great day bud|It's getting chilly bartender|One love bartender]], I wanna {{_current_order_text()}}
 do _add_recipt()
 set speaking_title = "mid"
 => END
 ~ next_order
-Angle: [[Gimme another bredda|I'd like one more bredda]], I want {{_current_order_text()}}
+Angle: [[One more my bredda|I'll get another bartenda]], I want {{_current_order_text()}}
 do _add_recipt()
 set speaking_title = "mid"
 => END
@@ -35,7 +35,7 @@ Angle: Yuh not done yet uh
 
 ~ introduction_mid_bad
 set emo = "mad"
-Angle: Tastes bad
+Angle: Straight sludge
 do _give_payment()
 do _leaving()
 do GameState._loan_spawn()
