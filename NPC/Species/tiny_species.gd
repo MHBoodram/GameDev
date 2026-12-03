@@ -70,3 +70,4 @@ func format_order_text(order: DrinkOrder, base_text: String) -> String:
 		var pct: int = int(round(fill_ratio * 100.0))
 		return super.format_order_text(order, "Anything " + str(pct) + "%\n")
 	return super.format_order_text(order, base_text)
+

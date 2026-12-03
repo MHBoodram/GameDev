@@ -33,12 +33,12 @@ const DEFAULT_UNLOCKS := { # starting unlock state copied on every new run
 		"whiskey" : false,
 	},
 	"Ingredients":{
-		"Knife" : false,
-		"Blood" : false,
-		"Fishing_Rod" : false,
-		"Mag" : false,
+		"Knife" : true,
+		"Blood" : true,
+		"Fishing_Rod" : true,
+		"Mag" : true,
 		"Garnishes" : false,
-		"Ice" : false
+		"Ice" : true
 	},
 	"Tools":{
 		"Hand" : true,

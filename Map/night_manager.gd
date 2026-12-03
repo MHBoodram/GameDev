@@ -156,7 +156,7 @@ func _configure_night_story(host_root: Node3D) -> void:
 		2:
 			_clean_tutorial_keys(host_root)
 			if GameState.seat_manager:
-				GameState.seat_manager.spawn_customer("res://NPC/Resources/shark.tres", 180.0, "night_2_introduction")
+				GameState.seat_manager.spawn_customer("res://NPC/Resources/Victoria.tres", 180.0, "tutorial_knife")
 			GameState.special_state = true
 			GameState.pause_night()
 		_:
@@ -170,6 +170,22 @@ func _configure_night_story(host_root: Node3D) -> void:
 			else:
 				GameState.special_state = false
 				GameState.night_paused = false
+
+func _loan_shark_end_story():
+	var before_npcs: Array[Dictionary] = []
+	for entry in GameState.scheduled_npcs:
+		if entry.get("night") == GameState.night and float(entry.get("trigger_time", 0.0)) <= 0.0:
+			before_npcs.append(entry)
+	# Story nights
+	match GameState.night:
+		2:
+			if GameState.seat_manager:
+				GameState.seat_manager.spawn_customer("res://NPC/Resources/shark.tres", 180.0, "night_2_introduction")
+			GameState.special_state = true
+			GameState.pause_night()
+		_:
+			return
+
 
 func _clean_tutorial_keys(host_root: Node3D) -> void:
 	if not is_instance_valid(host_root):

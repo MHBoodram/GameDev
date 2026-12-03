@@ -4,6 +4,10 @@ do _add_recipt()
 set speaking_title = "mid"
 => END
 
+~ Tutorial
+HERE DOWN HERE
+=> END
+
 ~ next_order
 Frederick: [[MORE!|ANOTHER ONE!]], I WANT {{_current_order_text()}}
 do _add_recipt()

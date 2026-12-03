@@ -329,6 +329,9 @@ func has_story_flag(flag_name: String) -> bool:
 func clear_story_flags() -> void:
 	story_flags.clear()
 
+func _loan_spawn() -> void:
+	night_manager._loan_shark_end_story()
+
 # Queues an NPC to appear before a night when trigger_time <= 0 or mid shift when > 0
 func schedule_npc(npc_source: Variant, target_night: int, trigger_time: float = 0.0, dialogue_title: String = "start", patience: float = 90.0) -> void:
 	scheduled_npcs.append({
