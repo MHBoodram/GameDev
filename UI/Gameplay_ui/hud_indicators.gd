@@ -29,6 +29,7 @@ const COMBO_FINAL_COLOR: Color = Color(1.0, 0.62, 0.16, 1.0)
 const COMBO_INITIAL_DELAY: float = 0.0
 const COMBO_COMPONENT_DELAY: float = 0.35
 const COMBO_FINAL_DELAY: float = 0.35
+const COMBO_QUEUE_GAP_DELAY: float = 0.35
 const COMBO_DURATION: float = 1.45
 const COMBO_FLOAT_DISTANCE: float = 64.0
 const COMBO_COMPONENT_FONT_SIZE: int = 44
@@ -52,6 +53,9 @@ var _channels: Dictionary = {}
 var _active_floating_groups: Dictionary = {}
 var _status_groups: Dictionary = {}
 var _fallback_visual_helper: LiquidVisualHelper = LiquidVisualHelper.new()
+var _combo_queue: Array[Dictionary] = []
+var _is_processing_combo_queue: bool = false
+var _combo_queue_gen: int = 0
 
 var _serve_combo_box: VBoxContainer = null
 var _serve_combo_label: Label = null
@@ -230,6 +234,9 @@ func _enter_tree() -> void:
 	current = self
 
 func _exit_tree() -> void:
+	_combo_queue_gen += 1
+	_combo_queue.clear()
+	_is_processing_combo_queue = false
 	_disconnect_player_stats()
 	if current == self:
 		current = null
@@ -437,26 +444,68 @@ func show_combo_indicators(combo_data: Dictionary, options: Dictionary = {}) -> 
 	if components.is_empty():
 		return
 
+	_combo_queue.append({
+		"type": "combo",
+		"total_combo": total_combo,
+		"components": components,
+		"options": options.duplicate(true),
+	})
+	if not _is_processing_combo_queue:
+		_process_combo_queue()
+
+func _process_combo_queue() -> void:
+	if _is_processing_combo_queue:
+		return
+	_is_processing_combo_queue = true
+	var my_gen := _combo_queue_gen
+
+	while not _combo_queue.is_empty() and is_inside_tree() and my_gen == _combo_queue_gen:
+		var entry: Dictionary = _combo_queue.pop_front()
+		if str(entry.get("type", "combo")) == "reset_sound":
+			SFXAudio.reset_combo_sound()
+			continue
+
+		var total_combo: float = float(entry.get("total_combo", 0.0))
+		var components: Array = entry.get("components", [])
+		var options: Dictionary = entry.get("options", {})
+
+		await _play_single_combo_sequence(total_combo, components, options, my_gen)
+		if not is_inside_tree() or my_gen != _combo_queue_gen:
+			return
+
+		var gap_delay: float = maxf(0.0, float(options.get("between_delay", COMBO_QUEUE_GAP_DELAY)))
+		if gap_delay > 0.0:
+			await get_tree().create_timer(gap_delay, false).timeout
+			if not is_inside_tree() or my_gen != _combo_queue_gen:
+				return
+
+	if my_gen == _combo_queue_gen:
+		_is_processing_combo_queue = false
+
+func _play_single_combo_sequence(total_combo: float, components: Array, options: Dictionary, my_gen: int) -> void:
 	var initial_delay: float = maxf(0.0, float(options.get("initial_delay", COMBO_INITIAL_DELAY)))
 	var component_delay: float = maxf(0.0, float(options.get("component_delay", COMBO_COMPONENT_DELAY)))
 	var final_delay: float = maxf(0.0, float(options.get("final_delay", COMBO_FINAL_DELAY)))
 
 	if initial_delay > 0.0:
 		await get_tree().create_timer(initial_delay, false).timeout
-		if not is_inside_tree():
+		if not is_inside_tree() or my_gen != _combo_queue_gen:
 			return
 
+	var played_any_component := false
 	for i in components.size():
-		if i > 0 and component_delay > 0.0:
-			await get_tree().create_timer(component_delay, false).timeout
-			if not is_inside_tree():
-				return
 		if not (components[i] is Dictionary):
 			continue
 		var comp: Dictionary = components[i]
 		var comp_text: String = str(comp.get("label", ""))
 		if comp_text == "":
 			continue
+		if played_any_component and component_delay > 0.0:
+			await get_tree().create_timer(component_delay, false).timeout
+			if not is_inside_tree() or my_gen != _combo_queue_gen:
+				return
+		played_any_component = true
+
 		var comp_opts: Dictionary = options.duplicate()
 		comp_opts["channel"] = "combo"
 		if not comp_opts.has("font_size"):
@@ -472,9 +521,9 @@ func show_combo_indicators(combo_data: Dictionary, options: Dictionary = {}) -> 
 		SFXAudio.play_combo_indicator(_get_combo_audio_emitter(comp_opts))
 		show_floating_text(comp_text, COMBO_COMPONENT_COLOR, comp_opts)
 
-	if final_delay > 0.0:
+	if played_any_component and final_delay > 0.0:
 		await get_tree().create_timer(final_delay, false).timeout
-		if not is_inside_tree():
+		if not is_inside_tree() or my_gen != _combo_queue_gen:
 			return
 
 	var final_text := "x %d%% combo" % roundi(total_combo * 100.0)
@@ -1010,7 +1059,15 @@ func update_serve_combo_indicator(streak: int, grace_left: float, grace_max: flo
 
 func hide_serve_combo_indicator(immediate: bool = false) -> void:
 	_last_serve_combo_streak = 0
-	SFXAudio.reset_combo_sound()
+	if immediate:
+		_combo_queue_gen += 1
+		_combo_queue.clear()
+		_is_processing_combo_queue = false
+		SFXAudio.reset_combo_sound()
+	elif _is_processing_combo_queue or not _combo_queue.is_empty():
+		_combo_queue.append({"type": "reset_sound"})
+	else:
+		SFXAudio.reset_combo_sound()
 	if not is_instance_valid(_serve_combo_box):
 		return
 	if _serve_combo_fade_tween and _serve_combo_fade_tween.is_valid():

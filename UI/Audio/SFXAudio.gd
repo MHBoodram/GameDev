@@ -12,13 +12,17 @@ const COIN_MEDIUM_THRESHOLD := 30.0
 const COIN_MAX_LAYERS := 5
 const COIN_STAGGER_SECONDS := 0.07
 
-const COMBO_LOG_HALF_POINT := 2.2
+const COMBO_LOG_HALF_POINT := 1.6
 const COMBO_PITCH_MIN := 1.0
 const COMBO_PITCH_MAX := 1.85
-const COMBO_PLUCK_MIN_DB := 2.0
-const COMBO_PLUCK_MAX_DB := 5.5
-const COMBO_STAB_MIN_DB := 0.5
-const COMBO_STAB_MAX_DB := 5.0
+const COMBO_PLUCK_MIN_DB := 1.5
+const COMBO_PLUCK_MAX_DB := 11.0
+const COMBO_ORCHESTRA_START_STEP := 5
+const COMBO_ORCHESTRA_LOG_HALF_POINT := 1.6
+const COMBO_STAB_PITCH_MIN := 0.65
+const COMBO_STAB_PITCH_MAX := 1.35
+const COMBO_STAB_MIN_DB := -14.0
+const COMBO_STAB_MAX_DB := 1.0
 
 const STREAM_GAIN_DB := {
 	&"draw": 0.0,
@@ -187,9 +191,13 @@ func play_combo_indicator(emitter: Variant = null) -> void:
 	var pluck_db := lerpf(COMBO_PLUCK_MIN_DB, COMBO_PLUCK_MAX_DB, curve)
 	_play_one_shot(pluck_stream, pluck_db, pitch, emitter, SFX_MAX_HUD_PAN)
 
-	if _combo_indicator_step >= 2:
-		var stab_db := lerpf(COMBO_STAB_MIN_DB, COMBO_STAB_MAX_DB, curve)
-		_play_one_shot(orchestral_stab_stream, stab_db, pitch, emitter, SFX_MAX_HUD_PAN)
+	if _combo_indicator_step >= COMBO_ORCHESTRA_START_STEP:
+		var orch_step := _combo_indicator_step - COMBO_ORCHESTRA_START_STEP + 1
+		var orch_log := log(float(orch_step))
+		var orch_curve := orch_log / (orch_log + COMBO_ORCHESTRA_LOG_HALF_POINT)
+		var stab_pitch := lerpf(COMBO_STAB_PITCH_MIN, COMBO_STAB_PITCH_MAX, orch_curve)
+		var stab_db := lerpf(COMBO_STAB_MIN_DB, COMBO_STAB_MAX_DB, orch_curve)
+		_play_one_shot(orchestral_stab_stream, stab_db, stab_pitch, emitter, SFX_MAX_HUD_PAN)
 
 func reset_combo_sound() -> void:
 	_combo_indicator_step = 0
