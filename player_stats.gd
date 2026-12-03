@@ -33,15 +33,15 @@ const DEFAULT_UNLOCKS := { # starting unlock state copied on every new run
 		"whiskey" : false,
 	},
 	"Ingredients":{
-		"Knife" : true,
-		"Blood" : true,
-		"Fishing_Rod" : true,
-		"Mag" : true,
+		"Knife" : false,
+		"Blood" : false,
+		"Fishing_Rod" : false,
+		"Mag" : false,
 		"Garnishes" : false,
-		"Ice" : true
+		"Ice" : false
 	},
 	"Tools":{
-		"Hand" : true,
+		"Hand" : false,
 		"Knife" : false,
 		"Mag" : false,
 		"Fishing_Rod" : false
@@ -79,6 +79,8 @@ var unlocks : Dictionary = DEFAULT_UNLOCKS.duplicate(true) # unlocked drinks too
 
 var unlock_passive: Dictionary = {} # level counters for repeatable upgrades
 var _night_start_snapshot: Dictionary = {}
+
+var last_night_ingredient: String = ""
 
 func _ready() -> void:
 	sync_species_registry()

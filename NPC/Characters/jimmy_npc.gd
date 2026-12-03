@@ -9,6 +9,12 @@ func _init() -> void:
 	base_spawn_weight = 2.0
 	spawn_weight = 2.0
 	default_marketing_weight = 1.0
+	npc_scale = Vector3(0.1, 0.1, 0.1)
+	seat_offset.y = -0.45
+	seat_offset.z = 0.3
+	patience_scale = 0.3
+	patience_offset.y = -.6
+	patience_offset.z = 0.3
 
 	sprite_sheet_path = "res://Assets/NPC/Tiny/Jimmy-Sheet.png"
 	hframes = -1

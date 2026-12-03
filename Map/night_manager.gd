@@ -161,21 +161,36 @@ func _configure_night_story(host_root: Node3D) -> void:
 			GameState.pause_night()
 		_:
 			_clean_tutorial_keys(host_root)
-			if not before_npcs.is_empty():
-				for item in before_npcs:
-					if GameState.seat_manager:
-						GameState.seat_manager.spawn_customer(item.get("source"), float(item.get("patience", 90.0)), str(item.get("dialogue_title", "start")))
-				GameState.special_state = true
-				GameState.pause_night()
-			else:
-				GameState.special_state = false
-				GameState.night_paused = false
+			match PlayerStats.last_night_ingredient:
+				"Mag":
+					var custom_balloon = load("res://addons/dialogue_manager/example_balloon/main_balloon.tscn")
+					var dialogue_resource = load("res://NPC/Dialogue/Frederick.dialogue")
+					var speaking_title = "Tutorial"
+					DialogueManager.show_dialogue_balloon_scene(custom_balloon, dialogue_resource, speaking_title, [self])
+					GameState.seat_manager.spawn_customer("res://NPC/Resources/frederick.tres", 180.0, "Tutorial_Mag")
+					GameState.special_state = true
+					GameState.pause_night()
+				"Fishing_Rod":
+					return
+				"Ice":
+					return
+				_:
+					if not before_npcs.is_empty():
+						for item in before_npcs:
+							if GameState.seat_manager:
+								GameState.seat_manager.spawn_customer(item.get("source"), float(item.get("patience", 90.0)), str(item.get("dialogue_title", "start")))
+						GameState.special_state = true
+						GameState.pause_night()
+					else:
+						GameState.special_state = false
+						GameState.night_paused = false
 
 func _loan_shark_end_story():
 	var before_npcs: Array[Dictionary] = []
 	for entry in GameState.scheduled_npcs:
 		if entry.get("night") == GameState.night and float(entry.get("trigger_time", 0.0)) <= 0.0:
 			before_npcs.append(entry)
+
 	# Story nights
 	match GameState.night:
 		2:
@@ -184,7 +199,7 @@ func _loan_shark_end_story():
 			GameState.special_state = true
 			GameState.pause_night()
 		_:
-			return
+			resume_shift()
 
 
 func _clean_tutorial_keys(host_root: Node3D) -> void:
@@ -501,6 +516,7 @@ func _begin_scene_transition(
 	Transition._changing_scene(scene_path, start_type, end_type, 0.6, SCENE_TRANSITION_FADE_IN)
 
 func _setup_shop_scene() -> void:
+	PlayerStats.last_night_ingredient = ""
 	_begin_scene_transition("res://UI/After_night/afternight.tscn", Transition.TransitionType.FADE, Transition.TransitionType.FADE)
 
 func _close_light_bar() -> void:

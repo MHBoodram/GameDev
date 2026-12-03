@@ -5,7 +5,58 @@ set speaking_title = "mid"
 => END
 
 ~ Tutorial
-HERE DOWN HERE
+???: HEY OVER HERE, HEY HEY
+???: DOWN HERE
+=> END
+
+~ Tutorial_Mag
+set emo = "happy"
+Why is there random people showing up so early
+- Who are you and Why are you here early
+	???: I'M FREDERICK THE GREAT
+	Frederick THE GREAT: PEOPLE CALL JUST FREDERICK
+	Frederick: I SAW YOUR THE DOOR BEING OPEN AT THE BOTTOM
+	Frederick: I THOUGH IT WAS OPEN
+I need to seal my bottom of my door what the hell
+Frederick: DO I GET MY DRINK STILL?
+- Sadly yes
+Frederick: DON'T WORRY I'M NOT PICKY
+Frederick: I WANT THE {{_current_order_text()}}
+do _add_recipt()
+[wave amp=25 freq=5]Using the Tool Wheel with your Right Click[/wave]
+[wave amp=25 freq=5]You can use the Magnifying Glass to look for tiny for a combo extension[/wave]
+[wave amp=25 freq=5]You can Left Click with the Magnifying GLass on any empty seat to find them[/wave]
+set speaking_title = "wait_tutorial"
+=> END
+
+~ wait_tutorial
+Frederick: STOP TALKING AND GIVE ME MY DRINK
+=> END
+
+~ introduction_mid_bad
+set emo = "mad"
+Frederick: HOW DID YOU MESS THIS UP
+Frederick: THIS IS SO BAD
+do _give_payment()
+do _leaving()
+do GameState._loan_spawn()
+=> END
+
+~ introduction_mid_mid
+set emo = "netural"
+Frederick: THIS IS SO OKAY
+Frederick: NOT OKAY FOR THE GREAT THO
+do _give_payment()
+do _leaving()
+do GameState._loan_spawn()
+=> END
+
+~ introduction_mid_good
+set emo = "happy"
+Frederick: THIS IS SO GREAT FOR THE GREATS
+do _give_payment()
+do _leaving()
+do GameState._loan_spawn()
 => END
 
 ~ next_order
