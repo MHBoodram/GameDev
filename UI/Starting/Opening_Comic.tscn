@@ -100,12 +100,14 @@ offset_bottom = 40.0
 texture = ExtResource("2_sa0b0")
 
 [node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=1282505475]
+layer = 6
 
 [node name="Hand" type="Sprite2D" parent="CanvasLayer" unique_id=403465175]
 top_level = true
+z_index = 105
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("3_7f3vk")
-hframes = 11
+hframes = 12
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="CanvasLayer/Hand" unique_id=1324229419]
 libraries/ = SubResource("AnimationLibrary_v4gbv")
@@ -129,4 +131,4 @@ offset_top = -23.0
 offset_right = 93.5
 grow_horizontal = 2
 grow_vertical = 0
-text = "Press Enter to Skip Intro"
+text = "Press Enter to Skip ENTER"

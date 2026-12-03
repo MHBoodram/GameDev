@@ -8,8 +8,11 @@ const GAME_SCENE := "res://Main3D.tscn"
 var skipped: bool = false
 
 func _input(event: InputEvent) -> void:
-	if event.action_press("ui_accept") && !skipped:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ENTER and not skipped:
+		skipped = true
+		print("true")
 		_into_game()
+		get_viewport().set_input_as_handled()
 
 func _process(delta: float) -> void:
 	$CanvasLayer/Hand.global_position = get_viewport().get_mouse_position()

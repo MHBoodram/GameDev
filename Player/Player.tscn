@@ -20,6 +20,21 @@ tracks/0/keys = {
 "values": [0]
 }
 
+[sub_resource type="Animation" id="Animation_j23h2"]
+resource_name = "fishing_rod_idle"
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:frame")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [11]
+}
+
 [sub_resource type="Animation" id="Animation_8g4oa"]
 resource_name = "hold"
 length = 0.7
@@ -89,13 +104,30 @@ tracks/0/keys = {
 "values": [9]
 }
 
+[sub_resource type="Animation" id="Animation_0j2ni"]
+resource_name = "mag_idle"
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:frame")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [10]
+}
+
 [sub_resource type="AnimationLibrary" id="AnimationLibrary_s1rgi"]
 _data = {
 &"RESET": SubResource("Animation_ddoul"),
+&"fishing_rod_idle": SubResource("Animation_j23h2"),
 &"hold": SubResource("Animation_8g4oa"),
 &"idle": SubResource("Animation_6ysni"),
 &"interact": SubResource("Animation_vlldt"),
-&"knife_idle": SubResource("Animation_s1rgi")
+&"knife_idle": SubResource("Animation_s1rgi"),
+&"mag_idle": SubResource("Animation_0j2ni")
 }
 
 [node name="Player" type="Node3D" unique_id=1043279115]
@@ -119,9 +151,10 @@ player = NodePath("..")
 [node name="Hand" type="Sprite2D" parent="GameplayUi" unique_id=597545569]
 process_mode = 3
 top_level = true
+z_index = 105
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("4_ddoul")
-hframes = 11
+hframes = 12
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="GameplayUi/Hand" unique_id=136180300]
 libraries/ = SubResource("AnimationLibrary_s1rgi")
