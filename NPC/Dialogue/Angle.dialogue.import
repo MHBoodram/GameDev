@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=15
+type="Resource"
+uid="uid://do135hymaeqn6"
+path="res://.godot/imported/Angle.dialogue-17856e2e1e08d35dbedc9e0b86b0db14.tres"
+
+[deps]
+
+source_file="res://NPC/Dialogue/Angle.dialogue"
+dest_files=["res://.godot/imported/Angle.dialogue-17856e2e1e08d35dbedc9e0b86b0db14.tres"]
+
+[params]
+
+defaults=true

@@ -1,10 +1,10 @@
-class_name FishyNPC
+class_name FishmanNPC
 extends FishSpecies
 
 func _init() -> void:
 	super()
-	npc_id = "fishy"
-	display_name = "Fishy"
+	npc_id = "Fishman"
+	display_name = "Fishman"
 	sort_order = 11
 	is_named = true
 	base_spawn_weight = 3.0
@@ -12,7 +12,7 @@ func _init() -> void:
 	default_marketing_weight = 1.0
 	
 	npc_resource_path = "res://NPC/Resources/fish.tres"
-	sprite_sheet_path = "res://Assets/NPC/Fish/Fishy-Sheet.png"
+	sprite_sheet_path = "res://Assets/NPC/Fish/Fishman-Sheet.png"
 	hframes = -1
 	patience_time = 90.0
 

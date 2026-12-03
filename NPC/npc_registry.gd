@@ -536,17 +536,22 @@ static func _handle_mag_summon() -> bool:
 		return false
 	if GameState.seat_manager.get_empty_seat_count() <= 0:
 		return false
-
+		
 	var seated_ids := GameState.seat_manager.get_seated_character_ids()
 	var candidates: Array[SpeciesBase] = []
+	
+	
 	for ch in _ordered_characters:
 		if not ch.is_tiny_summonable:
 			continue
+		print("GOING THROUGH HERE")
 		if not ch.is_unlocked(stats):
 			continue
+		print("GOING THROUGH HERE")
 		if seated_ids.has(ch.npc_id.to_lower().strip_edges()):
 			continue
 		candidates.append(ch)
+	
 
 	if candidates.is_empty():
 		return false

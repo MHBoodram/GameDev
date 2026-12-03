@@ -1,0 +1,81 @@
+~ start
+Angle: [[What's up bredda?|Bless up bartender|One love bartender]], I wanna {{_current_order_text()}}
+do _add_recipt()
+set speaking_title = "mid"
+=> END
+~ next_order
+Angle: [[Gimme another bredda|I'd like one more bredda]], I want {{_current_order_text()}}
+do _add_recipt()
+set speaking_title = "mid"
+=> END
+~ mid
+Angle: [[Yuh not done yet?|Ello, can I help you with something?]]
+=> END
+~ finish
+Angle: Finished
+=> END
+
+~ Tutorial_Fish
+set emo = "netural"
+- How did you get in
+	???: There was puddle in here
+	- This world is so werid
+	Angle: Can I get a drink-mon
+Angle: I want the {{_current_order_text()}}
+do _add_recipt()
+[wave amp=25 freq=5]Using the Tool Wheel with your Right Click[/wave]
+[wave amp=25 freq=5]You can use the Magnifying Glass to fish the fishes for a combo extension[/wave]
+[wave amp=25 freq=5]You can Left Click with the Fishing Rod on any empty seat to find them[/wave]
+set speaking_title = "wait_tutorial"
+=> END
+
+~ wait_tutorial
+Angle: Yuh not done yet uh
+=> END
+
+~ introduction_mid_bad
+set emo = "mad"
+Angle: Tastes bad
+do _give_payment()
+do _leaving()
+do GameState._loan_spawn()
+=> END
+
+~ introduction_mid_mid
+set emo = "netural"
+Angle: Not great but not awful... [wait=0.5] I'll take it I guess
+do _give_payment()
+do _leaving()
+do GameState._loan_spawn()
+=> END
+
+~ introduction_mid_good
+set emo = "happy"
+Angle: Great drink bartender
+Angle: Nuff respect
+do _give_payment()
+do _leaving()
+do GameState._loan_spawn()
+=> END
+
+~ Positive
+set emo = "happy"
+Angle: Great drink bartender
+Angle: Nuff respect
+do _give_payment()
+=> END
+
+~ Negative
+set emo = "mad"
+Angle: Tastes bad
+do _give_payment()
+=> END
+
+~ Mid
+Angle: Not great but not awful... [wait=0.5] I'll take it I guess
+do _give_payment()
+=> END
+
+~ TimeWarning1
+Angle: I could swim to da moon and back and still no glass infront of me
+=> END
