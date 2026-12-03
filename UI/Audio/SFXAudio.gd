@@ -15,8 +15,8 @@ const COIN_STAGGER_SECONDS := 0.07
 const COMBO_LOG_HALF_POINT := 1.6
 const COMBO_PITCH_MIN := 1.0
 const COMBO_PITCH_MAX := 1.85
-const COMBO_PLUCK_MIN_DB := 1.5
-const COMBO_PLUCK_MAX_DB := 11.0
+const COMBO_PLUCK_MIN_DB := -3.5
+const COMBO_PLUCK_MAX_DB := 6.0
 const COMBO_ORCHESTRA_START_STEP := 5
 const COMBO_ORCHESTRA_LOG_HALF_POINT := 1.6
 const COMBO_STAB_PITCH_MIN := 0.65
@@ -66,6 +66,64 @@ static func _resolve_stream(current: AudioStream, primary_path: String, fallback
 		return load(fallback_path) as AudioStream
 	return null
 
+static func _resolve_stream_candidates(current: AudioStream, paths: Array[String]) -> AudioStream:
+	if current != null:
+		return current
+	for path in paths:
+		if ResourceLoader.exists(path):
+			var loaded := load(path) as AudioStream
+			if loaded != null:
+				return loaded
+	return null
+
+static func _create_fallback_pluck_stream() -> AudioStreamWAV:
+	const SAMPLE_RATE := 44100
+	const DURATION := 0.45
+	const FREQ := 440.0
+	var total_samples := int(SAMPLE_RATE * DURATION)
+	var delay_len := maxi(8, roundi(float(SAMPLE_RATE) / FREQ))
+	var ring := PackedFloat32Array()
+	ring.resize(delay_len)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 840529
+	for i in delay_len:
+		var phase := float(i) / float(delay_len)
+		var body := sin(phase * TAU) * 0.55 + sin(phase * TAU * 2.0) * 0.25
+		ring[i] = clampf(body + rng.randf_range(-0.65, 0.65), -1.0, 1.0)
+
+	var samples := PackedFloat32Array()
+	samples.resize(total_samples)
+	var max_amp := 0.001
+	var idx := 0
+	for n in total_samples:
+		var prev_idx := (idx - 1 + delay_len) % delay_len
+		var cur := ring[idx]
+		samples[n] = cur
+		max_amp = maxf(max_amp, absf(cur))
+		ring[idx] = 0.994 * (0.52 * cur + 0.48 * ring[prev_idx])
+		idx = (idx + 1) % delay_len
+
+	var fade_in := mini(66, total_samples)
+	var fade_out := mini(2205, total_samples)
+	var norm_scale := 0.92 / max_amp
+	var pcm := PackedByteArray()
+	pcm.resize(total_samples * 2)
+	for n in total_samples:
+		var env := 1.0
+		if n < fade_in:
+			env *= float(n) / float(fade_in)
+		if n >= total_samples - fade_out:
+			env *= float(total_samples - 1 - n) / float(fade_out)
+		var val := clampi(roundi(samples[n] * norm_scale * env * 32767.0), -32767, 32767)
+		pcm.encode_s16(n * 2, val)
+
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = SAMPLE_RATE
+	wav.stereo = false
+	wav.data = pcm
+	return wav
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	UI_AUDIO_SCRIPT.ensure_audio_setup()
@@ -82,7 +140,19 @@ func _ready() -> void:
 	light_switch_stream = _resolve_stream(light_switch_stream, "res://Audio/SFX/338083__ericssoundschmiede__spotlight_reverb.wav", "res://Assets/Audio/SFX/338083__ericssoundschmiede__spotlight_reverb.wav")
 	coin_small_stream = _resolve_stream(coin_small_stream, "res://Audio/SFX/699534__coin_small.wav", "res://Assets/Audio/SFX/699534__coin_small.wav")
 	coin_medium_stream = _resolve_stream(coin_medium_stream, "res://Audio/SFX/213988__coin_medium.wav", "res://Assets/Audio/SFX/213988__coin_medium.wav")
-	pluck_stream = _resolve_stream(pluck_stream, "res://Audio/SFX/840529__pluck.flac", "res://Assets/Audio/SFX/840529__pluck.flac")
+	pluck_stream = _resolve_stream_candidates(pluck_stream, [
+		"res://Audio/SFX/840529__pluck.wav",
+		"res://Audio/SFX/840529__pluck.ogg",
+		"res://Audio/SFX/840529__pluck.mp3",
+		"res://Audio/SFX/840529__pluck.flac",
+		"res://Assets/Audio/SFX/840529__pluck.wav",
+		"res://Assets/Audio/SFX/840529__pluck.ogg",
+		"res://Assets/Audio/SFX/840529__pluck.mp3",
+		"res://Assets/Audio/SFX/840529__pluck.flac",
+	])
+	if pluck_stream == null:
+		push_warning("SFXAudio: Godot 4 cannot import 840529__pluck.flac; using synthesized pluck fallback. Convert to .wav/.ogg/.mp3 to use the file.")
+		pluck_stream = _create_fallback_pluck_stream()
 	orchestral_stab_stream = _resolve_stream(orchestral_stab_stream, "res://Audio/SFX/165599__orchestral-stab.mp3", "res://Assets/Audio/SFX/165599__orchestral-stab.mp3")
 
 	var streams := {

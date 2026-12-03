@@ -11,6 +11,7 @@ const MAX_MONEY_ANIM_SECONDS := 5.0
 var camera_rig: Camera = null
 var hud_indicators: HudIndicators = null
 var _species_rep_entries: Dictionary = {}
+var _tracked_money_value: float = 0.0
 
 @onready var left_container: VBoxContainer = $"Left Container"
 @onready var mid_container: VBoxContainer = $"Mid Container"
@@ -53,6 +54,7 @@ func _ready() -> void:
 	GameState.gameplay_ui = self
 	_apply_ink_theme()
 	_setup_reputation_hud()
+	_tracked_money_value = PlayerStats.money
 	_sync_money_display(PlayerStats.money)
 	set_shift_hud_visible(false)
 	_setup_hud_indicators()
@@ -253,6 +255,7 @@ func _order_hud_indicators() -> void:
 		move_child(hud_indicators, hand_node.get_index())
 
 func _sync_money_display(value: float) -> void:
+	_tracked_money_value = value
 	if is_instance_valid(money_label):
 		NumberInterpolator.set_number(money_label, value)
 
@@ -317,10 +320,11 @@ func _night_title_finish() -> void:
 		$ColorRect3/Night.text = "Finish"
 	$AnimationPlayer.play("Night_Animation")
 
-func _change_money(new_value: float) -> void:
+func _change_money(new_value: float, _source: Variant = null) -> void:
 	if not is_instance_valid(money_label):
 		return
-	var old_value := NumberInterpolator.get_target_value(money_label, 0.0)
+	var old_value := _tracked_money_value
+	_tracked_money_value = new_value
 	if is_equal_approx(new_value, old_value):
 		return
 	var delta := new_value - old_value
