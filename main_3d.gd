@@ -37,7 +37,6 @@ func _ready() -> void:
 	FastForward.track_animation(animation_player, OPENING_FF_SCOPE)
 	await animation_player.animation_finished
 	FastForward.end_scope(OPENING_FF_SCOPE)
-
 	GameState.start_night()
 
 func _exit_tree() -> void:

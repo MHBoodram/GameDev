@@ -171,9 +171,9 @@ func _configure_night_story(host_root: Node3D) -> void:
 					GameState.special_state = true
 					GameState.pause_night()
 				"Fishing_Rod":
-					return
-				"Ice":
-					return
+					GameState.seat_manager.spawn_customer("res://NPC/Resources/fish.tres", 180.0, "Tutorial_Fish")
+					GameState.special_state = true
+					GameState.pause_night()
 				_:
 					if not before_npcs.is_empty():
 						for item in before_npcs:

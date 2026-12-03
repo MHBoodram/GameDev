@@ -2,7 +2,6 @@
 # Provides DialogueManager mutation hooks (_tutorial_enabler, _check_tutorial, night_popup, tip/rep/order/sprite effects)
 # Consumes DrinkMix instances from Glasses and
 # Gives receipt and seat events to GameState.seat_manager.
-
 extends Sprite3D
 class_name Base_NPC
 
