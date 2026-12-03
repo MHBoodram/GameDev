@@ -96,7 +96,6 @@ func _is_drag_blocked() -> bool:
 	return super._is_drag_blocked() or is_being_served or is_consumed or is_pouring_out or is_inspecting
 
 func _on_drag_started() -> void:
-	GameState.play_sfx("play_mugpickup", self)
 	if not is_instance_valid(_active_trash) and not _is_returning_to_counter and absf(global_position.y - get_working_area_surface_y()) <= 0.15:
 		var saved := _clamp_to_counter(global_position)
 		saved.y = get_working_area_surface_y()
