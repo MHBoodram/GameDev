@@ -107,14 +107,15 @@ static func _register_defaults() -> void:
 	}))
 	register_upgrade(UpgradeDef.from_dict({
 		"id": "Combo Extension Increase",
-		"description": "Extend serve combo grace period.",
+		"description": "Extend serve combo grace period by 2s.",
+		"icon_path": "res://Assets/UI/Green_Arrow.png",
 		"sort_order": 6,
 		"repeatable": true,
 		"max_level": 5,
 		"base_cost": 45,
 		"cost_per_level_mult": 1.5,
 		"cost_per_night_mult": 1.25,
-		"show_in_shop": false,
+		"effect_per_level": 2.0,
 		"passive_key": "Combo Extension Increase",
 	}))
 	register_upgrade(UpgradeDef.from_dict({

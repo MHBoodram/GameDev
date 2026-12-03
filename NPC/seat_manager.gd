@@ -116,6 +116,11 @@ func _process(delta: float) -> void:
 		spawn_timer_acc = 0.0
 		spawn_random_customer()
 
+func get_serve_combo_grace_period() -> float:
+	var lvl: int = UpgradeRegistry.get_level("Combo Extension Increase", PlayerStats)
+	var step: float = UpgradeRegistry.get_effect_step("Combo Extension Increase", 2.0)
+	return SERVE_COMBO_GRACE_PERIOD + float(lvl) * step
+
 func _update_serve_combo_timer(delta: float) -> void:
 	if serve_combo_grace_left <= 0.0:
 		return
@@ -145,7 +150,7 @@ func register_order_served(is_satisfactory: bool) -> Dictionary:
 
 	PlayerStats.record_combo_streak(serve_combo_streak)
 
-	serve_combo_grace_left = SERVE_COMBO_GRACE_PERIOD
+	serve_combo_grace_left = get_serve_combo_grace_period()
 	var stacks := maxi(0, serve_combo_streak - 1)
 	var bonus := snappedf(float(stacks) * SERVE_COMBO_PER_ORDER, 0.0001)
 	_sync_serve_combo_hud()
@@ -168,7 +173,7 @@ func _sync_serve_combo_hud() -> void:
 	if hud and hud.has_method("update_serve_combo_indicator"):
 		var stacks := maxi(0, serve_combo_streak - 1)
 		var current_bonus := snappedf(float(stacks) * SERVE_COMBO_PER_ORDER, 0.0001)
-		hud.update_serve_combo_indicator(serve_combo_streak, serve_combo_grace_left, SERVE_COMBO_GRACE_PERIOD, current_bonus, SERVE_COMBO_PER_ORDER)
+		hud.update_serve_combo_indicator(serve_combo_streak, serve_combo_grace_left, get_serve_combo_grace_period(), current_bonus, SERVE_COMBO_PER_ORDER)
 
 func _on_dialogue_started(_resource) -> void:
 	GameState.is_dialogue_open = true

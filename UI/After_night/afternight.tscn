@@ -98,6 +98,13 @@ light_energy = 0.0
 spot_attenuation = 0.3
 spot_angle = 30.71
 
+[node name="OmniLight3D" type="OmniLight3D" parent="SpotLight3D" unique_id=1905470059]
+transform = Transform3D(1, 0, 0, 0, -0.23532876, -0.97191584, 0, 0.97191584, -0.23532876, -6.467104e-05, -0.40686524, -0.5470588)
+light_color = Color(1, 1, 0.69411767, 1)
+light_energy = 0.81
+light_indirect_energy = 0.0
+omni_range = 0.968
+
 [node name="afternight" parent="." unique_id=1733096413 instance=ExtResource("16_bqacp")]
 
 [node name="UpgradeMarkers" type="Node3D" parent="." unique_id=1933903140]
