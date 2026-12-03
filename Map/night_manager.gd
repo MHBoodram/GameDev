@@ -198,6 +198,16 @@ func _loan_shark_end_story():
 				GameState.seat_manager.spawn_customer("res://NPC/Resources/shark.tres", 180.0, "night_2_introduction")
 			GameState.special_state = true
 			GameState.pause_night()
+		3:
+			if GameState.seat_manager:
+				GameState.seat_manager.spawn_customer("res://NPC/Resources/shark.tres", 180.0, "night_3_introduction")
+			GameState.special_state = true
+			GameState.pause_night()
+		4:
+			if GameState.seat_manager:
+				GameState.seat_manager.spawn_customer("res://NPC/Resources/shark.tres", 180.0, "night_4_introduction")
+			GameState.special_state = true
+			GameState.pause_night()
 		_:
 			resume_shift()
 

@@ -51,6 +51,47 @@ set speaking_title = "introduction_game"
 => introduction_game
 => END
 
+#Night 4
+~ night_4_introduction
+Shark: I'm surprise that you lasting this long
+Shark: Wow more people coming here 
+if PlayerStats.last_night_ingredient == "Fishing_Rod":
+	Shark: Too much Betas coming
+	Shark: I mean the [wave amp=25 freq=5]Fishs[/wave] even though I'm a Loan Shark
+elif PlayerStats.last_night_ingredient == "Mag":
+	Shark: Too much Chodes coming
+	Shark: I don't mean mine, I mean the [wave amp=25 freq=5]Tinys[/wave]
+Shark: Don't worry those people, they are here to just give us the money to be superior
+set emo = "netural"
+Shark: Welp you know what I'm gonna say
+Shark: I want the {{_current_order_text()}}
+do _add_recipt()
+set speaking_title = "introduction_mid_talk"
+=> END
+
+#Night 3
+~ night_3_introduction
+Shark: Sheesh too much people coming in
+if PlayerStats.last_night_ingredient == "Fishing_Rod":
+	Shark: Too much Betas coming
+	Shark: I mean the [wave amp=25 freq=5]Fishs[/wave] even though I'm a Loan Shark
+elif PlayerStats.last_night_ingredient == "Mag":
+	Shark: Too much Chodes coming
+	Shark: I don't mean mine, I mean the [wave amp=25 freq=5]Tinys[/wave]
+
+set emo = "mad"
+Shark: Inflation is hitting us hard
+Shark: Am I mad about money lossing value ... kidna
+set emo = "happy"
+Shark: But I'm happy to see your debt getting higher
+Shark: I'm joking joking... unless
+set emo = "netural"
+Shark: Welp you know what I'm gonna say
+Shark: I want the {{_current_order_text()}}
+do _add_recipt()
+set speaking_title = "introduction_mid_talk"
+=> END
+
 #Night 2
 
 ~ night_2_introduction
