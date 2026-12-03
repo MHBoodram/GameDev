@@ -246,6 +246,7 @@ func _ready() -> void:
 	offset_right = 0.0
 	offset_bottom = 0.0
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	SFXAudio.reset_combo_sound()
 	_register_default_channels()
 	_ensure_pouring_group()
 	_ensure_serve_combo_ui()
@@ -462,6 +463,7 @@ func show_combo_indicators(combo_data: Dictionary, options: Dictionary = {}) -> 
 			comp_opts["float_distance"] = COMBO_FLOAT_DISTANCE
 		if not comp_opts.has("jitter_x"):
 			comp_opts["jitter_x"] = 0.0
+		SFXAudio.play_combo_indicator()
 		show_floating_text(comp_text, COMBO_COMPONENT_COLOR, comp_opts)
 
 	if final_delay > 0.0:
@@ -482,6 +484,7 @@ func show_combo_indicators(combo_data: Dictionary, options: Dictionary = {}) -> 
 		final_opts["float_distance"] = COMBO_FLOAT_DISTANCE
 	if not final_opts.has("jitter_x"):
 		final_opts["jitter_x"] = 0.0
+	SFXAudio.play_combo_indicator()
 	show_floating_text(final_text, COMBO_FINAL_COLOR, final_opts)
 
 func show_money_change(delta: float, suffix: String = "", options: Dictionary = {}) -> Label:
@@ -1001,6 +1004,7 @@ func update_serve_combo_indicator(streak: int, grace_left: float, grace_max: flo
 
 func hide_serve_combo_indicator(immediate: bool = false) -> void:
 	_last_serve_combo_streak = 0
+	SFXAudio.reset_combo_sound()
 	if not is_instance_valid(_serve_combo_box):
 		return
 	if _serve_combo_fade_tween and _serve_combo_fade_tween.is_valid():

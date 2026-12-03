@@ -164,6 +164,7 @@ func register_order_served(is_satisfactory: bool) -> Dictionary:
 func reset_serve_combo(immediate: bool = false) -> void:
 	serve_combo_streak = 0
 	serve_combo_grace_left = 0.0
+	SFXAudio.reset_combo_sound()
 	var hud := HudIndicators.get_current()
 	if hud and hud.has_method("hide_serve_combo_indicator"):
 		hud.hide_serve_combo_indicator(immediate)
