@@ -103,7 +103,7 @@ func _on_beer_keg_input_event(camera: Node, event: InputEvent, event_position: V
 				var arrival_vel := _pour_stream.get_arrival_velocity() if is_instance_valid(_pour_stream) else Vector3(0.0, -1.8, 0.0)
 				var pour_info: Dictionary = in_pour_zone.compute_pour_info_from_world(target_pos, arrival_vel)
 				in_pour_zone._pouring("beer", POUR_AMOUNT * rate_mult, pour_info)
-				_last_sfx_ms = PourStreamVisual.play_throttled_pour_sfx(_last_sfx_ms, SFX_INTERVAL_MS)
+				_last_sfx_ms = PourStreamVisual.play_throttled_pour_sfx(_last_sfx_ms, SFX_INTERVAL_MS, in_pour_zone)
 			await get_tree().create_timer(POUR_INTERVAL).timeout
 			if not is_inside_tree():
 				if is_instance_valid(focused_glass):

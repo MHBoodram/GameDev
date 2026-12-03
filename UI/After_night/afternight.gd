@@ -178,7 +178,8 @@ func _setup_bar_model() -> void:
 		l3d.light_energy = 0.0
 
 func _set_shopkeeper_lights(turn_on: bool, duration: float = LIGHT_SWITCH_TWEEN_DURATION) -> void:
-	GameState.play_sfx("play_light_switch")
+	var light_emitter: Node3D = spotlight_3d if is_instance_valid(spotlight_3d) else shopkeeper
+	GameState.play_sfx("play_light_switch", light_emitter)
 	var tween := get_tree().create_tween().set_parallel(true)
 	var has_tweener := false
 	if is_instance_valid(spotlight_3d):

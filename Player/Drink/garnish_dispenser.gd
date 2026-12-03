@@ -193,7 +193,7 @@ func _spawn_garnish_item() -> void:
 	parent_node.add_child(item)
 	item.global_position = original_position.global_position if is_instance_valid(original_position) else global_position
 	item.start_drag_from_spawn(get_viewport().get_mouse_position(), true)
-	SFXAudio.play_mugpickup()
+	SFXAudio.play_mugpickup(self)
 
 func _play_deny() -> void:
 	if not is_instance_valid(sprite):

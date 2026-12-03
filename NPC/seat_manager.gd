@@ -21,6 +21,7 @@ const SERVE_COMBO_PER_ORDER := 0.20
 @export var per_night_ramp_bonus: float = 0.0 # extra spawn rate added per night after night 1
 
 var seats: Array[Base_NPC] = [null, null, null] # one slot per Seat marker in the scene
+var _reserved_seats: Dictionary = {}
 var receipt_board: ReceiptBoard = ReceiptBoard.new()
 var main_root: Node3D
 
@@ -167,6 +168,8 @@ func reset_serve_combo(immediate: bool = false) -> void:
 	var hud := HudIndicators.get_current()
 	if hud and hud.has_method("hide_serve_combo_indicator"):
 		hud.hide_serve_combo_indicator(immediate)
+	else:
+		SFXAudio.reset_combo_sound()
 
 func _sync_serve_combo_hud() -> void:
 	var hud := HudIndicators.get_current()
@@ -203,6 +206,18 @@ func get_customer_at_seat(seat_number: int) -> Base_NPC:
 		return seats[idx]
 	return null
 
+func reserve_empty_seat(seat_number: int) -> bool:
+	var seat_idx := seat_number - 1
+	if seat_idx < 0 or seat_idx >= seats.size():
+		return false
+	if seats[seat_idx] != null or _reserved_seats.has(seat_number):
+		return false
+	_reserved_seats[seat_number] = true
+	return true
+
+func release_seat(seat_number: int) -> void:
+	_reserved_seats.erase(seat_number)
+
 func get_seated_character_ids() -> Array[String]:
 	var ids: Array[String] = []
 	for npc in seats:
@@ -226,15 +241,21 @@ func set_all_patience_paused(paused: bool) -> void:
 
 # Instantiates Base_NPC in the first open seat applies jukebox buffs and rolls drink orders
 func spawn_customer(npc_source: Variant, patience: float = 90.0, dialogue_title: String = "start", forced_modifier: String = "") -> Base_NPC:
-	var free_seat := seats.find(null)
+	var free_seat := -1
+	for seat_idx in range(seats.size()):
+		if seats[seat_idx] == null and not _reserved_seats.has(seat_idx + 1):
+			free_seat = seat_idx
+			break
 	if free_seat == -1:
 		return null
 	return spawn_customer_at_seat(free_seat + 1, npc_source, patience, dialogue_title, forced_modifier, true)
 
 # Instantiates Base_NPC at a specific 1-based seat number
-func spawn_customer_at_seat(seat_number: int, npc_source: Variant, patience: float = 90.0, dialogue_title: String = "start", forced_modifier: String = "", generate_orders: bool = true) -> Base_NPC:
+func spawn_customer_at_seat(seat_number: int, npc_source: Variant, patience: float = 90.0, dialogue_title: String = "start", forced_modifier: String = "", generate_orders: bool = true, allow_reserved: bool = false) -> Base_NPC:
 	var seat_idx := seat_number - 1
 	if seat_idx < 0 or seat_idx >= seats.size() or seats[seat_idx] != null or not main_root:
+		return null
+	if _reserved_seats.has(seat_number) and not allow_reserved:
 		return null
 
 	var resolved_resource: NPC = null
@@ -278,6 +299,13 @@ func spawn_customer_at_seat(seat_number: int, npc_source: Variant, patience: flo
 		1: GameState.seat2_order = order
 		2: GameState.seat3_order = order
 
+	return npc
+
+func spawn_reserved_customer_at_seat(seat_number: int, npc_source: Variant, patience: float = 90.0, dialogue_title: String = "start", forced_modifier: String = "") -> Base_NPC:
+	if not _reserved_seats.has(seat_number):
+		return null
+	var npc := spawn_customer_at_seat(seat_number, npc_source, patience, dialogue_title, forced_modifier, true, true)
+	release_seat(seat_number)
 	return npc
 
 func spawn_customer_by_character(ch: SpeciesBase, patience: float = -1.0, dialogue_title: String = "start", forced_modifier: String = "") -> Base_NPC:

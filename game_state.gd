@@ -260,13 +260,16 @@ func start_night() -> void:
 	if night_manager:
 		night_manager.setup_night_shift(main_node)
 
-func play_sfx(method_name: String) -> void:
+func play_sfx(method_name: String, emitter: Variant = null) -> void:
 	var tree := get_tree()
 	if not tree:
 		return
 	var sfx := tree.root.get_node_or_null("SFXAudio")
 	if sfx and sfx.has_method(method_name):
-		sfx.call(method_name)
+		if emitter != null:
+			sfx.call(method_name, emitter)
+		else:
+			sfx.call(method_name)
 
 func night_popup(_arg = null) -> void:
 	if gameplay_ui and gameplay_ui.has_method("_night_title_popup"):

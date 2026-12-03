@@ -109,7 +109,11 @@ func _try_world_tool_click() -> bool:
 	if Ingredients.active_dragging_item != null or Ingredients.active_selected_item != null:
 		return false
 	var collider: Object = Ingredients._get_ray_collider_under_mouse(get_viewport())
-	if collider is Glasses or (collider is CollisionObject3D and ((collider as CollisionObject3D).is_in_group("visual_pickable") or (collider as CollisionObject3D).input_ray_pickable)):
+	var fishing_rod_equipped := tool_controller.get_tool() == "fishing_rod"
+	if collider is Glasses or (collider is CollisionObject3D and (
+		(collider as CollisionObject3D).is_in_group("visual_pickable")
+		or ((collider as CollisionObject3D).input_ray_pickable and not fishing_rod_equipped)
+	)):
 		return false
 	return tool_controller.handle_world_click(self)
 
@@ -301,7 +305,7 @@ func _on_shot_glass_button_input_event(_cam: Node, event: InputEvent, _pos: Vect
 			var btn := counter.get_node_or_null("ShotGlass Button") as Node3D
 			if btn:
 				spawn_pos = btn.global_position
-		SFXAudio.play_mugpickup()
+		SFXAudio.play_mugpickup(spawn_pos if spawn_pos != null else self)
 		_spawn_and_begin_drag(shot_glass, "shot_glass", spawn_pos)
 
 func _on_beer_glass_button_input_event(_cam: Node, event: InputEvent, _pos: Vector3, _norm: Vector3, _shape_idx: int) -> void:
@@ -316,7 +320,7 @@ func _on_beer_glass_button_input_event(_cam: Node, event: InputEvent, _pos: Vect
 			var btn := counter.get_node_or_null("BeerGlass Button") as Node3D
 			if btn:
 				spawn_pos = btn.global_position
-		SFXAudio.play_mugpickup()
+		SFXAudio.play_mugpickup(spawn_pos if spawn_pos != null else self)
 		_spawn_and_begin_drag(beer_glass, "beer_glass", spawn_pos)
 
 func _on_trash_area_entered(_area: Area3D) -> void:

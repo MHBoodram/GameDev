@@ -4,6 +4,8 @@ extends CanvasLayer
 
 const QUOTA_MET_TEXT_COLOR := Color("#E9FFD9")
 const TIMER_LOW_COLOR := Color("#B82923")
+const COINS_PER_PARTICLE := 5.0
+const MAX_MONEY_ANIM_SECONDS := 5.0
 
 @export var camera_movement_rotation: int = 10
 @export var player: Node3D
@@ -320,7 +322,7 @@ func _apply_quota_state(shown_coins: float) -> void:
 		quota_bar.set_text_colors(QUOTA_MET_TEXT_COLOR if ratio >= 1.0 else InkTheme.PAPER_LIGHT, InkTheme.INK_DARK)
 		quota_bar.set_progress_values(clamped_bar, _current_quota, "%d / %d {coin}" % [roundi(shown_coins), roundi(_current_quota)])
 
-func _refresh_quota_visuals(animate: bool = false, target_money: float = -INF) -> void:
+func _refresh_quota_visuals(animate: bool = false, target_money: float = -INF, duration: float = NumberInterpolator.DEFAULT_HUD_DURATION) -> void:
 	var goal_coins := PlayerStats.money if target_money == -INF else target_money
 	if _quota_bar_tween and _quota_bar_tween.is_valid():
 		_quota_bar_tween.kill()
@@ -332,7 +334,7 @@ func _refresh_quota_visuals(animate: bool = false, target_money: float = -INF) -
 	_quota_bar_tween = create_tween()
 	_quota_bar_tween.set_trans(Tween.TRANS_CUBIC)
 	_quota_bar_tween.set_ease(Tween.EASE_OUT)
-	_quota_bar_tween.tween_method(_apply_quota_state, start_coins, goal_coins, NumberInterpolator.DEFAULT_HUD_DURATION)
+	_quota_bar_tween.tween_method(_apply_quota_state, start_coins, goal_coins, clampf(duration, 0.05, MAX_MONEY_ANIM_SECONDS))
 
 func _update_night_display(night_number: int) -> void:
 	var night_text := "Night " + str(night_number)
@@ -461,16 +463,33 @@ func _change_money(new_value: float) -> void:
 	if not is_instance_valid(money_label):
 		return
 	var old_value := NumberInterpolator.get_target_value(money_label, 0.0)
-	_refresh_quota_visuals(true, new_value)
+	var delta := new_value - old_value
+	var abs_delta := absf(delta)
+	var particle_count := maxi(1, ceili(abs_delta / COINS_PER_PARTICLE))
+	var anim_duration := clampf(0.45 + float(particle_count) * 0.04, 0.6, 4.5)
+	_refresh_quota_visuals(true, new_value, anim_duration)
 	if is_equal_approx(new_value, old_value):
 		return
-	NumberInterpolator.interpolate(money_label, new_value, null, NumberInterpolator.DEFAULT_HUD_DURATION)
-	if is_instance_valid(money_particles):
-		money_particles.color = Color.RED if new_value < old_value else Color.WHITE
-		money_particles.emitting = true
-		await get_tree().create_timer(0.5).timeout
-		if is_inside_tree() and is_instance_valid(money_particles):
-			money_particles.emitting = false
+	NumberInterpolator.interpolate(money_label, new_value, null, anim_duration)
+	if absf(delta) > 0.005:
+		SFXAudio.play_coin_gain(delta, money_label)
+	if is_instance_valid(money_particles) and is_instance_valid(money_particles.get_parent()):
+		var burst := money_particles.duplicate(0) as CPUParticles2D
+		if is_instance_valid(burst):
+			burst.color = Color.RED if delta < 0.0 else Color.WHITE
+			burst.amount = particle_count
+			burst.one_shot = true
+			if particle_count == 1:
+				burst.explosiveness = 1.0
+				burst.lifetime = 0.65
+			else:
+				burst.explosiveness = 0.0
+				burst.lifetime = clampf(anim_duration * 0.5, 0.4, (MAX_MONEY_ANIM_SECONDS - 0.2) * 0.5)
+			money_particles.get_parent().add_child(burst)
+			burst.position = money_particles.position
+			burst.finished.connect(burst.queue_free)
+			burst.restart()
+			burst.emitting = true
 
 func _format_clock(seconds: float) -> String:
 	var total_sec: int = maxi(0, ceili(seconds))

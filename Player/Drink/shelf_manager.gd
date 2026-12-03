@@ -237,7 +237,7 @@ func _on_refill_tag_pressed(bottle: Drinks, tag: NameTag) -> void:
 	PlayerStats._change_money(PlayerStats.money - float(cost))
 	PlayerStats.record_instant_refill_expense(float(cost))
 	bottle.refill()
-	UIAudio.play_click()
+	UIAudio.play_click(tag)
 
 func _on_garnish_refill_tag_pressed(dispenser: GarnishDispenser, tag: NameTag) -> void:
 	if not is_instance_valid(dispenser) or not is_instance_valid(tag):
@@ -255,7 +255,7 @@ func _on_garnish_refill_tag_pressed(dispenser: GarnishDispenser, tag: NameTag) -
 	PlayerStats._change_money(PlayerStats.money - float(cost))
 	PlayerStats.record_instant_refill_expense(float(cost))
 	dispenser.refill()
-	UIAudio.play_click()
+	UIAudio.play_click(tag)
 
 func get_bottle(drink_id: String) -> Node:
 	return spawned_bottles.get(drink_id, null)

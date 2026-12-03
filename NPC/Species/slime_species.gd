@@ -112,7 +112,7 @@ func on_npc_tool_click(npc: Sprite3D, tool_id: String, player: Node3D) -> bool:
 	child_npc.character_state["sliced"] = true
 	child_npc.character_state["is_split_child"] = true
 
-	_play_slime_sfx()
+	_play_slime_sfx(npc)
 	_animate_split(npc, child_npc)
 	return true
 
@@ -138,9 +138,9 @@ func _can_slice(npc: Sprite3D) -> bool:
 	var state: Dictionary = raw_state
 	return not state.get("sliced", false) and not state.get("is_split_child", false)
 
-func _play_slime_sfx() -> void:
-	GameState.play_sfx("play_stab")
-	GameState.play_sfx("play_slime")
+func _play_slime_sfx(npc: Node3D = null) -> void:
+	GameState.play_sfx("play_stab", npc)
+	GameState.play_sfx("play_slime", npc)
 
 func _animate_split(parent_npc: Sprite3D, child_npc: Base_NPC) -> void:
 	if is_instance_valid(parent_npc):

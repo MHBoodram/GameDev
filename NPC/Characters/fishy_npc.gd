@@ -2,6 +2,7 @@ class_name FishyNPC
 extends FishSpecies
 
 func _init() -> void:
+	super()
 	npc_id = "fishy"
 	display_name = "Fishy"
 	sort_order = 11
