@@ -2,6 +2,7 @@ class_name TinyNPC
 extends TinySpecies
 
 func _init() -> void:
+	super()
 	npc_id = "tiny"
 	display_name = "Tiny"
 	sort_order = 15

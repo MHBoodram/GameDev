@@ -524,47 +524,69 @@ static func _get_player_stats() -> Node:
 		return tree.root.get_node_or_null("PlayerStats")
 	return null
 
-static func _handle_mag_summon() -> bool:
-	var stats := _get_player_stats()
-	if is_instance_valid(stats) and stats.has_method("is_tool_unlocked") and not stats.is_tool_unlocked("mag"):
-		return false
-	if CooldownManager.is_on_cooldown(TINY_SPAWN_COOLDOWN_ID):
-		return true
-	if not GameState or not GameState.seat_manager:
-		return false
-	if GameState.night_manager and GameState.night_manager.is_shift_ended:
-		return false
-	if GameState.seat_manager.get_empty_seat_count() <= 0:
-		return false
-		
-	var seated_ids := GameState.seat_manager.get_seated_character_ids()
+static func _get_summonable_tiny_candidates(stats: Node = null) -> Array[SpeciesBase]:
 	var candidates: Array[SpeciesBase] = []
-	
-	
+	if not GameState or not GameState.seat_manager:
+		return candidates
+	var seated_ids := GameState.seat_manager.get_seated_character_ids()
 	for ch in _ordered_characters:
 		if not ch.is_tiny_summonable:
 			continue
-		print("GOING THROUGH HERE")
 		if not ch.is_unlocked(stats):
 			continue
-		print("GOING THROUGH HERE")
 		if seated_ids.has(ch.npc_id.to_lower().strip_edges()):
 			continue
 		candidates.append(ch)
-	
+	return candidates
 
+static func _spawn_summoned_tiny_at_seat(seat_number: int, stats: Node = null) -> Base_NPC:
+	if not GameState or not GameState.seat_manager:
+		return null
+	if GameState.night_manager and GameState.night_manager.is_shift_ended:
+		GameState.seat_manager.release_seat(seat_number)
+		return null
+
+	var candidates := _get_summonable_tiny_candidates(stats)
 	if candidates.is_empty():
-		return false
+		GameState.seat_manager.release_seat(seat_number)
+		return null
 
 	var chosen := candidates.pick_random() as SpeciesBase
-	var spawned := GameState.seat_manager.spawn_customer_by_character(chosen.create_instance())
+	var spawned := GameState.seat_manager.spawn_reserved_customer_at_seat(
+		seat_number,
+		chosen.build_runtime_npc_resource(),
+		chosen.get_effective_patience()
+	)
 	if is_instance_valid(spawned):
 		CooldownManager.start(TINY_SPAWN_COOLDOWN_ID, TINY_SPAWN_COOLDOWN_SECONDS, {
 			"group": "shift",
 			"respect_night_pause": true,
 		})
+	else:
+		GameState.seat_manager.release_seat(seat_number)
+	return spawned
+
+static func _handle_mag_summon() -> bool:
+	var stats := _get_player_stats()
+	if stats and not stats.is_tool_unlocked("mag"):
+		return false
+	if CooldownManager.is_on_cooldown(TINY_SPAWN_COOLDOWN_ID):
 		return true
-	return false
+	if not GameState or not GameState.seat_manager or not GameState.gameplay_ui:
+		return false
+	if GameState.gameplay_ui.down:
+		return false
+	if GameState.night_manager and GameState.night_manager.is_shift_ended:
+		return true
+	if _get_summonable_tiny_candidates(stats).is_empty():
+		return true
+	var seat_number: int = 4 - int(GameState.gameplay_ui.current_position)
+	var seats := GameState.seat_manager
+	var host := GameState.main_node
+	if not is_instance_valid(host) or not seats.reserve_empty_seat(seat_number):
+		return true
+	_spawn_summoned_tiny_at_seat(seat_number, _get_player_stats())
+	return true
 
 static func _get_summonable_fish_candidates(stats: Node = null) -> Array[SpeciesBase]:
 	var candidates: Array[SpeciesBase] = []
