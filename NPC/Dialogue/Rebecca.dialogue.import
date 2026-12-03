@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=15
+type="Resource"
+uid="uid://dikoknbufnrmg"
+path="res://.godot/imported/Rebecca.dialogue-1ca86b6a61928edf60b0fc651b5749d2.tres"
+
+[deps]
+
+source_file="res://NPC/Dialogue/Rebecca.dialogue"
+dest_files=["res://.godot/imported/Rebecca.dialogue-1ca86b6a61928edf60b0fc651b5749d2.tres"]
+
+[params]
+
+defaults=true

@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=15
+type="Resource"
+uid="uid://d3y0cjvwqws1d"
+path="res://.godot/imported/Victoria.dialogue-4f4bb595d83010f7a7c515c412998881.tres"
+
+[deps]
+
+source_file="res://NPC/Dialogue/Victoria.dialogue"
+dest_files=["res://.godot/imported/Victoria.dialogue-4f4bb595d83010f7a7c515c412998881.tres"]
+
+[params]
+
+defaults=true
